@@ -5,9 +5,10 @@ import { Heading } from '@astryxdesign/core/Heading';
 import { HStack, VStack } from '@astryxdesign/core/Layout';
 import { ProgressBar } from '@astryxdesign/core/ProgressBar';
 import { Text } from '@astryxdesign/core/Text';
-import type { DocumentRow } from './api';
+import type { DocumentRow, Folder } from './api';
 import { formatMoney } from './api';
-import { fileKind, plural, sortedBy } from './labels';
+import { FolderGrid } from './FolderGrid';
+import { fileKind, plural } from './labels';
 
 export interface SortRun {
   total: number;
@@ -26,10 +27,17 @@ interface Props {
   aiOn: boolean | null;
   busy: boolean;
   folderName: (slug: string) => string;
+  folders: Folder[];
+  /** What is already in the folders, newest first. Fills in live during a sort. */
+  filedDocs: DocumentRow[];
+  /** The folder that just received a file, and that file. */
+  active: string | null;
+  latestId: string | null;
   /** Files already in folders, and how many of those are flagged. */
   filedCount: number;
   reviewCount: number;
   onOpen: (doc: DocumentRow) => void;
+  onOpenFolder: (slug: string) => void;
   onSort: () => void;
   onAdd: () => void;
   onRestorePile: () => void;
@@ -54,7 +62,7 @@ export function Inbox(props: Props) {
           <Heading level={2}>Inbox</Heading>
           <Text color="secondary" display="block">
             {sorting
-              ? `Sorting ${props.clientName}'s files. Rules go first${aiOn ? ', then the AI' : ''}, then keywords.`
+              ? `Sorting ${props.clientName}'s files. Your rules go first, then ${aiOn ? 'the AI reads each file' : 'Vault reads the words in each file'}.`
               : waiting.length > 0
                 ? `${plural(waiting.length, 'file')} waiting. Nothing is filed until you sort.`
                 : 'New files wait here until you sort them.'}
@@ -92,63 +100,55 @@ export function Inbox(props: Props) {
           review={review}
           onReview={props.onReview}
           onAll={props.onAll}
+          onAdd={props.onAdd}
         />
       )}
 
-      {waiting.length === 0 && !run && (
+      {waiting.length === 0 && !run && props.filedCount === 0 && (
         <EmptyState
-          title={props.filedCount > 0 && props.reviewCount === 0 ? 'All caught up' : 'The inbox is empty'}
-          description={
-            props.filedCount > 0 && props.reviewCount === 0
-              ? `Every file for ${props.clientName} is in a folder, and none needs a second look. New files you add wait here until you sort them.`
-              : 'Drop PDFs, photos, or spreadsheets anywhere on this page, or add them from your computer. They wait here until you sort them.'
-          }
+          title="The inbox is empty"
+          description="Drop PDFs, photos, or spreadsheets anywhere on this page, or add them from your computer. They wait here until you sort them."
           actions={
             <HStack gap={2} wrap="wrap" className="justify-center">
-              {props.filedCount > 0 && props.reviewCount === 0 && (
-                <Button label="Open the folders" variant="primary" onClick={props.onAll} />
-              )}
-              <Button
-                label="Add files"
-                icon={<Icon icon="upload" />}
-                variant={props.filedCount > 0 && props.reviewCount === 0 ? 'secondary' : 'primary'}
-                onClick={props.onAdd}
-              />
+              <Button label="Add files" icon={<Icon icon="upload" />} variant="primary" onClick={props.onAdd} />
               {props.hasSamplePile && (
-                <Button label="Put the sample pile back" onClick={props.onRestorePile} isDisabled={props.busy} />
+                <Button label="Reset the demo pile" variant="ghost" onClick={props.onRestorePile} isDisabled={props.busy} />
               )}
             </HStack>
           }
         />
       )}
 
-      {run && run.filed.length > 0 && (
-        <VStack gap={2}>
-          <Heading level={3}>Just sorted</Heading>
-          <VStack as="ol" gap={0} className="divide-y divide-border rounded-lg border border-border">
-            {run.filed.map((doc) => (
-              <li key={doc.id} className="motion-safe:animate-row-in">
-                <button
-                  type="button"
-                  onClick={() => props.onOpen(doc)}
-                  className="grid w-full grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-0.5 px-4 py-2.5 text-left -outline-offset-2 hover:bg-muted focus-visible:outline-2 focus-visible:outline-accent sm:grid-cols-[minmax(0,1fr)_10rem_7rem]"
-                >
-                  <Text weight="medium" maxLines={1}>
-                    {doc.filename}
-                  </Text>
-                  <Text weight="semibold" className="sm:order-none">
-                    {props.folderName(doc.folderSlug)}
-                  </Text>
-                  <Text type="supporting" color={doc.needsReview ? undefined : 'secondary'} className={doc.needsReview ? 'text-warning' : ''}>
-                    {doc.needsReview ? 'Needs review' : `by ${sortedBy(doc).toLowerCase()}`}
-                  </Text>
-                </button>
-              </li>
-            ))}
-          </VStack>
-          {finished && props.hasSamplePile && (
+      {waiting.length === 0 && !run && props.filedCount > 0 && (
+        <HStack gap={4} wrap="wrap" vAlign="center" className="justify-between rounded-xl bg-muted/60 px-5 py-4" role="status">
+          <Text weight="semibold" display="block">
+            {props.reviewCount === 0
+              ? 'All caught up. Every file is in a folder and checked.'
+              : 'Nothing is waiting in the inbox.'}
+          </Text>
+          <Button label="Add files" icon={<Icon icon="upload" />} onClick={props.onAdd} isDisabled={props.busy} />
+        </HStack>
+      )}
+
+      {props.folders.length > 0 && (props.filedCount > 0 || waiting.length > 0 || run) && (
+        <VStack gap={3} as="section" aria-labelledby="desk-folders">
+          <HStack gap={2} vAlign="center">
+            <Icon icon="arrowDown" color="accent" />
+            <Heading level={3} id="desk-folders">
+              {sorting ? 'Filing into folders' : waiting.length > 0 ? 'Sort puts each file into one of these folders' : 'Folders'}
+            </Heading>
+          </HStack>
+          <FolderGrid
+            folders={props.folders}
+            docs={props.filedDocs}
+            active={sorting ? props.active : null}
+            latestId={sorting ? props.latestId : null}
+            onOpenFolder={props.onOpenFolder}
+            onOpenDoc={props.onOpen}
+          />
+          {props.hasSamplePile && waiting.length === 0 && !sorting && (
             <HStack>
-              <Button label="Put the sample pile back" variant="ghost" size="sm" onClick={props.onRestorePile} isDisabled={props.busy} />
+              <Button label="Reset the demo pile" variant="ghost" size="sm" onClick={props.onRestorePile} isDisabled={props.busy} />
             </HStack>
           )}
         </VStack>
@@ -176,12 +176,12 @@ function Pile({ docs, leaving, onOpen }: { docs: DocumentRow[]; leaving: string[
               <Text type="supporting" weight="bold" color="accent">
                 {fileKind(doc)}
               </Text>
-              <Text weight="medium" size="sm" wordBreak="break-all" maxLines={3} hasTruncateTooltip={false}>
+              <Text weight="medium" size="sm" wordBreak="break-word" maxLines={3} hasTruncateTooltip={false}>
                 {doc.filename}
               </Text>
               <Lines />
               <Text type="supporting" color="secondary" hasTabularNumbers>
-                {amount ?? (doc.excerpt ? 'Has text' : 'No text found')}
+                {amount ?? doc.vendor ?? ''}
               </Text>
             </button>
           </li>
@@ -207,11 +207,13 @@ function SortSummary({
   review,
   onReview,
   onAll,
+  onAdd,
 }: {
   count: number;
   review: number;
   onReview: () => void;
   onAll: () => void;
+  onAdd: () => void;
 }) {
   return (
     <HStack
@@ -228,12 +230,13 @@ function SortSummary({
         <Text color="secondary" display="block">
           {review === 0
             ? 'All caught up: every file is in a folder and checked.'
-            : `${plural(review, 'file')} ${review === 1 ? 'needs' : 'need'} a second look before you rely on ${review === 1 ? 'it' : 'them'}.`}
+            : `${plural(review, 'file')} to check before you rely on ${review === 1 ? 'it' : 'them'}.`}
         </Text>
       </VStack>
-      <HStack gap={2}>
-        {review > 0 && <Button label={`Review ${plural(review, 'file')}`} variant="primary" onClick={onReview} />}
-        <Button label="Open the folders" onClick={onAll} variant={review > 0 ? 'secondary' : 'primary'} />
+      <HStack gap={2} wrap="wrap">
+        {review > 0 && <Button label={`Check ${plural(review, 'file')}`} variant="primary" onClick={onReview} />}
+        <Button label="See every file" onClick={onAll} variant={review > 0 ? 'secondary' : 'primary'} />
+        <Button label="Add files" icon={<Icon icon="upload" />} variant="ghost" onClick={onAdd} />
       </HStack>
     </HStack>
   );

@@ -11,10 +11,146 @@ pub fn text_from_bytes(filename: &str, bytes: &[u8]) -> String {
         png_vault_text(bytes).unwrap_or_default()
     } else if is_plain(&lower) {
         String::from_utf8_lossy(bytes).into_owned()
+    } else if lower.ends_with(".xlsx") {
+        xlsx_text(bytes).unwrap_or_default()
     } else {
         String::new()
     };
     text.replace('\0', "").chars().take(20_000).collect()
+}
+
+/// The words in a spreadsheet: every cell's text, sheet by sheet, so a
+/// payroll workbook can be searched, sorted, and shown in the file panel.
+/// An .xlsx is a zip of XML parts; only the shared strings and the sheets
+/// are read, and nothing is evaluated.
+pub fn xlsx_text(bytes: &[u8]) -> Option<String> {
+    let parts = zip_entries(bytes, |name| {
+        name == "xl/sharedStrings.xml" || (name.starts_with("xl/worksheets/sheet") && name.ends_with(".xml"))
+    })?;
+    let shared: Vec<String> = parts
+        .iter()
+        .find(|(name, _)| name == "xl/sharedStrings.xml")
+        .map(|(_, xml)| xml_runs(xml, "<si>", "</si>"))
+        .unwrap_or_default();
+    let mut sheets: Vec<&(String, String)> = parts
+        .iter()
+        .filter(|(name, _)| name.starts_with("xl/worksheets/sheet") && name.ends_with(".xml"))
+        .collect();
+    sheets.sort_by(|a, b| a.0.cmp(&b.0));
+    let mut out = String::new();
+    for (_, xml) in sheets {
+        for row in xml.split("<row").skip(1) {
+            let mut cells = Vec::new();
+            for cell in row.split("<c ").skip(1) {
+                let head = cell.split('>').next().unwrap_or("");
+                let value = between(cell, "<v>", "</v>")
+                    .or_else(|| between(cell, "<t>", "</t>").or_else(|| between(cell, "<t xml:space=\"preserve\">", "</t>")));
+                let Some(value) = value else { continue };
+                let text = if head.contains("t=\"s\"") {
+                    value.trim().parse::<usize>().ok().and_then(|i| shared.get(i).cloned()).unwrap_or_default()
+                } else {
+                    unescape(value)
+                };
+                if !text.is_empty() {
+                    cells.push(text);
+                }
+            }
+            if !cells.is_empty() {
+                out.push_str(&cells.join("\t"));
+                out.push('\n');
+            }
+            if out.len() >= TEXT_LIMIT {
+                return Some(out);
+            }
+        }
+    }
+    Some(out)
+}
+
+fn between<'a>(s: &'a str, open: &str, close: &str) -> Option<&'a str> {
+    let start = s.find(open)? + open.len();
+    let end = s[start..].find(close)? + start;
+    Some(&s[start..end])
+}
+
+/// The text of each <si>…</si> (or similar) element, with its runs joined.
+fn xml_runs(xml: &str, open: &str, close: &str) -> Vec<String> {
+    xml.split(open)
+        .skip(1)
+        .map(|item| {
+            let item = item.split(close).next().unwrap_or("");
+            let mut text = String::new();
+            for piece in item.split("<t").skip(1) {
+                if let Some(rest) = piece.split_once('>') {
+                    text.push_str(&unescape(rest.1.split("</t>").next().unwrap_or("")));
+                }
+            }
+            text
+        })
+        .collect()
+}
+
+fn unescape(s: &str) -> String {
+    s.replace("&lt;", "<").replace("&gt;", ">").replace("&quot;", "\"").replace("&apos;", "'").replace("&amp;", "&")
+}
+
+/// Text kept from any one file; more is never searched or shown.
+const TEXT_LIMIT: usize = 80_000;
+/// Most a workbook may inflate to, across all its parts. A small hostile
+/// zip can otherwise point many entries at one compressed stream.
+const INFLATE_BUDGET: u64 = 16_000_000;
+
+/// The parts of a zip file whose names `wanted` accepts, by name. Stored and
+/// deflated entries only; anything else (or a damaged archive) gives None.
+/// Each local header is read once, and all parts together inflate to at most
+/// INFLATE_BUDGET bytes.
+fn zip_entries(bytes: &[u8], wanted: impl Fn(&str) -> bool) -> Option<Vec<(String, String)>> {
+    use std::io::Read;
+    let u16_at = |at: usize| -> Option<usize> { Some(u16::from_le_bytes(bytes.get(at..at + 2)?.try_into().ok()?) as usize) };
+    let u32_at = |at: usize| -> Option<usize> { Some(u32::from_le_bytes(bytes.get(at..at + 4)?.try_into().ok()?) as usize) };
+    // The end-of-central-directory record sits in the last 64 KB.
+    let floor = bytes.len().saturating_sub(65_557);
+    let eocd = (floor..bytes.len().saturating_sub(21)).rev().find(|&i| bytes[i..].starts_with(b"PK\x05\x06"))?;
+    let count = u16_at(eocd + 10)?;
+    let mut at = u32_at(eocd + 16)?;
+    let mut parts = Vec::new();
+    let mut seen = Vec::new();
+    let mut budget = INFLATE_BUDGET;
+    for _ in 0..count.min(500) {
+        if !bytes.get(at..)?.starts_with(b"PK\x01\x02") {
+            return None;
+        }
+        let method = u16_at(at + 10)?;
+        let compressed = u32_at(at + 20)?;
+        let size = u32_at(at + 24)?;
+        let name_len = u16_at(at + 28)?;
+        let extra_len = u16_at(at + 30)?;
+        let comment_len = u16_at(at + 32)?;
+        let local = u32_at(at + 42)?;
+        let name = String::from_utf8_lossy(bytes.get(at + 46..at.checked_add(46 + name_len)?)?).into_owned();
+        at = at.checked_add(46 + name_len + extra_len + comment_len)?;
+        if !wanted(&name) || size as u64 > budget || seen.contains(&local) {
+            continue;
+        }
+        seen.push(local);
+        let data_at = local.checked_add(30)?.checked_add(u16_at(local + 26)?)?.checked_add(u16_at(local + 28)?)?;
+        let raw = bytes.get(data_at..data_at.checked_add(compressed)?)?;
+        let xml = match method {
+            0 => String::from_utf8_lossy(raw).into_owned(),
+            8 => {
+                let mut out = Vec::new();
+                flate2::read::DeflateDecoder::new(raw).take(budget).read_to_end(&mut out).ok()?;
+                String::from_utf8_lossy(&out).into_owned()
+            }
+            _ => continue,
+        };
+        budget = budget.saturating_sub(xml.len() as u64);
+        parts.push((name, xml));
+        if budget == 0 {
+            break;
+        }
+    }
+    Some(parts)
 }
 
 pub fn is_image(filename: &str, bytes: &[u8]) -> bool {
@@ -74,6 +210,60 @@ pub fn safe_inline(mime: &str) -> bool {
         base.as_str(),
         "application/pdf" | "image/png" | "image/jpeg" | "image/gif" | "image/webp" | "text/plain"
     )
+}
+
+/// Whether a file is a program rather than a document. A client's tax pile
+/// never needs one, and keeping them out means nobody downloads one later.
+pub fn is_program(filename: &str, bytes: &[u8]) -> bool {
+    const EXTENSIONS: &[&str] = &[
+        "exe", "msi", "bat", "cmd", "com", "scr", "ps1", "vbs", "js", "jar", "sh", "app", "dmg", "pkg", "apk", "dll",
+    ];
+    let lower = filename.to_ascii_lowercase();
+    let by_name = lower
+        .rsplit_once('.')
+        .is_some_and(|(_, ext)| EXTENSIONS.contains(&ext));
+    by_name || is_windows_program(bytes) || bytes.starts_with(b"\x7fELF") || bytes.starts_with(&[0xCF, 0xFA, 0xED, 0xFE])
+}
+
+/// A Windows program starts "MZ" and points at a "PE" header; checking both
+/// keeps a text file that happens to start "MZ" from being turned away.
+fn is_windows_program(bytes: &[u8]) -> bool {
+    if !bytes.starts_with(b"MZ") || bytes.len() < 0x40 {
+        return false;
+    }
+    let at = u32::from_le_bytes([bytes[0x3c], bytes[0x3d], bytes[0x3e], bytes[0x3f]]) as usize;
+    bytes.get(at..at + 4) == Some(b"PE\0\0".as_slice())
+}
+
+/// An archive holds other files; Vault files documents one by one, so the
+/// person adding it is asked to unpack it first.
+pub fn is_archive(filename: &str, bytes: &[u8]) -> bool {
+    let lower = filename.to_ascii_lowercase();
+    let by_name = lower
+        .rsplit_once('.')
+        .is_some_and(|(_, ext)| matches!(ext, "zip" | "rar" | "7z" | "tar" | "gz" | "tgz"));
+    by_name || bytes.starts_with(b"Rar!") || bytes.starts_with(&[0x37, 0x7A, 0xBC, 0xAF])
+}
+
+/// "PDF" when a file says it is a PDF (or a PNG or JPEG photo) by its name
+/// but its bytes are not one: a broken download or a renamed file. Better
+/// to ask the client again now than to find out at the close.
+pub fn damaged_kind(filename: &str, bytes: &[u8]) -> Option<&'static str> {
+    let lower = filename.to_ascii_lowercase();
+    let ext = lower.rsplit_once('.').map(|(_, ext)| ext)?;
+    let head = &bytes[..bytes.len().min(1024)];
+    match ext {
+        "pdf" if !head.windows(5).any(|w| w == b"%PDF-") => Some("PDF"),
+        "png" if !bytes.starts_with(b"\x89PNG\r\n\x1a\n") => Some("PNG image"),
+        "jpg" | "jpeg" if !bytes.starts_with(&[0xFF, 0xD8, 0xFF]) => Some("JPEG photo"),
+        _ => None,
+    }
+}
+
+/// Fingerprint of a file's bytes, for spotting a file the client sent twice.
+pub fn content_hash(bytes: &[u8]) -> String {
+    use sha2::{Digest, Sha256};
+    hex::encode(Sha256::digest(bytes))
 }
 
 pub fn mime_for(filename: &str, bytes: &[u8]) -> String {
@@ -145,6 +335,56 @@ mod tests {
             text.contains("Vendor: Staples"),
             "extracted {text:?}"
         );
+    }
+
+    #[test]
+    fn a_file_that_is_not_what_its_name_says_is_damaged() {
+        assert_eq!(damaged_kind("invoice.pdf", b"Not really a pdf"), Some("PDF"));
+        assert_eq!(damaged_kind("invoice.pdf", b"\n\n%PDF-1.4 ..."), None);
+        assert_eq!(damaged_kind("photo.JPG", b"GIF89a"), Some("JPEG photo"));
+        assert_eq!(damaged_kind("scan.png", b"\x89PNG\r\n\x1a\nrest"), None);
+        assert_eq!(damaged_kind("notes.txt", b"anything"), None);
+        assert_eq!(damaged_kind("no-extension", b"anything"), None);
+    }
+
+    #[test]
+    fn a_spreadsheet_is_read_cell_by_cell() {
+        let bytes = std::fs::read(concat!(env!("CARGO_MANIFEST_DIR"), "/../samples/inbox/pepoer-floorplan.xlsx")).unwrap();
+        let text = xlsx_text(&bytes).expect("a real workbook");
+        assert!(text.contains("Floor plan"), "{text}");
+        assert!(text.contains("Studio A\t42"), "{text}");
+        assert_eq!(xlsx_text(b"PK not really a workbook"), None);
+    }
+
+    #[test]
+    fn archives_are_asked_to_be_unpacked() {
+        assert!(is_archive("statements.zip", b"PK\x03\x04"));
+        assert!(is_archive("year.RAR", b"anything"));
+        assert!(!is_archive("statement.pdf", b"%PDF-1.4"));
+        // An .xlsx is a zip inside, but it is a document.
+        assert!(!is_archive("floorplan.xlsx", b"PK\x03\x04"));
+    }
+
+    #[test]
+    fn programs_are_not_documents() {
+        assert!(is_program("setup.exe", b"anything"));
+        assert!(is_program("Invoice.PDF.bat", b"echo"));
+        let mut pe = vec![0u8; 0x48];
+        pe[..2].copy_from_slice(b"MZ");
+        pe[0x3c] = 0x40;
+        pe[0x40..0x44].copy_from_slice(b"PE\0\0");
+        assert!(is_program("invoice.pdf", &pe));
+        assert!(!is_program("mz-clinic.txt", b"MZ Clinic, invoice 22, paid in full, thank you for your business."));
+        assert!(!is_program("invoice.pdf", b"%PDF-1.4"));
+        assert!(!is_program("notes.txt", b"Meet the landlord"));
+        assert!(!is_program("no-extension", b"plain words"));
+    }
+
+    #[test]
+    fn same_bytes_same_hash_whatever_the_name() {
+        assert_eq!(content_hash(b"receipt"), content_hash(b"receipt"));
+        assert_ne!(content_hash(b"receipt"), content_hash(b"receipt "));
+        assert_eq!(content_hash(b"").len(), 64);
     }
 
     #[test]

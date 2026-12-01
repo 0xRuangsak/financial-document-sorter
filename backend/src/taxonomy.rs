@@ -14,6 +14,8 @@ pub const INBOX: &str = "inbox";
 pub struct Folder {
     pub slug: &'static str,
     pub name: &'static str,
+    /// One plain line for people. `criteria` below is written for the model.
+    pub description: &'static str,
     pub criteria: &'static str,
 }
 
@@ -21,41 +23,49 @@ pub const FOLDERS: &[Folder] = &[
     Folder {
         slug: "income",
         name: "Income",
+        description: "Money the client received: sales, deposits, retainers.",
         criteria: "Money the client earned: sales summaries, deposits, retainers, and payments received. Not a document that asks someone to pay.",
     },
     Folder {
         slug: "expenses",
         name: "Expenses",
+        description: "Business costs: bills, expense reports, and anything a rule sends here.",
         criteria: "Costs of running the business filed as expenses or reimbursements, including supplier bills the firm wants in the cost folder. Not a simple store receipt and not a tax form.",
     },
     Folder {
         slug: "payroll",
         name: "Payroll",
+        description: "Pay stubs, payroll registers, and wage records.",
         criteria: "Pay stubs, wage statements, and payroll registers for people the client pays.",
     },
     Folder {
         slug: "bank_statements",
         name: "Bank Statements",
+        description: "Bank and card statements.",
         criteria: "Periodic statements or transaction listings from a bank or card account.",
     },
     Folder {
         slug: "tax_forms",
         name: "Tax Forms",
+        description: "Government tax forms such as a W-2, 1099, or 1040.",
         criteria: "Official government tax forms such as a W-2, 1099, or 1040.",
     },
     Folder {
         slug: "invoices",
         name: "Invoices",
+        description: "Invoices that ask to be paid, sent or received.",
         criteria: "Invoices that request payment, including sales invoices the client issued.",
     },
     Folder {
         slug: "receipts",
         name: "Receipts",
+        description: "Proof something was already paid: store, cafe, and card receipts.",
         criteria: "Proof a purchase was already paid: a store receipt, cafe slip, or card receipt.",
     },
     Folder {
         slug: "other",
         name: "Other",
+        description: "Anything that fits none of the other folders.",
         criteria: "None of the work folders above fit.",
     },
 ];

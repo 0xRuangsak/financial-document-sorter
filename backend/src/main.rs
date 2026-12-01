@@ -101,6 +101,7 @@ struct ClientSummaryRow {
     inbox_count: i64,
     filed_count: i64,
     review_count: i64,
+    last_worked: Option<DateTime<Utc>>,
 }
 
 #[derive(Debug, sqlx::FromRow)]
@@ -129,6 +130,7 @@ struct DocumentRow {
     origin: String,
     created_at: DateTime<Utc>,
     sorted_at: Option<DateTime<Utc>>,
+    previous: Option<Value>,
 }
 
 #[derive(Debug, sqlx::FromRow)]
@@ -157,6 +159,9 @@ struct ClientDto {
     review_count: i64,
     /// The sample pile can be put back in this client's inbox.
     has_sample_pile: bool,
+    /// When a file of this client was last sorted or changed, so a new
+    /// device can open the client the preparer was working on.
+    last_worked: Option<DateTime<Utc>>,
 }
 
 #[derive(Serialize)]
@@ -184,6 +189,8 @@ struct DocumentDto {
     excerpt: String,
     created_at: DateTime<Utc>,
     sorted_at: Option<DateTime<Utc>>,
+    /// What Vault decided before a preparer moved it, if they did.
+    previous: Option<Value>,
 }
 
 #[derive(Serialize)]
@@ -207,6 +214,8 @@ struct DocQuery {
     folder: Option<String>,
     rule: Option<Uuid>,
     review: Option<bool>,
+    /// Only files a preparer moved or checked by hand, newest first.
+    changed: Option<bool>,
 }
 
 #[derive(Deserialize)]
@@ -341,7 +350,8 @@ async fn main() {
         .route("/api/taxonomy", get(taxonomy))
         .route("/api/clients", get(list_clients))
         .route("/api/rules", get(list_rules).post(create_rule))
-        .route("/api/rules/:id", axum::routing::delete(delete_rule))
+        .route("/api/rules/:id", axum::routing::delete(delete_rule).put(update_rule))
+        .route("/api/search", get(search_firm))
         .route(
             "/api/clients/:id/documents",
             get(list_documents).post(upload),
@@ -354,6 +364,7 @@ async fn main() {
             axum::routing::patch(move_document).delete(delete_document),
         )
         .route("/api/documents/:id/file", get(download))
+        .route("/api/documents/:id/text", get(document_text))
         .route("/api/documents/:id/decision", axum::routing::put(restore_decision))
         .layer(DefaultBodyLimit::max(40 * 1024 * 1024))
         .layer(CorsLayer::permissive())
@@ -401,6 +412,7 @@ async fn taxonomy() -> Json<Value> {
         "folders": FOLDERS.iter().map(|f| json!({
             "slug": f.slug,
             "name": f.name,
+            "description": f.description,
             "criteria": f.criteria,
         })).collect::<Vec<_>>(),
     }))
@@ -412,7 +424,8 @@ async fn list_clients(State(state): State<AppState>) -> Result<Json<Vec<ClientDt
         SELECT c.id, c.code, c.name, c.preparer, c.tax_year,
                COUNT(d.id) FILTER (WHERE d.folder_slug = 'inbox') AS inbox_count,
                COUNT(d.id) FILTER (WHERE d.folder_slug <> 'inbox') AS filed_count,
-               COUNT(d.id) FILTER (WHERE d.folder_slug <> 'inbox' AND d.needs_review) AS review_count
+               COUNT(d.id) FILTER (WHERE d.folder_slug <> 'inbox' AND d.needs_review) AS review_count,
+               MAX(d.sorted_at) AS last_worked
         FROM clients c
         LEFT JOIN documents d ON d.client_id = c.id
         GROUP BY c.id
@@ -476,6 +489,51 @@ async fn create_rule(
     Ok((StatusCode::CREATED, Json(rule_dto(row))))
 }
 
+/// Change a rule in place. Same checks as a new rule.
+async fn update_rule(
+    State(state): State<AppState>,
+    Path(id): Path<Uuid>,
+    Json(body): Json<NewRuleBody>,
+) -> Result<Json<RuleDto>, AppError> {
+    let name = body.name.trim();
+    if name.is_empty() || name.len() > 80 {
+        return Err(AppError::BadRequest("Name the rule in 80 characters or fewer".into()));
+    }
+    let field = RuleField::parse(&body.field)
+        .ok_or_else(|| AppError::BadRequest("Field must be vendor, filename, or text".into()))?;
+    let op = RuleOp::parse(&body.operator)
+        .ok_or_else(|| AppError::BadRequest("Operator must be contains or matches".into()))?;
+    rules::validate_pattern(op, &body.pattern).map_err(AppError::BadRequest)?;
+    if !taxonomy::is_folder(&body.folder_slug) {
+        return Err(AppError::BadRequest("Unknown folder".into()));
+    }
+    if let Some(client_id) = body.client_id {
+        ensure_client(&state.db, client_id).await?;
+    }
+    let row = sqlx::query_as::<_, RuleRow>(
+        r#"
+        UPDATE rules
+        SET name = $2, client_id = $3, field = $4, operator = $5, pattern = $6,
+            folder_slug = $7, priority = $8, saved_search = $9
+        WHERE id = $1
+        RETURNING id, client_id, name, field, operator, pattern, folder_slug, priority, saved_search
+        "#,
+    )
+    .bind(id)
+    .bind(name)
+    .bind(body.client_id)
+    .bind(field.as_str())
+    .bind(op.as_str())
+    .bind(body.pattern.trim())
+    .bind(&body.folder_slug)
+    .bind(body.priority.unwrap_or(100).clamp(0, 1000))
+    .bind(body.saved_search.unwrap_or(false))
+    .fetch_optional(&state.db)
+    .await?
+    .ok_or(AppError::NotFound)?;
+    Ok(Json(rule_dto(row)))
+}
+
 async fn delete_rule(State(state): State<AppState>, Path(id): Path<Uuid>) -> Result<StatusCode, AppError> {
     let result = sqlx::query("DELETE FROM rules WHERE id = $1")
         .bind(id)
@@ -499,29 +557,14 @@ async fn list_documents(
             return Err(AppError::BadRequest("Unknown folder".into()));
         }
     }
-    let like = query.q.as_deref().map(str::trim).filter(|q| !q.is_empty()).map(like_pattern);
-    let rows = sqlx::query_as::<_, DocumentRow>(
-        r#"
-        SELECT * FROM documents
-        WHERE client_id = $1
-          AND ($2::text IS NULL OR folder_slug = $2)
-          AND ($3::bool IS NULL OR needs_review = $3)
-          AND (
-            $4::text IS NULL
-            OR filename ILIKE $4 ESCAPE '\'
-            OR text_content ILIKE $4 ESCAPE '\'
-            OR COALESCE(vendor, '') ILIKE $4 ESCAPE '\'
-          )
-        ORDER BY COALESCE(sorted_at, created_at) DESC, filename
-        LIMIT 500
-        "#,
-    )
-    .bind(client_id)
-    .bind(&folder)
-    .bind(query.review)
-    .bind(&like)
-    .fetch_all(&state.db)
-    .await?;
+    let terms = SearchTerms::parse(query.q.as_deref());
+    let filter = Filter {
+        client_id: Some(client_id),
+        folder: folder.as_deref(),
+        review: query.review,
+        changed: query.changed,
+    };
+    let (rows, fuzzy) = search_documents(&state.db, &filter, &terms, 500).await?;
 
     let rows = if let Some(rule_id) = query.rule {
         let rules = load_rules(&state.db).await?;
@@ -541,20 +584,33 @@ async fn list_documents(
 
     let counts = folder_counts(&state.db, client_id).await?;
     let review = review_count(&state.db, client_id).await?;
+    let changed = sqlx::query_scalar::<_, i64>("SELECT COUNT(*) FROM documents WHERE client_id = $1 AND classifier = 'manual'")
+        .bind(client_id)
+        .fetch_one(&state.db)
+        .await?;
     Ok(Json(json!({
         "documents": rows.iter().map(document_dto).collect::<Vec<_>>(),
         "counts": counts,
         "reviewCount": review,
+        "changedCount": changed,
+        "closeMatches": fuzzy,
     })))
 }
 
+/// Add files to a client's inbox. Each file is judged on its own: a good file
+/// is never turned away because another one in the same drop was bad, and a
+/// file the client already sent is reported instead of filed twice.
 async fn upload(
     State(state): State<AppState>,
     Path(client_id): Path<Uuid>,
     mut multipart: Multipart,
-) -> Result<Json<Vec<DocumentDto>>, AppError> {
+) -> Result<Json<Value>, AppError> {
     ensure_client(&state.db, client_id).await?;
-    let mut stored = Vec::new();
+    let mut added = Vec::new();
+    let mut duplicates = Vec::new();
+    let mut rejected = Vec::new();
+    let mut also_in = Vec::new();
+    let mut seen: Vec<(String, String)> = Vec::new();
     let mut count = 0usize;
     while let Some(field) = multipart
         .next_field()
@@ -569,29 +625,235 @@ async fn upload(
             .bytes()
             .await
             .map_err(|err| AppError::BadRequest(err.to_string()))?;
-        if bytes.is_empty() {
-            return Err(AppError::BadRequest(format!("{filename} is empty")));
-        }
-        if bytes.len() > MAX_FILE_BYTES {
-            return Err(AppError::BadRequest(format!(
-                "{filename} is larger than 12 MB"
-            )));
-        }
         count += 1;
         if count > MAX_FILES {
-            return Err(AppError::BadRequest(
-                "Upload at most 25 files at a time".into(),
-            ));
+            rejected.push(json!({ "filename": filename, "reason": "only 25 files can be added at a time" }));
+            continue;
         }
+        if bytes.is_empty() {
+            rejected.push(json!({ "filename": filename, "reason": "the file is empty" }));
+            continue;
+        }
+        if bytes.len() > MAX_FILE_BYTES {
+            rejected.push(json!({ "filename": filename, "reason": "the file is larger than 12 MB" }));
+            continue;
+        }
+        if ingest::is_program(&filename, &bytes) {
+            rejected.push(json!({ "filename": filename, "reason": "it is a program, not a document" }));
+            continue;
+        }
+        if ingest::is_archive(&filename, &bytes) {
+            rejected.push(json!({
+                "filename": filename,
+                "reason": "it is a compressed folder. Unzip it and add the files inside"
+            }));
+            continue;
+        }
+        if let Some(kind) = ingest::damaged_kind(&filename, &bytes) {
+            rejected.push(json!({
+                "filename": filename,
+                "reason": format!("it is not a readable {kind}, so it may be damaged. Ask the client for a new copy")
+            }));
+            continue;
+        }
+        let hash = ingest::content_hash(&bytes);
+        if let Some((_, earlier)) = seen.iter().find(|(h, _)| *h == hash) {
+            duplicates.push(json!({ "filename": filename, "existingFilename": earlier, "folderSlug": null }));
+            continue;
+        }
+        if let Some((existing_id, existing, folder)) = sqlx::query_as::<_, (Uuid, String, String)>(
+            "SELECT id, filename, folder_slug FROM documents WHERE client_id = $1 AND content_sha256 = $2 LIMIT 1",
+        )
+        .bind(client_id)
+        .bind(&hash)
+        .fetch_optional(&state.db)
+        .await?
+        {
+            duplicates.push(json!({
+                "filename": filename,
+                "existingId": existing_id,
+                "existingFilename": existing,
+                "folderSlug": folder
+            }));
+            continue;
+        }
+        // The same file in another client is allowed (two clients can share a
+        // statement) but it is often the wrong client, so say where it is.
+        let elsewhere = sqlx::query_as::<_, (String, String)>(
+            "SELECT c.name, d.filename FROM documents d JOIN clients c ON c.id = d.client_id
+             WHERE d.content_sha256 = $1 AND d.client_id <> $2 LIMIT 1",
+        )
+        .bind(&hash)
+        .bind(client_id)
+        .fetch_optional(&state.db)
+        .await?;
         let dto = store_pending(&state, client_id, &filename, &bytes, "upload").await?;
-        stored.push(dto);
+        if let Some((client_name, their_name)) = elsewhere {
+            also_in.push(json!({ "id": dto.id, "filename": filename, "clientName": client_name, "theirFilename": their_name }));
+        }
+        seen.push((hash, filename));
+        added.push(dto);
     }
-    if stored.is_empty() {
-        return Err(AppError::BadRequest(
-            "Choose one or more files to upload".into(),
-        ));
+    if added.is_empty() && duplicates.is_empty() && rejected.is_empty() {
+        return Err(AppError::BadRequest("Choose one or more files to add".into()));
     }
-    Ok(Json(stored))
+    Ok(Json(json!({
+        "added": added,
+        "duplicates": duplicates,
+        "rejected": rejected,
+        "alsoIn": also_in,
+    })))
+}
+
+#[derive(Deserialize)]
+struct SearchQuery {
+    q: Option<String>,
+}
+
+/// Search every client's files at once, so a search in the wrong client
+/// still finds the file and says whose it is.
+async fn search_firm(
+    State(state): State<AppState>,
+    Query(query): Query<SearchQuery>,
+) -> Result<Json<Value>, AppError> {
+    let terms = SearchTerms::parse(query.q.as_deref());
+    if terms.is_empty() {
+        return Ok(Json(json!({ "documents": [], "closeMatches": false })));
+    }
+    let filter = Filter { client_id: None, folder: None, review: None, changed: None };
+    let (rows, fuzzy) = search_documents(&state.db, &filter, &terms, 100).await?;
+    Ok(Json(json!({
+        "documents": rows.iter().map(document_dto).collect::<Vec<_>>(),
+        "closeMatches": fuzzy,
+    })))
+}
+
+/// What a person typed in the search box, one entry per word. Every word has
+/// to match somewhere (file name, text, vendor or folder name), so "sysco
+/// invoice" finds harbor-sysco-invoice.pdf.
+struct SearchTerms {
+    words: Vec<String>,
+    /// The word again where a typo may be forgiven, else "" (never similar).
+    /// Numbers stay exact: a mistyped invoice number must not find another.
+    loose: Vec<String>,
+    patterns: Vec<String>,
+    /// Folder slugs whose name contains the word, comma-joined per word.
+    folders: Vec<String>,
+}
+
+impl SearchTerms {
+    fn parse(q: Option<&str>) -> Self {
+        let mut words: Vec<String> = Vec::new();
+        for word in q.unwrap_or("").split_whitespace().map(str::to_lowercase) {
+            if !words.contains(&word) && words.len() < 8 {
+                words.push(word);
+            }
+        }
+        let patterns = words.iter().map(|w| like_pattern(w)).collect();
+        let loose = words
+            .iter()
+            .map(|w| {
+                let letters = w.chars().filter(|c| c.is_alphabetic()).count();
+                if letters >= 4 && letters * 2 > w.chars().count() {
+                    w.clone()
+                } else {
+                    String::new()
+                }
+            })
+            .collect();
+        let folders = words
+            .iter()
+            .map(|w| {
+                if w.chars().count() < 3 {
+                    return String::new();
+                }
+                taxonomy::FOLDERS
+                    .iter()
+                    .filter(|f| f.name.to_lowercase().contains(w.as_str()))
+                    .map(|f| f.slug)
+                    .collect::<Vec<_>>()
+                    .join(",")
+            })
+            .collect();
+        SearchTerms { words, loose, patterns, folders }
+    }
+
+    fn is_empty(&self) -> bool {
+        self.words.is_empty()
+    }
+}
+
+/// Which files a list shows, before the search words narrow it.
+struct Filter<'a> {
+    client_id: Option<Uuid>,
+    folder: Option<&'a str>,
+    review: Option<bool>,
+    changed: Option<bool>,
+}
+
+/// Exact word-by-word search first. Only when that finds nothing, try again
+/// forgiving typos, and say so: the second value is true for close matches.
+async fn search_documents(
+    db: &PgPool,
+    filter: &Filter<'_>,
+    terms: &SearchTerms,
+    limit: i64,
+) -> Result<(Vec<DocumentRow>, bool), AppError> {
+    let exact = search_query(db, filter, terms, false, limit).await?;
+    if !exact.is_empty() || terms.is_empty() {
+        return Ok((exact, false));
+    }
+    let close = search_query(db, filter, terms, true, limit).await?;
+    let fuzzy = !close.is_empty();
+    Ok((close, fuzzy))
+}
+
+async fn search_query(
+    db: &PgPool,
+    filter: &Filter<'_>,
+    terms: &SearchTerms,
+    fuzzy: bool,
+    limit: i64,
+) -> Result<Vec<DocumentRow>, AppError> {
+    let rows = sqlx::query_as::<_, DocumentRow>(
+        r#"
+        SELECT * FROM documents d
+        WHERE ($1::uuid IS NULL OR d.client_id = $1)
+          AND ($2::text IS NULL OR d.folder_slug = $2)
+          AND ($3::bool IS NULL OR d.needs_review = $3)
+          AND ($9::bool IS NULL OR (d.classifier = 'manual') = $9)
+          AND NOT EXISTS (
+            SELECT 1 FROM unnest($4::text[], $5::text[], $6::text[]) AS t(word, pat, folders)
+            WHERE NOT (
+              d.filename ILIKE t.pat ESCAPE '\'
+              OR d.text_content ILIKE t.pat ESCAPE '\'
+              OR COALESCE(d.vendor, '') ILIKE t.pat ESCAPE '\'
+              OR d.folder_slug = ANY(string_to_array(t.folders, ','))
+              OR ($7 AND word_similarity(t.word, lower(d.filename || ' ' || COALESCE(d.vendor, ''))) >= 0.3)
+            )
+          )
+        ORDER BY
+          CASE WHEN $7 THEN -(
+            SELECT COALESCE(sum(word_similarity(t.word, lower(d.filename || ' ' || COALESCE(d.vendor, '')))), 0)
+            FROM unnest($4::text[]) AS t(word)
+          ) ELSE 0 END,
+          COALESCE(d.sorted_at, d.created_at) DESC,
+          d.filename
+        LIMIT $8
+        "#,
+    )
+    .bind(filter.client_id)
+    .bind(filter.folder)
+    .bind(filter.review)
+    .bind(&terms.loose)
+    .bind(&terms.patterns)
+    .bind(&terms.folders)
+    .bind(fuzzy)
+    .bind(limit)
+    .bind(filter.changed)
+    .fetch_all(db)
+    .await?;
+    Ok(rows)
 }
 
 /// Sort every file waiting in a client's inbox, streaming each one as it is
@@ -781,25 +1043,55 @@ async fn load_pile(state: &AppState, client_id: Uuid, pile: &PileConfig) -> Resu
     Ok(names.len())
 }
 
+/// The words Vault read from a file, for the file panel when the browser
+/// cannot show the file itself (a spreadsheet, say).
+async fn document_text(State(state): State<AppState>, Path(id): Path<Uuid>) -> Result<Response, AppError> {
+    let text = sqlx::query_scalar::<_, String>("SELECT text_content FROM documents WHERE id = $1")
+        .bind(id)
+        .fetch_optional(&state.db)
+        .await?
+        .ok_or(AppError::NotFound)?;
+    Ok(([(header::CONTENT_TYPE, "text/plain; charset=utf-8")], text).into_response())
+}
+
+/// Read a file's words on a blocking thread: PDF and spreadsheet parsing is
+/// CPU work and must not hold up the requests sharing the async threads.
+async fn read_text(filename: &str, bytes: &[u8]) -> String {
+    let (name, data) = (filename.to_string(), bytes.to_vec());
+    tokio::task::spawn_blocking(move || ingest::text_from_bytes(&name, &data))
+        .await
+        .unwrap_or_default()
+}
+
 async fn apply_rules(
     State(state): State<AppState>,
     Path(client_id): Path<Uuid>,
 ) -> Result<Json<Value>, AppError> {
     ensure_client(&state.db, client_id).await?;
     let rules = load_rules(&state.db).await?;
+    // A file a preparer only kept (said yes to) follows a newer rule; a file
+    // a preparer moved by hand stays put, and the answer says how many.
     let rows = sqlx::query_as::<_, DocumentRow>(
-        "SELECT * FROM documents WHERE client_id = $1 AND classifier NOT IN ('manual', 'pending', 'sorting') ORDER BY created_at",
+        "SELECT * FROM documents WHERE client_id = $1 AND classifier NOT IN ('pending', 'sorting') ORDER BY created_at",
     )
     .bind(client_id)
     .fetch_all(&state.db)
     .await?;
     let mut updated = Vec::new();
+    let mut kept_by_hand = Vec::new();
     for row in rows {
         let doc = doc_from_row(&row);
         let Some(rule) = rules::first_match(&rules, client_id, &doc) else {
             continue;
         };
-        if row.folder_slug == rule.folder_slug && row.classifier == "rule" && row.rule_id == Some(rule.id) {
+        // Nothing would change: same folder, and either a person decided it,
+        // this rule already did, or nothing is waiting to be checked.
+        let same = row.folder_slug == rule.folder_slug;
+        if same && (row.classifier == "manual" || (row.classifier == "rule" && row.rule_id == Some(rule.id)) || !row.needs_review) {
+            continue;
+        }
+        if row.classifier == "manual" && row.detail.as_deref() != Some("Confirmed by a preparer") {
+            kept_by_hand.push(json!({ "id": row.id, "filename": row.filename, "folderSlug": row.folder_slug, "ruleFolder": rule.folder_slug }));
             continue;
         }
         let decision = decide::decide(&doc, client_id, &rules, None, None);
@@ -809,6 +1101,7 @@ async fn apply_rules(
     Ok(Json(json!({
         "updated": updated.len(),
         "documents": updated,
+        "movedByHand": kept_by_hand,
     })))
 }
 
@@ -832,6 +1125,7 @@ async fn move_document(
                 model = NULL,
                 belongs_noul = NULL,
                 probabilities = NULL,
+                previous = NULL,
                 sorted_at = NULL
             WHERE id = $1
             RETURNING *
@@ -855,8 +1149,17 @@ async fn move_document(
             needs_review = false,
             rule_id = NULL,
             rule_name = NULL,
-            -- SET reads the row as it was, so this tells a move from a confirm.
+            -- SET reads the row as it was, so this tells a move from a confirm,
+            -- and keeps Vault's own decision from before the first hand move.
             detail = CASE WHEN folder_slug = $1 THEN 'Confirmed by a preparer' ELSE 'Moved by a preparer' END,
+            previous = CASE
+                WHEN folder_slug = $1 OR classifier = 'manual' THEN previous
+                ELSE jsonb_build_object(
+                    'folderSlug', folder_slug, 'classifier', classifier, 'confidence', confidence,
+                    'needsReview', needs_review, 'ruleId', rule_id, 'ruleName', rule_name,
+                    'detail', detail, 'model', model, 'belongsNoul', belongs_noul,
+                    'probabilities', probabilities)
+            END,
             model = NULL,
             belongs_noul = NULL,
             sorted_at = now()
@@ -901,6 +1204,8 @@ async fn restore_decision(
             model = $9,
             belongs_noul = $10,
             probabilities = $11,
+            -- Back to a hand move: that move's own "Vault had filed it in" still holds.
+            previous = CASE WHEN $3 = 'manual' THEN previous ELSE NULL END,
             sorted_at = CASE WHEN $2 = 'inbox' THEN NULL ELSE COALESCE(sorted_at, now()) END
         WHERE id = $1 AND classifier <> 'sorting'
         RETURNING *
@@ -980,7 +1285,7 @@ async fn store_classified(
     rules: &[Rule],
     allow_jev: bool,
 ) -> Result<DocumentDto, AppError> {
-    let text = ingest::text_from_bytes(filename, bytes);
+    let text = read_text(filename, bytes).await;
     let doc = extract::analyze(filename, &text);
     let ruled = rules::first_match(rules, client_id, &doc).is_some();
     let (ai, note) = if allow_jev && !ruled {
@@ -1013,6 +1318,7 @@ async fn store_classified(
         &text,
         origin,
         &decision,
+        &ingest::content_hash(bytes),
     )
     .await?;
     Ok(document_dto(&row))
@@ -1027,7 +1333,7 @@ async fn store_pending(
     bytes: &[u8],
     origin: &str,
 ) -> Result<DocumentDto, AppError> {
-    let text = ingest::text_from_bytes(filename, bytes);
+    let text = read_text(filename, bytes).await;
     let doc = extract::analyze(filename, &text);
     let decision = decide::pending(&doc);
     let id = Uuid::new_v4();
@@ -1047,6 +1353,7 @@ async fn store_pending(
         &text,
         origin,
         &decision,
+        &ingest::content_hash(bytes),
     )
     .await?;
     Ok(document_dto(&row))
@@ -1059,7 +1366,8 @@ async fn ask_jev(
     doc: &DocText,
 ) -> (Option<vault_api::decide::AiAnswer>, Option<String>) {
     let Some(jev) = &state.jev else {
-        return (None, Some("AI sorting is off, so keywords decided.".into()));
+        // AI off is how the firm set Vault up, not something to explain on every file.
+        return (None, None);
     };
     let image = if is_image(filename, bytes) {
         Some(bytes)
@@ -1070,7 +1378,7 @@ async fn ask_jev(
         Ok(answer) => (Some(answer), None),
         Err(err) => {
             tracing::warn!(%filename, error = %err, "jev unavailable, using keywords");
-            (None, Some(err.to_string()))
+            (None, Some("The AI could not be reached, so Vault went by the words in the file.".into()))
         }
     }
 }
@@ -1086,19 +1394,21 @@ async fn insert_document(
     text: &str,
     origin: &str,
     decision: &Decision,
+    content_sha256: &str,
 ) -> Result<DocumentRow, AppError> {
     let row = sqlx::query_as::<_, DocumentRow>(
         r#"
         INSERT INTO documents (
             id, client_id, folder_slug, filename, mime, byte_size, storage_path, text_content,
             vendor, amount_cents, doc_date, confidence, classifier, rule_id, rule_name, detail,
-            needs_review, belongs_noul, model, probabilities, origin, sorted_at
+            needs_review, belongs_noul, model, probabilities, origin, sorted_at, content_sha256
         )
         VALUES (
             $1, $2, $3, $4, $5, $6, $7, $8,
             $9, $10, $11, $12, $13, $14, $15, $16,
             $17, $18, $19, $20, $21,
-            CASE WHEN $3 = 'inbox' THEN NULL ELSE now() END
+            CASE WHEN $3 = 'inbox' THEN NULL ELSE now() END,
+            $22
         )
         RETURNING *
         "#,
@@ -1124,6 +1434,7 @@ async fn insert_document(
     .bind(&decision.model)
     .bind(&decision.probabilities)
     .bind(origin)
+    .bind(content_sha256)
     .fetch_one(db)
     .await?;
     Ok(row)
@@ -1296,6 +1607,20 @@ async fn recover_and_bootstrap(state: &AppState) -> Result<(), AppError> {
     if stuck > 0 {
         tracing::warn!(stuck, "returned interrupted files to the inbox");
     }
+    let unhashed = sqlx::query_as::<_, (Uuid, String)>(
+        "SELECT id, storage_path FROM documents WHERE content_sha256 IS NULL",
+    )
+    .fetch_all(&state.db)
+    .await?;
+    for (id, path) in unhashed {
+        if let Ok(bytes) = tokio::fs::read(&path).await {
+            sqlx::query("UPDATE documents SET content_sha256 = $2 WHERE id = $1")
+                .bind(id)
+                .bind(ingest::content_hash(&bytes))
+                .execute(&state.db)
+                .await?;
+        }
+    }
     let Some(pile) = &state.pile else {
         return Ok(());
     };
@@ -1413,6 +1738,7 @@ fn document_dto(row: &DocumentRow) -> DocumentDto {
         excerpt: excerpt(&row.text_content),
         created_at: row.created_at,
         sorted_at: row.sorted_at,
+        previous: row.previous.clone(),
     }
 }
 
@@ -1427,6 +1753,7 @@ fn client_dto(row: ClientSummaryRow, pile_client: Option<&str>) -> ClientDto {
         inbox_count: row.inbox_count,
         filed_count: row.filed_count,
         review_count: row.review_count,
+        last_worked: row.last_worked,
     }
 }
 
@@ -1446,7 +1773,13 @@ fn rule_dto(row: RuleRow) -> RuleDto {
 
 fn excerpt(text: &str) -> String {
     let collapsed = text.split_whitespace().collect::<Vec<_>>().join(" ");
-    collapsed.chars().take(500).collect()
+    if collapsed.chars().count() <= 500 {
+        return collapsed;
+    }
+    let cut: String = collapsed.chars().take(500).collect();
+    // End on a whole word and say there is more.
+    let trimmed = cut.rsplit_once(' ').map(|(head, _)| head).unwrap_or(&cut);
+    format!("{trimmed}…")
 }
 
 fn like_pattern(q: &str) -> String {

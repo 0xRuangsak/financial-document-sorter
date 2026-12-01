@@ -16,15 +16,19 @@ import {
   createRule,
   deleteDocument,
   deleteRule,
+  formatMoney,
   getClients,
   getDocuments,
   getHealth,
   getRules,
   getTaxonomy,
   moveDocument,
+  restoreDecision,
   restoreDocument,
+  searchFirm,
   restoreSamplePile,
   sortInbox,
+  updateRule,
   uploadFiles,
   type Client,
   type DocumentList,
@@ -37,7 +41,7 @@ import { DocumentTable } from './DocumentTable';
 import { FolderGrid } from './FolderGrid';
 import { Inbox, type SortRun } from './Inbox';
 import { plural } from './labels';
-import { useRoute, type View } from './route';
+import { formatRoute, parseRoute, useRoute, type View } from './route';
 import { RulesPage, type NewRule } from './RulesPage';
 import { CompactNav, Sidebar } from './Sidebar';
 
@@ -49,6 +53,41 @@ function defaultView(client: Client): View {
   return client.inboxCount > 0 || client.filedCount === 0 ? { kind: 'inbox' } : { kind: 'all' };
 }
 
+const LAST_PAGE = 'vault:last-page';
+
+function rememberPage(hash: string) {
+  try {
+    window.localStorage.setItem(LAST_PAGE, hash);
+  } catch {
+    // Private windows can refuse storage; the next visit just picks a client.
+  }
+}
+
+function lastPage(): string | null {
+  try {
+    return window.localStorage.getItem(LAST_PAGE);
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Where a visit without a link starts: the page used last on this device;
+ * else a client with files waiting; else the client worked on most recently,
+ * which also covers a new device.
+ */
+function landingRoute(clients: Client[]): { client: Client; view: View } {
+  const last = lastPage();
+  if (last) {
+    const route = parseRoute(last);
+    const known = clients.find((item) => item.code === route.client);
+    if (known && route.tab === 'documents') return { client: known, view: route.view ?? defaultView(known) };
+  }
+  const recent = [...clients].sort((a, b) => (b.lastWorked ?? '').localeCompare(a.lastWorked ?? ''))[0];
+  const pick = clients.find((item) => item.inboxCount > 0) ?? recent ?? clients[0];
+  return { client: pick, view: defaultView(pick) };
+}
+
 export function App() {
   const [route, navigate] = useRoute();
   const [clients, setClients] = useState<Client[]>([]);
@@ -56,6 +95,8 @@ export function App() {
   const [rules, setRules] = useState<Rule[]>([]);
   const [aiOn, setAiOn] = useState<boolean | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
+  /** The search box, kept when the preparer switches client. */
+  const [query, setQuery] = useState('');
   const toast = useToast();
   const confirm = useImperativeAlertDialog();
 
@@ -93,14 +134,20 @@ export function App() {
   const folderName = useCallback((slug: string) => (slug === INBOX ? 'Inbox' : names.get(slug) ?? slug), [names]);
 
   const client = clients.find((item) => item.code === route.client) ?? null;
+  /** A file picked from another client's search results, opened on arrival. */
+  const [arriving, setArriving] = useState<DocumentRow | null>(null);
+
+  useEffect(() => {
+    if (client && route.tab === 'documents' && route.view) rememberPage(formatRoute(route));
+  }, [client, route]);
 
   // Land on a real client and view. A client with files waiting opens on its inbox.
   useEffect(() => {
     if (!clients.length) return;
     if (!client) {
-      const pick = clients.find((item) => item.inboxCount > 0) ?? clients[0];
+      const landing = landingRoute(clients);
       navigate(
-        { tab: route.tab, client: pick.code, view: route.tab === 'documents' ? defaultView(pick) : null },
+        { tab: route.tab, client: landing.client.code, view: route.tab === 'documents' ? landing.view : null },
         { replace: true },
       );
     } else if (route.tab === 'documents' && !route.view) {
@@ -119,6 +166,18 @@ export function App() {
       await createRule(input);
       setRules(await getRules());
       toast({ body: `Saved “${input.name}”. It sorts every new file from now on.` });
+      return true;
+    } catch (err) {
+      toast({ body: message(err, 'The rule was not saved.'), type: 'error' });
+      return false;
+    }
+  }
+
+  async function onUpdateRule(id: string, input: NewRule) {
+    try {
+      await updateRule(id, input);
+      setRules(await getRules());
+      toast({ body: `Saved “${input.name}”.` });
       return true;
     } catch (err) {
       toast({ body: message(err, 'The rule was not saved.'), type: 'error' });
@@ -150,11 +209,16 @@ export function App() {
     try {
       const result = await applyRules(client.id);
       await refreshClients();
+      const moved = result.updated === 0 ? `No file for ${client.name} needed to move.` : `Rules moved ${plural(result.updated, 'file')} for ${client.name}.`;
+      const left = result.movedByHand;
       toast({
         body:
-          result.updated === 0
-            ? `No filed document for ${client.name} needed to move.`
-            : `Rules moved ${plural(result.updated, 'file')} for ${client.name}.`,
+          left.length === 0
+            ? moved
+            : left.length === 1
+              ? `${moved} ${left[0].filename} matches a rule for ${folderName(left[0].ruleFolder)}, but you moved it to ${folderName(left[0].folderSlug)} by hand, so it stays. Move it from its file panel if the rule is right.`
+              : `${moved} ${plural(left.length, 'file')} you moved by hand ${left.length === 1 ? 'matches' : 'match'} a rule and stayed where you put them. History lists them.`,
+        autoHideDuration: left.length === 0 ? 5000 : 15000,
       });
     } catch (err) {
       toast({ body: message(err, 'Rules did not run.'), type: 'error' });
@@ -175,7 +239,7 @@ export function App() {
         }
       />
       {confirm.element}
-      <VStack as="main" gap={6} className="mx-auto w-full max-w-screen-2xl flex-1 px-4 py-6 md:px-8 lg:py-8">
+      <VStack as="main" gap={6} className="mx-auto w-full max-w-screen-2xl flex-1 px-4 pt-6 pb-28 md:px-8 lg:py-8">
         {loadError && (
           <Banner
             status="error"
@@ -194,6 +258,8 @@ export function App() {
             folderName={folderName}
             onClient={goClient}
             onCreate={onCreateRule}
+            onUpdate={onUpdateRule}
+            aiOn={aiOn}
             onDelete={onDeleteRule}
             onRerun={onRerun}
           />
@@ -210,13 +276,32 @@ export function App() {
               aiOn={aiOn}
               folderName={folderName}
               onClient={goClient}
+              arriving={arriving?.clientId === client.id ? arriving : null}
+              onArrived={() => setArriving(null)}
+              onOpenElsewhere={(doc) => {
+                const owner = clients.find((item) => item.id === doc.clientId);
+                if (!owner) return;
+                setArriving(doc);
+                navigate({ tab: 'documents', client: owner.code, view: defaultView(owner) });
+              }}
               onView={(view) => navigate({ tab: 'documents', client: client.code, view })}
               refreshClients={refreshClients}
+              query={query}
+              setQuery={setQuery}
               onRulesChanged={async () => setRules(await getRules())}
-              confirmDelete={(doc, run) =>
+              confirmAction={(options) =>
                 confirm.show({
-                  title: `Delete ${doc.filename}?`,
-                  description: 'The file is removed from Vault for good. The client still has their copy.',
+                  ...options,
+                  onAction: async () => {
+                    await options.onAction();
+                    confirm.hide();
+                  },
+                })
+              }
+              confirmDelete={(doc, run, note) =>
+                confirm.show({
+                  title: `Delete ${client.name}'s copy of ${doc.filename}?`,
+                  description: note ?? 'The file is removed from Vault for good. The client still has their own copy.',
                   actionLabel: 'Delete file',
                   onAction: async () => {
                     await run();
@@ -244,17 +329,14 @@ function Header({
   return (
     <header className="border-b border-border bg-surface">
       <HStack gap={6} vAlign="center" wrap="wrap" className="mx-auto max-w-screen-2xl px-4 py-3 md:px-8">
-        <HStack gap={3} vAlign="center">
-          <img src="/paypers-lockup.png" alt="Paypers" className="h-7 w-auto" />
-          <VStack gap={0} className="border-l border-border pl-3">
-            <Text weight="semibold" display="block">
-              Vault
-            </Text>
-            <Text type="supporting" color="secondary" display="block">
-              Northline Ledger
-            </Text>
-          </VStack>
-        </HStack>
+        <VStack gap={0}>
+          <Text weight="bold" size="lg" display="block">
+            Vault
+          </Text>
+          <Text type="supporting" color="secondary" display="block">
+            Sorts your clients' documents into folders
+          </Text>
+        </VStack>
         <TabList value={tab} onChange={(value) => onTab(value as 'documents' | 'rules')}>
           <Tab value="documents" label="Documents" />
           <Tab value="rules" label="Rules" />
@@ -266,7 +348,7 @@ function Header({
             className="ml-auto"
             id="ai-status"
           >
-            {aiOn ? 'AI sorting is on' : 'AI is off, so rules and keywords sort'}
+            Northline Ledger{aiOn ? ' · AI sorting on' : ''}
           </Text>
         )}
       </HStack>
@@ -283,10 +365,18 @@ interface PageProps {
   aiOn: boolean | null;
   folderName: (slug: string) => string;
   onClient: (code: string) => void;
+  /** A search hit in another client: go there and open it. */
+  onOpenElsewhere: (doc: DocumentRow) => void;
+  /** The file to open once this client's page is up. */
+  arriving: DocumentRow | null;
+  onArrived: () => void;
   onView: (view: View) => void;
   refreshClients: () => Promise<void>;
   onRulesChanged: () => Promise<void>;
-  confirmDelete: (doc: DocumentRow, run: () => Promise<void>) => void;
+  query: string;
+  setQuery: (query: string) => void;
+  confirmAction: (options: { title: string; description: string; actionLabel: string; onAction: () => Promise<void> }) => void;
+  confirmDelete: (doc: DocumentRow, run: () => Promise<void>, note?: string) => void;
 }
 
 const STAGGER_MS = 260;
@@ -294,6 +384,8 @@ const STAGGER_MS = 260;
 /** A sort in progress: the pile and counts as they were when it started. */
 type Run = SortRun & {
   snapshot: DocumentRow[];
+  /** What was already in the folders when the sort began, newest first. */
+  baseFiled: DocumentRow[];
   baseCounts: Record<string, number>;
   baseReview: number;
 };
@@ -303,6 +395,22 @@ type Loaded = DocumentList & { key: string };
 /** Which query a loaded list answers, so a stale one is never mistaken for it. */
 function listKey(params: Record<string, unknown>): string {
   return JSON.stringify(params);
+}
+
+/** What the API is asked for on each screen. */
+function viewParams(view: View): { folder?: string; review?: boolean; changed?: boolean; rule?: string } {
+  switch (view.kind) {
+    case 'folder':
+      return { folder: view.slug };
+    case 'review':
+      return { review: true };
+    case 'changed':
+      return { changed: true };
+    case 'saved':
+      return { rule: view.ruleId };
+    default:
+      return {};
+  }
 }
 
 /** Folder counts as of the files the run has shown so far. */
@@ -315,14 +423,92 @@ function tally(run: Run): Record<string, number> {
 
 function DocumentsPage(props: PageProps) {
   const { client, folders, rules, view, aiOn, folderName, onView, refreshClients } = props;
-  const toast = useToast();
-  const [query, setQuery] = useState('');
+  const showToast = useToast();
+  /** Dismiss functions for this page's messages: they close when the preparer leaves the page. */
+  const clientToasts = useRef<(() => void)[]>([]);
+  const toast = useCallback(
+    (options: Parameters<typeof showToast>[0]) => {
+      const dismiss = showToast(options);
+      clientToasts.current.push(dismiss);
+      return dismiss;
+    },
+    [showToast],
+  );
+  const { query, setQuery } = props;
+  /** Matches for the search in other clients' files. */
+  const [elsewhere, setElsewhere] = useState<DocumentRow[]>([]);
+  const [elsewhereClose, setElsewhereClose] = useState(false);
+  /** The file as it was before the last keep or move, for Undo and Ctrl+Z. */
+  const lastChange = useRef<DocumentRow | null>(null);
   const [debounced, setDebounced] = useState('');
   const [list, setList] = useState<Loaded | null>(null);
   const [listError, setListError] = useState<string | null>(null);
   const [version, setVersion] = useState(0);
-  const [selected, setSelected] = useState<DocumentRow | null>(null);
-  const [offer, setOffer] = useState<RuleOffer | null>(null);
+  const [selected, setSelected] = useState<DocumentRow | null>(() => props.arriving);
+  /** What the last keep or move did, shown inside the open file panel. */
+  const [notice, setNotice] = useState<{ body: string; before?: DocumentRow } | null>(null);
+  useEffect(
+    () => () => {
+      for (const dismiss of clientToasts.current) dismiss();
+    },
+    [],
+  );
+  /** The panel added a history entry, so Back closes it. */
+  const drawerEntry = useRef(false);
+  /** History is mentioned once, the first time something changes. */
+  const historyHinted = useRef(false);
+
+  // Opening the file panel adds a step to the browser history, so Back (or a
+  // phone's back gesture) closes the panel instead of leaving the page.
+  useEffect(() => {
+    if (selected && !drawerEntry.current) {
+      window.history.pushState({ vaultFile: true }, '', window.location.href);
+      drawerEntry.current = true;
+    } else if (!selected && drawerEntry.current) {
+      drawerEntry.current = false;
+      if (window.history.state?.vaultFile) window.history.back();
+    }
+    // A note about a change belongs to the panel it was shown in.
+    if (!selected) setNotice(null);
+  }, [selected]);
+  useEffect(() => {
+    const onPop = () => {
+      if (drawerEntry.current && !window.history.state?.vaultFile) {
+        drawerEntry.current = false;
+        closePanelRef.current();
+      }
+    };
+    window.addEventListener('popstate', onPop);
+    return () => window.removeEventListener('popstate', onPop);
+  }, []);
+
+  /** Close the file panel. A change it was reporting keeps its Undo, as a toast. */
+  function closePanel() {
+    if (notice?.before) {
+      const before = notice.before;
+      toast({
+        body: notice.body,
+        endContent: <Button label="Undo" size="sm" variant="ghost" onClick={() => void onUndo(before)} />,
+        uniqueID: 'file-action',
+        autoHideDuration: 10000,
+      });
+    }
+    setNotice(null);
+    setSelected(null);
+  }
+  const closePanelRef = useRef(closePanel);
+  closePanelRef.current = closePanel;
+
+  /** Open a file the preparer picked: any note about another file goes. */
+  function openFile(doc: DocumentRow) {
+    setNotice(null);
+    setSelected(doc);
+  }
+  /** Rule offers the preparer turned down, and ones being saved or saved. */
+  const [dismissed, setDismissed] = useState<Set<string>>(() => new Set());
+  const [ruleStates, setRuleStates] = useState<
+    Record<string, { state: 'saving' | 'saved'; ruleId?: string; scope: 'firm' | 'client' }>
+  >({});
   /** Files handled in this pass through Needs review. */
   const handled = useRef(new Set<string>());
   const openFirstReview = useRef(false);
@@ -340,21 +526,7 @@ function DocumentsPage(props: PageProps) {
   const searching = debounced.trim().length > 0;
   const reload = () => setVersion((v) => v + 1);
 
-  const params = useMemo(
-    () =>
-      searching
-        ? { q: debounced.trim() }
-        : view.kind === 'inbox'
-          ? { folder: INBOX }
-          : view.kind === 'folder'
-            ? { folder: view.slug }
-            : view.kind === 'review'
-              ? { review: true }
-              : view.kind === 'saved'
-                ? { rule: view.ruleId }
-                : {},
-    [view, debounced, searching],
-  );
+  const params = useMemo(() => (searching ? { q: debounced.trim() } : viewParams(view)), [view, debounced, searching]);
   const paramsRef = useRef(params);
   paramsRef.current = params;
 
@@ -386,6 +558,26 @@ function DocumentsPage(props: PageProps) {
     [],
   );
 
+  const { arriving, onArrived } = props;
+  useEffect(() => {
+    if (arriving) onArrived();
+  }, [arriving, onArrived]);
+
+  // Ctrl+Z (or Cmd+Z) undoes the last keep or move, as long as no text box has focus.
+  useEffect(() => {
+    function onKey(event: KeyboardEvent) {
+      if (event.key.toLowerCase() !== 'z' || !(event.ctrlKey || event.metaKey) || event.shiftKey) return;
+      const target = event.target as HTMLElement | null;
+      if (target?.closest('input, textarea, select, [contenteditable="true"]')) return;
+      const before = lastChange.current;
+      if (!before) return;
+      event.preventDefault();
+      void onUndo(before);
+    }
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  });
+
   // While a sort plays, the pile and the counts come from the run itself, so
   // they move one file at a time whatever the server has already finished.
   const running = run?.running ?? false;
@@ -401,6 +593,9 @@ function DocumentsPage(props: PageProps) {
         ? run.snapshot.filter((doc) => !run.filed.some((item) => item.id === doc.id))
         : docs.filter((doc) => doc.folderSlug === INBOX);
   const filedDocs = view.kind === 'all' && !searching ? docs.filter((doc) => doc.folderSlug !== INBOX) : docs;
+  // On the inbox screen the folders sit under the pile and fill as the sort plays.
+  const deskDocs =
+    run && running ? [...run.filed, ...run.baseFiled] : view.kind === 'inbox' ? docs.filter((doc) => doc.folderSlug !== INBOX) : [];
 
   const filedCount = Object.entries(counts).reduce((sum, [slug, n]) => (slug === INBOX ? sum : sum + n), 0);
   const reviewing = view.kind === 'review' && !searching;
@@ -416,10 +611,50 @@ function DocumentsPage(props: PageProps) {
     if (first) setSelected(first);
   }, [list, view]);
 
-  // A rule offer belongs to the file it was made for.
+  // Matches elsewhere in the firm, so a search in the wrong client is not a dead end.
   useEffect(() => {
-    if (offer && selected?.id !== offer.docId) setOffer(null);
-  }, [selected, offer]);
+    const q = debounced.trim();
+    if (!q) {
+      setElsewhere([]);
+      return;
+    }
+    let cancelled = false;
+    searchFirm(q)
+      .then((result) => {
+        if (cancelled) return;
+        setElsewhere(result.documents.filter((doc) => doc.clientId !== client.id));
+        setElsewhereClose(result.closeMatches);
+      })
+      .catch(() => {
+        if (!cancelled) setElsewhere([]);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [debounced, client.id]);
+
+  /**
+   * Offer to remember a hand correction as a rule: the preparer moved this file
+   * away from Vault's choice, its vendor is known, and no rule covers it yet.
+   */
+  function offerFor(doc: DocumentRow | null): RuleOffer | null {
+    if (!doc || doc.classifier !== 'manual' || doc.folderSlug === INBOX) return null;
+    const vendor = doc.vendor?.trim();
+    if (!vendor || dismissed.has(doc.id)) return null;
+    const made = ruleStates[doc.id];
+    const state = made?.state;
+    const covered = rules.some(
+      (rule) =>
+        (!rule.clientId || rule.clientId === client.id) &&
+        rule.field === 'vendor' &&
+        rule.operator === 'contains' &&
+        rule.folderSlug === doc.folderSlug &&
+        vendor.toLowerCase().includes(rule.pattern.toLowerCase()),
+    );
+    if (covered && state !== 'saved') return null;
+    return { docId: doc.id, vendor, folderSlug: doc.folderSlug, state: state ?? 'offer', scope: made?.scope };
+  }
+  const offer = offerFor(selected);
 
   function startReview() {
     handled.current = new Set();
@@ -434,16 +669,43 @@ function DocumentsPage(props: PageProps) {
     }
   }
 
-  /** Move on to the next flagged file, or finish the pass. */
-  function advance(doneId: string) {
+  /** Move on to the next flagged file. True when that was the last one. */
+  function advance(doneId: string): boolean {
     handled.current.add(doneId);
-    const next = flagged.find((doc) => !handled.current.has(doc.id));
-    if (next) {
-      setSelected(next);
-    } else {
-      setSelected(null);
-      toast({ body: 'All flagged files are reviewed.' });
+    // The next file after this one in the list, wrapping round to the top.
+    const at = flagged.findIndex((doc) => doc.id === doneId);
+    const ordered = at >= 0 ? [...flagged.slice(at + 1), ...flagged.slice(0, at)] : flagged;
+    const next = ordered.find((doc) => !handled.current.has(doc.id));
+    setSelected(next ?? null);
+    return next == null;
+  }
+
+  /**
+   * Say what a keep or move did, with Undo: inside the file panel when it
+   * stays open (so nothing covers its buttons), else as a toast.
+   */
+  function reportChange(body: string, before: DocumentRow, panelOpen: boolean) {
+    lastChange.current = before;
+    const text = historyHinted.current ? body : `${body} You can also undo it later from History.`;
+    historyHinted.current = true;
+    if (panelOpen) {
+      setNotice({ body: text, before });
+      return;
     }
+    setNotice(null);
+    toast({
+      body: text,
+      endContent: <Button label="Undo" size="sm" variant="ghost" onClick={() => void onUndo(before)} />,
+      uniqueID: 'file-action',
+      autoHideDuration: 10000,
+    });
+  }
+
+  /** Leave a flagged file for later and go on to the next one. */
+  function onSkip(doc: DocumentRow) {
+    setNotice(null);
+    const last = advance(doc.id);
+    if (last) toast({ body: `${doc.filename} is still to check. Find it under To check.`, uniqueID: 'file-action' });
   }
 
   function bump(slug: string) {
@@ -461,6 +723,7 @@ function DocumentsPage(props: PageProps) {
     sortingRef.current = false;
     setRun((current) => (current ? { ...current, running: false } : current));
     setBusy(false);
+    setBumped(null);
     void refreshClients();
     if (error) toast({ body: error, type: 'error' });
   }
@@ -497,9 +760,9 @@ function DocumentsPage(props: PageProps) {
     if (busy) return;
     setBusy(true);
     setQuery('');
-    let inbox: DocumentList;
+    let all: DocumentList;
     try {
-      inbox = await getDocuments(client.id, { folder: INBOX });
+      all = await getDocuments(client.id, {});
     } catch (err) {
       setBusy(false);
       toast({ body: message(err, 'The inbox did not load, so nothing was sorted.'), type: 'error' });
@@ -507,11 +770,13 @@ function DocumentsPage(props: PageProps) {
     }
     // Show the pile first, then file it, so the room sees each paper leave.
     sortingRef.current = true;
+    const pile = all.documents.filter((doc) => doc.folderSlug === INBOX);
     setRun({
-      total: inbox.documents.length,
-      snapshot: inbox.documents,
-      baseCounts: inbox.counts,
-      baseReview: inbox.reviewCount,
+      total: pile.length,
+      snapshot: pile,
+      baseFiled: all.documents.filter((doc) => doc.folderSlug !== INBOX),
+      baseCounts: all.counts,
+      baseReview: all.reviewCount,
       filed: [],
       leaving: [],
       running: true,
@@ -537,13 +802,49 @@ function DocumentsPage(props: PageProps) {
     if (!files.length || busy) return;
     setBusy(true);
     try {
-      const added = await uploadFiles(client.id, files);
+      const result = await uploadFiles(client.id, files);
       setRun(null);
       setQuery('');
-      onView({ kind: 'inbox' });
+      if (result.added.length > 0) onView({ kind: 'inbox' });
       reload();
       void refreshClients();
-      toast({ body: `Added ${plural(added.length, 'file')} to ${client.name}'s inbox.` });
+      const lines: string[] = [];
+      if (result.added.length) lines.push(`Added ${plural(result.added.length, 'file')}.`);
+      for (const dup of result.duplicates) {
+        lines.push(`${dup.filename} is already in ${client.name}'s files${dup.folderSlug ? `, in ${folderName(dup.folderSlug)}` : ''}.`);
+      }
+      for (const bad of result.rejected) lines.push(`${bad.filename} was not added: ${bad.reason}.`);
+      for (const copy of result.alsoIn) {
+        lines.push(
+          result.alsoIn.length === 1
+            ? `${copy.filename} is also in ${copy.clientName}${copy.theirFilename !== copy.filename ? `, as ${copy.theirFilename}` : ''}. If it belongs there, remove the copy just added to ${client.name}.`
+            : `${copy.filename} is also in ${copy.clientName}${copy.theirFilename !== copy.filename ? `, as ${copy.theirFilename}` : ''}.`,
+        );
+      }
+      const problems = result.duplicates.length + result.rejected.length + result.alsoIn.length;
+      const wrongClient = result.alsoIn.length === 1 ? result.added.find((doc) => doc.id === result.alsoIn[0].id) : undefined;
+      const existing = result.duplicates.length === 1 ? result.duplicates[0].existingId : undefined;
+      // A message about this client's files closes when the preparer moves to another client.
+      toast({
+        body:
+          lines.length === 1 ? (
+            lines[0]
+          ) : (
+            <VStack as="ul" gap={1}>
+              {lines.map((line) => (
+                <li key={line}>{line}</li>
+              ))}
+            </VStack>
+          ),
+        type: result.added.length === 0 && result.rejected.length > 0 ? 'error' : 'info',
+        isAutoHide: problems === 0,
+        uniqueID: 'upload',
+        endContent: wrongClient ? (
+          <Button label="Remove" size="sm" variant="ghost" onClick={() => onDelete(wrongClient, `${result.alsoIn[0].clientName}'s copy stays where it is.`)} />
+        ) : existing ? (
+          <Button label="Open it" size="sm" variant="ghost" onClick={() => void openById(existing)} />
+        ) : undefined,
+      });
     } catch (err) {
       toast({ body: message(err, 'The files were not added.'), type: 'error' });
     } finally {
@@ -551,7 +852,28 @@ function DocumentsPage(props: PageProps) {
     }
   }
 
-  async function onRestorePile() {
+  /** Open a file this list may not hold, such as the copy an upload matched. */
+  async function openById(id: string) {
+    try {
+      const all = await getDocuments(client.id, {});
+      const doc = all.documents.find((item) => item.id === id);
+      if (doc) openFile(doc);
+    } catch (err) {
+      toast({ body: message(err, 'The file did not open.'), type: 'error' });
+    }
+  }
+
+  function onRestorePile() {
+    props.confirmAction({
+      title: 'Reset the demo pile?',
+      description:
+        'The sample files go back into the inbox, unsorted. Anything you did with them is lost: moves, checks, and reviews. Files you added yourself stay.',
+      actionLabel: 'Reset the pile',
+      onAction: restorePile,
+    });
+  }
+
+  async function restorePile() {
     setBusy(true);
     try {
       const result = await restoreSamplePile(client.id);
@@ -560,7 +882,7 @@ function DocumentsPage(props: PageProps) {
       onView({ kind: 'inbox' });
       reload();
       void refreshClients();
-      toast({ body: `The sample pile is back: ${plural(result.added, 'file')} in the inbox.` });
+      toast({ body: `The demo pile is back: ${plural(result.added, 'file')} in the inbox.`, uniqueID: 'file-action' });
     } catch (err) {
       toast({ body: message(err, 'The sample pile was not restored.'), type: 'error' });
     } finally {
@@ -586,11 +908,15 @@ function DocumentsPage(props: PageProps) {
   async function onUndo(previous: DocumentRow) {
     try {
       const back = await restoreDocument(previous);
-      setSelected((current) => (current?.id === back.id ? back : current));
+      lastChange.current = null;
+      handled.current.delete(back.id);
+      setSelected(back);
       track(back);
       reload();
       void refreshClients();
-      toast({ body: back.folderSlug === INBOX ? `${back.filename} is back in the inbox.` : `${back.filename} is back in ${folderName(back.folderSlug)}.` });
+      setNotice({
+        body: back.folderSlug === INBOX ? `${back.filename} is back in the inbox.` : `${back.filename} is back in ${folderName(back.folderSlug)}.`,
+      });
     } catch (err) {
       toast({ body: message(err, 'Undo did not work. The file stays where you moved it.'), type: 'error' });
     }
@@ -603,12 +929,15 @@ function DocumentsPage(props: PageProps) {
       track(kept);
       reload();
       void refreshClients();
-      toast({
-        body: `Kept in ${folderName(doc.folderSlug)}.`,
-        endContent: <Button label="Undo" size="sm" variant="ghost" onClick={() => void onUndo(doc)} />,
-      });
-      if (reviewing) advance(doc.id);
-      else setSelected(kept);
+      // From the drawer, a review pass moves on to the next file; a Keep
+      // button in the list leaves the drawer closed.
+      const inDrawer = selected?.id === doc.id;
+      // A kept file with a known vendor stays open on the rule offer, as a moved one does.
+      const offering = inDrawer && offerFor(kept) != null;
+      const finished = reviewing && inDrawer && !offering ? advance(doc.id) : reviewing && !inDrawer && reviewCount <= 1;
+      if (inDrawer && (!reviewing || offering)) setSelected(kept);
+      const what = `Kept ${doc.filename} in ${folderName(doc.folderSlug)}.`;
+      reportChange(finished ? `${what} That was the last file to check.` : what, doc, inDrawer && (offering || !finished));
     } catch (err) {
       toast({ body: message(err, 'The file was not updated.'), type: 'error' });
     }
@@ -620,38 +949,44 @@ function DocumentsPage(props: PageProps) {
       track(moved);
       reload();
       void refreshClients();
-      toast({
-        body: slug === INBOX ? `Sent ${doc.filename} back to the inbox.` : `Moved to ${folderName(slug)}.`,
-        endContent: <Button label="Undo" size="sm" variant="ghost" onClick={() => void onUndo(doc)} />,
-      });
-      // A correction with a known vendor is worth learning from, unless a rule already covers it.
-      const vendor = moved.vendor?.trim();
-      const covered =
-        !vendor ||
-        rules.some(
-          (rule) =>
-            rule.field === 'vendor' &&
-            rule.operator === 'contains' &&
-            rule.folderSlug === slug &&
-            vendor.toLowerCase().includes(rule.pattern.toLowerCase()),
-        );
-      const offering = slug !== INBOX && !covered;
-      setOffer(offering && vendor ? { docId: moved.id, vendor, folderSlug: slug, state: 'offer' } : null);
-      if (reviewing && doc.needsReview && !offering) advance(doc.id);
-      else setSelected(moved);
+      // A correction worth remembering keeps the drawer open on its offer.
+      const offering = offerFor(moved) != null;
+      const inDrawer = selected?.id === doc.id;
+      const finished = reviewing && doc.needsReview && !offering ? advance(doc.id) : false;
+      if (!(reviewing && doc.needsReview && !offering) && inDrawer) setSelected(moved);
+      const what = slug === INBOX ? `Sent ${doc.filename} back to the inbox.` : `Moved ${doc.filename} to ${folderName(slug)}.`;
+      reportChange(finished ? `${what} That was the last file to check.` : what, doc, inDrawer && !finished);
     } catch (err) {
       toast({ body: message(err, 'The file did not move.'), type: 'error' });
     }
   }
 
-  async function onMakeRule() {
-    if (!offer) return;
-    const { vendor, folderSlug } = offer;
-    setOffer({ ...offer, state: 'saving' });
+  /** Put a hand-moved file back where Vault had filed it. */
+  async function onPutBack(doc: DocumentRow) {
+    if (!doc.previous) return;
     try {
-      await createRule({
+      const back = await restoreDecision(doc.id, doc.previous);
+      const inDrawer = selected?.id === doc.id;
+      if (inDrawer) setSelected(back);
+      track(back);
+      reload();
+      void refreshClients();
+      const body = `${back.filename} is back in ${folderName(back.folderSlug)}.`;
+      if (inDrawer) setNotice({ body });
+      else toast({ body, uniqueID: 'file-action' });
+    } catch (err) {
+      toast({ body: message(err, 'The file was not moved back.'), type: 'error' });
+    }
+  }
+
+  async function onMakeRule(scope: 'firm' | 'client') {
+    if (!offer) return;
+    const { vendor, folderSlug, docId } = offer;
+    setRuleStates((current) => ({ ...current, [docId]: { state: 'saving', scope } }));
+    try {
+      const rule = await createRule({
         name: `${vendor.slice(0, 50)} goes to ${folderName(folderSlug)}`,
-        clientId: null,
+        clientId: scope === 'client' ? client.id : null,
         field: 'vendor',
         operator: 'contains',
         pattern: vendor.slice(0, 200),
@@ -660,51 +995,75 @@ function DocumentsPage(props: PageProps) {
         savedSearch: false,
       });
       await props.onRulesChanged();
-      setOffer((current) => (current ? { ...current, state: 'saved' } : current));
+      setRuleStates((current) => ({ ...current, [docId]: { state: 'saved', ruleId: rule.id, scope } }));
     } catch (err) {
-      setOffer((current) => (current ? { ...current, state: 'offer' } : current));
+      setRuleStates((current) => {
+        const next = { ...current };
+        delete next[docId];
+        return next;
+      });
       toast({ body: message(err, 'The rule was not saved.'), type: 'error' });
     }
   }
 
-  function onDelete(doc: DocumentRow) {
+  async function onUndoRule() {
+    const made = offer ? ruleStates[offer.docId] : undefined;
+    if (!offer || !made?.ruleId) return;
+    try {
+      await deleteRule(made.ruleId);
+      await props.onRulesChanged();
+      setRuleStates((current) => {
+        const next = { ...current };
+        delete next[offer.docId];
+        return next;
+      });
+      toast({ body: 'The rule is gone. Nothing it filed has moved.', uniqueID: 'file-action' });
+    } catch (err) {
+      toast({ body: message(err, 'The rule was not removed.'), type: 'error' });
+    }
+  }
+
+  function onDelete(doc: DocumentRow, note?: string) {
     props.confirmDelete(doc, async () => {
       try {
         await deleteDocument(doc.id);
+        if (lastChange.current?.id === doc.id) lastChange.current = null;
+        setNotice(null);
         setSelected(null);
         setRun((current) => (current ? { ...current, filed: current.filed.filter((item) => item.id !== doc.id) } : current));
         reload();
         void refreshClients();
-        toast({ body: `Deleted ${doc.filename}.` });
+        toast({ body: `Deleted ${doc.filename}.`, uniqueID: 'file-action' });
       } catch (err) {
         toast({ body: message(err, 'The file was not deleted.'), type: 'error' });
       }
-    });
+    }, note);
   }
 
   const savedRule = view.kind === 'saved' ? rules.find((rule) => rule.id === view.ruleId) : undefined;
-  const title = searching
-    ? `Results for “${debounced.trim()}”`
-    : view.kind === 'inbox'
-      ? 'Inbox'
-      : view.kind === 'all'
-        ? 'All folders'
-        : view.kind === 'review'
-          ? 'Needs review'
-          : view.kind === 'folder'
-            ? folderName(view.slug)
-            : savedRule?.name ?? 'Saved search';
+  const q = debounced.trim();
+  const titles: Record<View['kind'], string> = {
+    inbox: 'Inbox',
+    all: 'All folders',
+    review: 'To check',
+    changed: 'History',
+    folder: view.kind === 'folder' ? folderName(view.slug) : '',
+    saved: savedRule?.name ?? 'Files by rule',
+  };
+  const descriptions: Record<View['kind'], string | undefined> = {
+    inbox: undefined,
+    all: 'Every sorted file, by folder. Open a folder, or scan the full list below.',
+    review: 'Vault was not sure where these go. Keep each one where it is, or open it to move it.',
+    changed: 'Every file you moved or checked, newest first. Open one to move it back.',
+    folder: view.kind === 'folder' ? folders.find((item) => item.slug === view.slug)?.description : undefined,
+    saved: 'Every file this rule matches, wherever it is filed.',
+  };
+  const title = searching ? `Results for “${q}”` : titles[view.kind];
   const description = searching
-    ? 'File names, vendors, and the text inside every file, including the inbox.'
-    : view.kind === 'review'
-      ? 'Low confidence, or the AI was not sure one folder fits. Open each one and confirm or move it.'
-      : view.kind === 'folder'
-        ? folders.find((item) => item.slug === view.slug)?.criteria
-        : view.kind === 'saved'
-          ? 'Every file this rule matches, wherever it is filed.'
-          : view.kind === 'all'
-            ? 'Every sorted file, by folder. Open a folder, or scan the full list below.'
-            : undefined;
+    ? list?.closeMatches
+      ? `No file has exactly “${q}”, so these are the closest matches. Check the spelling if they are not what you want.`
+      : 'Every word is matched against file names, vendors, folders, and the text inside each file.'
+    : descriptions[view.kind];
 
   // One next step per screen: sort what is waiting, then review what is unsure.
   let nextStep: ReactNode = null;
@@ -728,10 +1087,10 @@ function DocumentsPage(props: PageProps) {
       nextStep = (
         <Banner
           status="warning"
-          title={`Next: check the ${plural(reviewCount, 'file')} Vault was unsure about`}
-          description="Keep each one where it is, or move it. One click each."
+          title={`Next: ${plural(reviewCount, 'file')} to check`}
+          description="Vault was not sure where these go. Keep each one, or move it. One click each."
           collapsible={false}
-          endContent={<Button label={`Review ${plural(reviewCount, 'file')}`} size="sm" variant="primary" onClick={startReview} />}
+          endContent={<Button label={`Check ${plural(reviewCount, 'file')}`} size="sm" variant="primary" onClick={startReview} />}
         />
       );
     }
@@ -745,6 +1104,7 @@ function DocumentsPage(props: PageProps) {
     view: searching ? null : view,
     counts,
     reviewCount,
+    changedCount: list?.changedCount ?? 0,
     bumped,
     onClient: props.onClient,
     onView: (next: View) => {
@@ -823,10 +1183,15 @@ function DocumentsPage(props: PageProps) {
             aiOn={aiOn}
             busy={busy}
             folderName={folderName}
-            onOpen={setSelected}
+            onOpen={openFile}
             onSort={() => void onSort()}
             onAdd={() => fileRef.current?.click()}
             onRestorePile={() => void onRestorePile()}
+            folders={folders}
+            filedDocs={deskDocs}
+            active={bumped}
+            latestId={run?.filed[0]?.id ?? null}
+            onOpenFolder={(slug) => navProps.onView({ kind: 'folder', slug })}
             filedCount={filedCount}
             reviewCount={reviewCount}
             onReview={startReview}
@@ -849,14 +1214,19 @@ function DocumentsPage(props: PageProps) {
                 )}
               </VStack>
               {reviewing && flagged.length > 0 ? (
-                <Button label="Review one by one" variant="primary" onClick={startReview} />
+                <Button label="Check one by one" variant="primary" onClick={startReview} />
               ) : (
                 <Button label="Add files" icon={<Icon icon="upload" />} onClick={() => fileRef.current?.click()} isDisabled={busy} />
               )}
             </HStack>
             {view.kind === 'all' && !searching && filedDocs.length > 0 && (
               <>
-                <FolderGrid folders={folders} docs={filedDocs} onOpen={(slug) => navProps.onView({ kind: 'folder', slug })} />
+                <FolderGrid
+                  folders={folders}
+                  docs={filedDocs}
+                  onOpenFolder={(slug) => navProps.onView({ kind: 'folder', slug })}
+                  onOpenDoc={openFile}
+                />
                 <Heading level={3}>Every file</Heading>
               </>
             )}
@@ -864,23 +1234,76 @@ function DocumentsPage(props: PageProps) {
               docs={filedDocs}
               showFolder={view.kind !== 'folder' || searching}
               folderName={folderName}
-              onOpen={setSelected}
+              onOpen={openFile}
+              onKeep={reviewing ? (doc) => void onConfirm(doc) : undefined}
+              onPutBack={view.kind === 'changed' && !searching ? (doc) => void onPutBack(doc) : undefined}
               empty={
                 <EmptyState
                   isCompact
-                  title={searching ? 'No file matches that search' : view.kind === 'review' ? 'Nothing needs review' : 'No files here yet'}
+                  title={
+                    searching
+                      ? `No match in ${client.name}`
+                      : view.kind === 'review'
+                        ? 'Nothing to check'
+                        : view.kind === 'changed'
+                          ? 'Nothing changed yet'
+                          : 'No files here yet'
+                  }
                   description={
                     searching
-                      ? 'Try a vendor, an amount, or part of the file name.'
+                      ? elsewhere.length > 0
+                        ? 'Other clients have matches, listed below.'
+                        : `Nothing in ${client.name}'s files has all of these words. Check the spelling, or try fewer words.`
                       : view.kind === 'review'
-                        ? 'Every filed document landed with confidence.'
-                        : inboxCount > 0
-                          ? 'Sort the inbox to fill the folders.'
-                          : 'Drop files on this page to add them to the inbox.'
+                        ? 'Every file is either sorted with confidence or checked by you.'
+                        : view.kind === 'changed'
+                          ? 'Files you move or check show up here, so you can find them and move them back later.'
+                          : inboxCount > 0
+                            ? 'Sort the inbox to fill the folders.'
+                            : 'Drop files on this page to add them to the inbox.'
+                  }
+                  actions={
+                    !searching && (view.kind === 'review' || view.kind === 'changed') ? (
+                      <Button label="See all folders" onClick={() => navProps.onView({ kind: 'all' })} />
+                    ) : undefined
                   }
                 />
               }
             />
+            {searching && elsewhere.length > 0 && (
+              <VStack gap={2} as="section" aria-labelledby="elsewhere-heading">
+                <Heading level={3} id="elsewhere-heading">
+                  {elsewhereClose ? 'Close matches in other clients' : 'Also found in other clients'}
+                </Heading>
+                <VStack as="ul" gap={0} className="divide-y divide-border rounded-lg border border-border">
+                  {elsewhere.slice(0, 8).map((doc) => {
+                    const owner = props.clients.find((item) => item.id === doc.clientId);
+                    const money = formatMoney(doc.amountCents);
+                    return (
+                      <li key={doc.id}>
+                        <button
+                          type="button"
+                          onClick={() => props.onOpenElsewhere(doc)}
+                          className="flex w-full flex-wrap items-baseline justify-between gap-x-4 gap-y-0.5 px-4 py-2.5 text-left -outline-offset-2 hover:bg-muted focus-visible:outline-2 focus-visible:outline-accent"
+                        >
+                          <VStack gap={0} className="min-w-0">
+                            <Text weight="medium">{doc.filename}</Text>
+                            <Text type="supporting" color="secondary">
+                              {owner ? `${owner.name}, in ${folderName(doc.folderSlug)}` : folderName(doc.folderSlug)}
+                            </Text>
+                          </VStack>
+                          {money && (
+                            <Text hasTabularNumbers weight="medium">
+                              {money}
+                            </Text>
+                          )}
+                        </button>
+                      </li>
+                    );
+                  })}
+                </VStack>
+              </VStack>
+            )}
           </VStack>
         )}
       </VStack>
@@ -917,14 +1340,21 @@ function DocumentsPage(props: PageProps) {
         doc={selected}
         folders={folders}
         folderName={folderName}
-        onClose={() => setSelected(null)}
+        onClose={closePanel}
+        notice={notice}
+        onUndoNotice={notice?.before ? () => void onUndo(notice.before as DocumentRow) : null}
+        onSkip={reviewLeft != null && selected ? () => onSkip(selected) : null}
         onMove={(doc, slug) => void onMove(doc, slug)}
         onConfirm={(doc) => void onConfirm(doc)}
-        onDelete={onDelete}
+        onDelete={(doc) => onDelete(doc)}
         reviewLeft={reviewLeft}
         offer={offer}
-        onMakeRule={() => void onMakeRule()}
-        onDismissOffer={() => setOffer(null)}
+        onMakeRule={(scope) => void onMakeRule(scope)}
+        onUndoRule={() => void onUndoRule()}
+        onDismissOffer={() => selected && setDismissed((current) => new Set(current).add(selected.id))}
+        onPutBack={(doc) => void onPutBack(doc)}
+        clientName={client.name}
+        aiOn={aiOn}
         onNext={selected && !selected.needsReview && nextAfterSelected ? () => advance(selected.id) : null}
       />
     </section>

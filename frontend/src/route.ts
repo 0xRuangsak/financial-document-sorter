@@ -5,13 +5,14 @@ import { useCallback, useEffect, useState } from 'react';
  * link all land on the same client and folder.
  *
  *   #/rules
- *   #/pepoer/inbox     #/pepoer/all     #/pepoer/review
+ *   #/pepoer/inbox     #/pepoer/all     #/pepoer/review     #/pepoer/changed
  *   #/pepoer/folder/receipts             #/pepoer/saved/<rule id>
  */
 export type View =
   | { kind: 'inbox' }
   | { kind: 'all' }
   | { kind: 'review' }
+  | { kind: 'changed' }
   | { kind: 'folder'; slug: string }
   | { kind: 'saved'; ruleId: string };
 
@@ -35,7 +36,7 @@ export function parseRoute(hash: string): Route {
   if (parts[0] === 'rules') return { tab: 'rules', client: parts[1] ?? null, view: null };
   const [client = null, kind, arg] = parts;
   let view: View | null = null;
-  if (kind === 'inbox' || kind === 'all' || kind === 'review') view = { kind };
+  if (kind === 'inbox' || kind === 'all' || kind === 'review' || kind === 'changed') view = { kind };
   else if (kind === 'folder' && arg) view = { kind: 'folder', slug: arg };
   else if (kind === 'saved' && arg) view = { kind: 'saved', ruleId: arg };
   return { tab: 'documents', client, view };
@@ -63,7 +64,13 @@ export function sameView(a: View | null, b: View | null): boolean {
 export function useRoute(): [Route, (next: Route, options?: { replace?: boolean }) => void] {
   const [route, setRoute] = useState(() => parseRoute(window.location.hash));
   useEffect(() => {
-    const onPop = () => setRoute(parseRoute(window.location.hash));
+    // Closing the file panel steps back in history without changing the
+    // page; keep the same route object so nothing reloads.
+    const onPop = () =>
+      setRoute((prev) => {
+        const next = parseRoute(window.location.hash);
+        return formatRoute(next) === formatRoute(prev) ? prev : next;
+      });
     window.addEventListener('popstate', onPop);
     return () => window.removeEventListener('popstate', onPop);
   }, []);

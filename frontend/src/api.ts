@@ -9,12 +9,31 @@ export interface Client {
   reviewCount: number;
   /** The fictional year-end pile can be put back in this client's inbox. */
   hasSamplePile: boolean;
+  /** When a file of this client was last sorted or changed. */
+  lastWorked: string | null;
 }
 
 export interface Folder {
   slug: string;
   name: string;
+  /** One plain line for people. */
+  description: string;
+  /** What the classifier is told; not for display. */
   criteria: string;
+}
+
+/** What Vault decided before a preparer moved the file. */
+export interface PreviousDecision {
+  folderSlug: string;
+  classifier: string;
+  confidence: number;
+  needsReview: boolean;
+  ruleId: string | null;
+  ruleName: string | null;
+  detail: string | null;
+  model: string | null;
+  belongsNoul: number | null;
+  probabilities: Record<string, number> | null;
 }
 
 export interface DocumentRow {
@@ -40,6 +59,7 @@ export interface DocumentRow {
   excerpt: string;
   createdAt: string;
   sortedAt: string | null;
+  previous: PreviousDecision | null;
 }
 
 /** Where unsorted files wait. Not one of the work folders. */
@@ -49,6 +69,10 @@ export interface DocumentList {
   documents: DocumentRow[];
   counts: Record<string, number>;
   reviewCount: number;
+  /** Files a preparer moved or checked by hand. */
+  changedCount: number;
+  /** No file matched every word exactly, so these forgive a typo. */
+  closeMatches: boolean;
 }
 
 export interface Rule {
@@ -99,21 +123,36 @@ export function getRules() {
 
 export function getDocuments(
   clientId: string,
-  params: { q?: string; folder?: string; rule?: string; review?: boolean },
+  params: { q?: string; folder?: string; rule?: string; review?: boolean; changed?: boolean },
 ) {
   const search = new URLSearchParams();
   if (params.q) search.set('q', params.q);
   if (params.folder) search.set('folder', params.folder);
   if (params.rule) search.set('rule', params.rule);
   if (params.review) search.set('review', 'true');
+  if (params.changed) search.set('changed', 'true');
   const qs = search.toString();
   return api<DocumentList>(`/api/clients/${clientId}/documents${qs ? `?${qs}` : ''}`);
+}
+
+export interface UploadResult {
+  added: DocumentRow[];
+  /** Files the client had already sent; not added again. */
+  duplicates: { filename: string; existingId?: string; existingFilename: string; folderSlug: string | null }[];
+  rejected: { filename: string; reason: string }[];
+  /** Added, but the same file is already in another client. */
+  alsoIn: { id: string; filename: string; clientName: string; theirFilename: string }[];
 }
 
 export function uploadFiles(clientId: string, files: File[]) {
   const body = new FormData();
   for (const file of files) body.append('files', file);
-  return api<DocumentRow[]>(`/api/clients/${clientId}/documents`, { method: 'POST', body });
+  return api<UploadResult>(`/api/clients/${clientId}/documents`, { method: 'POST', body });
+}
+
+/** Search every client's files. */
+export function searchFirm(q: string) {
+  return api<{ documents: DocumentRow[]; closeMatches: boolean }>(`/api/search?q=${encodeURIComponent(q)}`);
 }
 
 export function moveDocument(id: string, folderSlug: string) {
@@ -125,20 +164,25 @@ export function moveDocument(id: string, folderSlug: string) {
 
 /** Undo a move: put the document back exactly as it was filed. */
 export function restoreDocument(doc: DocumentRow) {
-  return api<DocumentRow>(`/api/documents/${doc.id}/decision`, {
+  return restoreDecision(doc.id, {
+    folderSlug: doc.folderSlug,
+    classifier: doc.classifier,
+    confidence: doc.confidence,
+    needsReview: doc.needsReview,
+    ruleId: doc.ruleId,
+    ruleName: doc.ruleName,
+    detail: doc.detail,
+    model: doc.model,
+    belongsNoul: doc.belongsNoul,
+    probabilities: doc.probabilities,
+  });
+}
+
+/** Put a document back to a recorded decision, such as Vault's own before a hand move. */
+export function restoreDecision(id: string, decision: PreviousDecision) {
+  return api<DocumentRow>(`/api/documents/${id}/decision`, {
     method: 'PUT',
-    body: JSON.stringify({
-      folderSlug: doc.folderSlug,
-      classifier: doc.classifier,
-      confidence: doc.confidence,
-      needsReview: doc.needsReview,
-      ruleId: doc.ruleId,
-      ruleName: doc.ruleName,
-      detail: doc.detail,
-      model: doc.model,
-      belongsNoul: doc.belongsNoul,
-      probabilities: doc.probabilities,
-    }),
+    body: JSON.stringify(decision),
   });
 }
 
@@ -159,12 +203,21 @@ export function createRule(input: {
   return api<Rule>('/api/rules', { method: 'POST', body: JSON.stringify(input) });
 }
 
+export function updateRule(id: string, input: Parameters<typeof createRule>[0]) {
+  return api<Rule>(`/api/rules/${id}`, { method: 'PUT', body: JSON.stringify(input) });
+}
+
 export function deleteRule(id: string) {
   return api<void>(`/api/rules/${id}`, { method: 'DELETE' });
 }
 
 export function applyRules(clientId: string) {
-  return api<{ updated: number; documents: DocumentRow[] }>(`/api/clients/${clientId}/apply-rules`, {
+  return api<{
+    updated: number;
+    documents: DocumentRow[];
+    /** Files a rule now matches that a preparer moved by hand; they stay put. */
+    movedByHand: { id: string; filename: string; folderSlug: string; ruleFolder: string }[];
+  }>(`/api/clients/${clientId}/apply-rules`, {
     method: 'POST',
   });
 }
@@ -204,6 +257,11 @@ export async function sortInbox(
 
 export function fileUrl(id: string) {
   return `/api/documents/${id}/file`;
+}
+
+/** The words Vault read from a file, as plain text. */
+export function textUrl(id: string) {
+  return `/api/documents/${id}/text`;
 }
 
 const money = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' });

@@ -42,10 +42,10 @@ Put the Jev key in `.env` for live classification. The demo still files every sa
 
 1. Open the **Demo start** link. Pepoer Studio's nine files sit in the inbox as a loose pile. They are already searchable; nothing is filed yet.
 2. Press **Sort 9 files**. Each paper leaves the pile as it is filed and the folder counts tick up. Staples goes to Expenses because a rule says so, even though the page is a store receipt. The W-2 and the payroll register go by rule too. The coffee photo goes to Jev when the key works.
-3. The run ends with **Review 2 files**. It opens the first unsure file and asks one question: does it belong here? Press **Yes, keep it** or pick another folder, and Vault moves on to the next one by itself. After the last one it says so, and the inbox reads **All caught up**.
-4. Open the folders, open the coffee photo in Receipts, and move it to Expenses. Vault offers **Always file Bluebottle Coffee in Expenses?** One click makes it a rule; you never had to open the Rules page.
+3. The run ends with **Check 3 files**. It opens the first unsure file and asks one question: does it belong here? Press **Yes, keep it** or pick another folder, and Vault moves on to the next one by itself. After the last one it says so, and the inbox reads **All caught up**.
+4. One of the three is the coffee photo. A shop receipt can belong in Receipts or Expenses depending on the firm's habit, so Vault asks (**Keep in Receipts** or **Move to Expenses**, side by side) until a rule decides. Move it to Expenses and Vault offers **Always file Bluebottle Coffee in Expenses?** One click makes it a rule for this client (or for every client), and the rule can be undone right there; you never had to open the Rules page.
 5. Open **Rules** to see it written as a sentence beside the firm's other rules. **Re-run rules** moves files already filed.
-6. **Put the sample pile back** (in the inbox) runs the demo again without a restart.
+6. **Reset the demo pile** (under the folders) runs the demo again without a restart.
 
 Harbor Bakehouse and Lumen Clinic boot already sorted, so a search for Sysco is not an empty state.
 
@@ -65,18 +65,20 @@ cd frontend && npm ci && npm run dev
 
 ## What you can do
 
-- Drop files anywhere on a client's page, or press **Add files**. Up to 25 at a time, 12 MB each. They land in that client's **inbox** and wait. Text is read on arrival, so the inbox is searchable. Other types are stored and filed from the filename. They are not rejected.
+- Drop files anywhere on a client's page, or press **Add files**. Up to 25 at a time, 12 MB each. They land in that client's **inbox** and wait. Text is read on arrival (PDF text, text files, and the cells of `.xlsx` spreadsheets), so the inbox is searchable and the file panel can show what Vault read from a spreadsheet. Other types are stored and filed from the filename. Programs (`.exe` and the like) and compressed folders (`.zip`, which should be unzipped first) are refused with a reason, and so is a file that is not what its name says (a "PDF" that is not a readable PDF), with a note to ask the client for a new copy. A file the client already sent is reported instead of added twice, with **Open it**, and a file that is already in another client is added but flagged, with **Delete it here** in the message.
 - **Sort** files everything in the inbox, one at a time, and shows each one as it lands.
 - **All folders** shows the result as folders: each one with its count, its first few files, and how many need review. Open one to see its files.
-- Folders, per client: Income, Expenses, Payroll, Bank Statements, Tax Forms, Invoices, Receipts, Other. Plus **Needs review** for anything filed without confidence.
-- Rules on the vendor, the file name, or the text (`contains`, or a regular expression with `matches the pattern`). Higher priority wins. A hit files the document and Jev is not called. A rule can also sit in the sidebar as a saved search.
-- Search one client's files by name, text, and vendor, inbox included.
-- Open a file to see why it is where it is, in one sentence. Change its folder and it moves at once. Undo puts it back exactly as it was, review flag included. Send it back to the inbox, or delete it after a confirmation.
-- **Review** walks through the unsure files one at a time: keep each one with one click or move it, and the next one opens by itself.
+- Folders, per client: Income, Expenses, Payroll, Bank Statements, Tax Forms, Invoices, Receipts, Other. Plus **To check** for anything filed without confidence.
+- Rules on the vendor, the file name, or the text (`contains`, or a regular expression with `matches the pattern`). Higher priority wins. A hit files the document and Jev is not called. A rule can also list its files in the sidebar, under **Files by rule**.
+- Search one client's files, inbox included. Every word has to appear somewhere: file name, vendor, folder name, or the text. When nothing matches exactly, a typo falls back to close matches, and the page says so. Numbers stay exact. Matches in other clients are listed with their amount and open in that client.
+- Open a file to see why it is where it is, in one sentence. Change its folder and it moves at once. Undo (or Ctrl+Z) puts it back exactly as it was, review flag included. **History** lists every file moved or checked by hand, newest first, with where it came from and **Put back**. While the file panel is open, what a keep or move did is said inside the panel, with Undo, so nothing covers its buttons; the browser's Back button closes the panel. Send it back to the inbox, or delete it after a confirmation.
+- **Check** walks through the unsure files one at a time, in list order: keep each one with one click, move it, or skip it for now, and the next one opens by itself. Each row in **To check** also has its own Keep button.
 - Move a file whose vendor is known and Vault offers to make it a rule, so the same vendor goes to the same folder next time.
 - Every screen shows one next step when there is one: sort what is waiting, then review what is unsure.
-- A manual move sticks; **Re-run rules** will not overwrite it.
-- Confidence is shown as Sure, Fairly sure, or Unsure with the percentage. Under 0.72, or a low "does this fit one folder?" score paired with confidence under 0.90, the file is marked Needs review.
+- Folder tiles show each file's vendor and amount, and mark files a rule filed.
+- Opening the app without a link returns to the page used last on that device. On a new device it opens a client with files waiting, else the client worked on most recently.
+- A manual move sticks; **Re-run rules** will not overwrite it, and says which matching files it left alone. A file you only kept ("yes, it belongs here") does follow a newer rule.
+- Confidence is shown as Sure, Fairly sure, or Unsure with the percentage. Under 0.72, or a low "does this fit one folder?" score paired with confidence under 0.90, the file is marked To check. A file you moved says "Set by you" instead.
 - The address bar follows the page (`#/pepoer/folder/receipts`), so back, reload, and links work.
 
 ## Architecture
@@ -123,13 +125,14 @@ Text comes from the PDF text layer, from plain text and CSV, and from a `vault-t
 | `frontend/themes/paypers/` | The Paypers Astryx theme, owned by the theme editor |
 | `samples/` | Generated PDFs and one receipt image. `manifest.json` names the clients, the sorted library, the rules, and which client's inbox gets the pile. Regenerate with `python3 scripts/generate_samples.py` |
 | `scripts/up.sh` | What `make up` runs |
-| `docs/market-research.md` | Competitor notes for the pitch |
+| `docs/problem-solution-fit.md` | Is the pain real, what firms do today, what already exists, and the fit verdict, with sources and an interview script |
+| `docs/market-research.md` | Earlier competitor and price notes (see the correction at its top) |
 | `docs/ux-review.md` | The usability audit and what changed |
-| `pitch/index.html` | The slide deck, also served at `/pitch/`. Arrow keys move, N shows notes, F is full screen, print for a PDF. |
+| `pitch/index.html` | The slide deck, also served at `/pitch/`: the evidence, the fit verdict, and a four-week test as the ask. Arrow keys move, N shows notes, F is full screen, print for a PDF. |
 
 ## Tests
 
-`make test` runs 26 tests: rule priority, a rule outranking a confident Jev answer, keyword folders, money and date parsing, filename patterns, client-scoped rules, a broken regular expression, reading a PDF text layer, the inbox state, which file types may open in the browser, and that the shipped sample manifest parses and names a real pile. It does not call Jev and does not need Postgres.
+`make test` runs 32 tests: rule priority, a rule outranking a confident Jev answer, keyword folders, money and date parsing, filename patterns, client-scoped rules, a broken regular expression, reading a PDF text layer, the inbox state, which file types may open in the browser, which files are programs, archives or damaged, reading a spreadsheet's cells, why a shop receipt asks, what a file without words says, and that the shipped sample manifest parses and names a real pile. It does not call Jev and does not need Postgres.
 
 ## Open issues
 
@@ -138,6 +141,6 @@ Text comes from the PDF text layer, from plain text and CSV, and from a `vault-t
 - No publish to Xero, QuickBooks, or Google Drive.
 - No true OCR for an arbitrary phone photo beyond what Jev can see, and TypeSafe still calls image input a prototype.
 - Vendor and total extraction only chooses among regex spans (or a vendor already stored). A photo with no text layer can file correctly and still have a blank vendor.
-- Re-run rules does not re-ask Jev. It only re-runs rules, and it leaves manual moves alone.
+- Re-run rules does not re-ask Jev. It only re-runs rules, and it leaves hand-moved files alone.
 - English documents only.
 - The web bundle is one large JavaScript file. Fine for a local pitch, not a public launch.
