@@ -76,6 +76,14 @@
     .bubble.photo b { font-size: 0.7em; color: var(--ink); }
     .bubble.photo i { display: block; height: 4px; border-radius: 9px; background: #dedbd0; }
     .bubble.photo i + i { width: 70%; }
+    .bubble .tag { margin-left: auto; padding: 1px 8px; border-radius: 99px; font-size: 0.75em; font-weight: 700; white-space: nowrap; }
+    .bubble .tag.today { background: #ececef; color: var(--muted); }
+    .bubble .tag.vault { background: var(--indigo); color: #fff; }
+    .bubble.photo { flex-direction: row; align-items: center; gap: 10px; }
+    .bubble.photo b { font-size: 0.8em; }
+    .bubble.photo, .bubble.file { width: 88%; }
+    .bubble.file { justify-content: flex-start; }
+    .where { display: inline-block; margin-left: 8px; padding: 0 7px; border-radius: 99px; background: #ececef; color: var(--muted); font-size: 0.72em; font-weight: 700; vertical-align: 2px; }
     .facts { display: flex; flex-direction: column; gap: 14px; margin: 0; padding: 0; list-style: none; }
     .col-stack { display: flex; flex-direction: column; gap: 18px; min-width: 0; }
     .facts li { padding-left: 22px; position: relative; max-width: 48ch; }
@@ -101,7 +109,7 @@
     figure { margin: 0; display: flex; flex-direction: column; align-items: flex-start; gap: 10px; }
     figure img { display: block; max-width: 100%; height: auto; border-radius: 14px; border: 1px solid var(--line); box-shadow: var(--shadow); }
     figcaption { color: var(--muted); font-size: 0.78em; }
-    .screen { max-height: 61vh; width: auto; }
+    .screen { max-height: 58vh; width: auto; }
 
     /* How it would work: LINE to Paypers to Vault */
     .flow { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; align-items: stretch; }
@@ -202,6 +210,10 @@
       .wrap { gap: 16px; }
       .screen { max-height: 420px; }
       .notes { display: block; margin-top: 12px; font-size: 13px; line-height: 1.45; color: var(--body); border-top: 1px solid var(--line); padding-top: 8px; }
+      .notes::before { content: "Speaker notes"; display: block; font-weight: 700; color: var(--ink); margin-bottom: 2px; }
+      #deck { counter-reset: page; }
+      .slide { position: relative; counter-increment: page; }
+      .slide::after { content: "Slide " counter(page) " of 14"; position: absolute; right: 72px; bottom: 18px; font-size: 12px; color: var(--faint); }
       .notes p { max-width: none; margin: 0 0 4px; }
       .bar, #notes { display: none !important; }
       .slide.on .wrap { animation: none; }
@@ -214,12 +226,12 @@
       <div class="wrap">
         <img class="logo" src="paypers-lockup.png" alt="Paypers" />
         <h1>Vault would file the documents clients dump on their accountants.</h1>
-        <p class="lede">Thai accounting offices get each client's month as a pile of photos and PDFs in LINE. Vault would be part of Paypers' plan for those offices: it files the pile into folders and flags what it is unsure of. The prototype works on English sample files; Thai is untested. We ask for six part-time weeks of tests, then a decision.</p>
+        <p class="lede">Thai offices sort each client's LINE pile by hand. Vault would file it for them, inside Paypers. We ask for six weeks of tests, then a decision.</p>
         <p class="small">Internal pitch, 2 December 2026</p>
       </div>
       <aside class="notes">
         <p>Vault takes the mixed pile a client sends (PDFs, phone photos, spreadsheets) and files each document into folders such as Income, Expenses, Payroll, and Bank Statements. Rules the office writes go first; anything unsure is flagged for a person to check.</p>
-        <p>The prototype works today with fictional sample files. The question for this meeting is whether the problem is big enough to test properly. The research behind every number is in the research note linked on the last slide.</p>
+        <p>Vault would be part of Paypers' plan for accounting offices. The prototype works today with fictional English sample files; Thai is untested. The question for this meeting is whether the problem is big enough to test properly. The research behind every number is in the research note linked on the last slide.</p>
       </aside>
     </section>
 
@@ -227,14 +239,14 @@
       <div class="wrap">
         <h2>In Thailand, client documents arrive as a monthly dump in LINE.</h2>
         <div class="split">
-          <div class="chat" role="img" aria-label="Example LINE chat: a client sends this month's documents as receipt photos, a bank statement, a withholding tax certificate, and an image file.">
+          <div class="chat" role="img" aria-label="Example LINE chat: a client sends this month's documents. Paypers files the receipt photo and the tax invoice today; the bank statement, the payroll sheet and the social security form are left, and Vault would file those.">
             <span class="who">ลูกค้า: Baan Suan Café (a made-up client)</span>
             <span class="bubble">พี่ ส่งเอกสารเดือนนี้ให้แล้วนะคะ</span>
-            <span class="bubble photo" aria-hidden="true"><b>ใบเสร็จรับเงิน</b><i></i><i></i></span>
-            <span class="bubble file"><i>PDF</i> statement กสิกร 11-2569.pdf</span>
-            <span class="bubble photo" aria-hidden="true"><b>ใบกำกับภาษี</b><i></i><i></i></span>
-            <span class="bubble file"><i>PDF</i> 50ทวิ_ตุลา.pdf</span>
-            <span class="bubble file"><i>JPG</i> IMG_4521.jpg</span>
+            <span class="bubble photo" aria-hidden="true"><b>ใบเสร็จรับเงิน</b><span class="tag today">Paypers today</span></span>
+            <span class="bubble file" aria-hidden="true"><i>PDF</i> statement กสิกร พย.pdf<span class="tag vault">Vault</span></span>
+            <span class="bubble photo" aria-hidden="true"><b>ใบกำกับภาษี</b><span class="tag today">Paypers today</span></span>
+            <span class="bubble file" aria-hidden="true"><i>XLSX</i> เงินเดือน พย.xlsx<span class="tag vault">Vault</span></span>
+            <span class="bubble file" aria-hidden="true"><i>PDF</i> สปส 1-10 พย.pdf<span class="tag vault">Vault</span></span>
           </div>
           <div class="col-stack">
             <blockquote>“Twelve group chats, one per client, full of photographed receipts, half-readable bank slips.”<cite>A Bangkok software founder, describing an accounting office's LINE (Simplico, April 2026).</cite></blockquote>
@@ -244,19 +256,19 @@
             </ul>
           </div>
         </div>
-        <p class="small">Sources: Simplico blog; Revenue Department release 21/2569 and tax calendar. "Most bills are paper or photos" is our reading of the e-Tax Invoice figure. The chat is a mock-up.</p>
+        <p class="small">The chat is a mock-up. Sources: Simplico blog; Revenue Department release 21/2569 and tax calendar. "Most bills are paper or photos" is our reading of the e-Tax Invoice figure.</p>
       </div>
       <aside class="notes">
-        <p>The chat is a mock-up with a made-up client. The quote is one founder's description, so it is weak evidence on its own; Paypers' own plan for accounting offices is built the same way (one LINE group per client company), and the interviews in the ask check it. The Thai pile is a monthly chat dump, not a once-a-year box.</p>
+        <p>"Paypers today" marks what Paypers already files: receipts, slips, tax invoices and withholding tax certificates. The rest (here a bank statement, a payroll sheet and a social security form, สปส. 1-10) is what Vault would file. How much of a real month is "the rest" is the first test. The chat is a mock-up with a made-up client. The quote is one founder's description, so it is weak evidence on its own; Paypers' own plan for accounting offices is built the same way (one LINE group per client company), and the interviews in the ask check it. The Thai pile is a monthly chat dump, not a once-a-year box.</p>
       </aside>
     </section>
 
     <section class="slide" aria-label="Who feels it">
       <div class="wrap">
-        <h2>The pile lands on bookkeepers with about 11 companies each.</h2>
-        <div class="stat"><b>11 : 1</b><span>About 11 companies for each bookkeeper: 967,210 operating companies, 89,130 registered bookkeepers.</span></div>
+        <h2>Bookkeepers are few: about 11 companies for each one.</h2>
+        <div class="stat"><b>11 : 1</b><span>967,210 operating companies, 89,130 registered bookkeepers, in-house ones included.</span></div>
         <blockquote>“รู้สึกเครียดและกังวลตลอดเวลา กับงานที่เร่งด่วนในเวลาจำกัดและมีจำนวนมาก”<cite>“I feel stressed and worried all the time: urgent work, a lot of it, with little time.” A junior at a Thai office with more than 20 clients (Pantip).</cite></blockquote>
-        <p class="so">What nobody has measured, here or abroad: how much of that time goes on sorting.</p>
+        <p class="so">Not measured anywhere: how many clients an office's staff carry, and how much of their time goes on sorting.</p>
       </div>
       <aside class="notes">
         <p>The ratio is our division of two Ministry of Commerce figures (Commerce News Agency, August 2026); the article itself quotes about 12 companies per bookkeeper in the busiest provinces. Pantip topic 40032949 is one practitioner post, undated; their job list (chasing documents, filing tax, keying documents, closing the books) does not name sorting.</p>
@@ -268,10 +280,10 @@
       <div class="wrap">
         <h2>Today offices sort by hand, or make clients do it.</h2>
         <div class="rows">
-          <div><b>Sort by hand</b><span>Staff open each file and drag it into a folder. Some bill clients for “organizing documents”.</span></div>
-          <div><b>Rules for clients</b><span>“No phone photos.” Scan, email, or use the drop box.</span></div>
-          <div><b>Upload portals</b><span>Labeled slots per document, so the pile never forms. Common in US tools.</span></div>
-          <div><b>Receipt capture</b><span>Paypers, FlowAccount and other Thai apps read receipts and slips. Everything else is still sorted by hand.</span></div>
+          <div><b>Sort by hand<span class="where">US, Thailand</span></b><span>Staff open each file and drag it into a folder. Some bill clients for “organizing documents”.</span></div>
+          <div><b>Rules for clients<span class="where">US</span></b><span>“No phone photos.” Scan, email, or use the drop box.</span></div>
+          <div><b>Upload portals<span class="where">US</span></b><span>Labeled slots per document, so the pile never forms.</span></div>
+          <div><b>Receipt capture<span class="where">Thailand</span></b><span>Paypers, FlowAccount and others read receipts and slips. The rest is still sorted by hand.</span></div>
         </div>
         <p class="so">One risk to Vault is the portal: if clients upload into labeled slots, no pile forms. Thai clients send through LINE instead.</p>
       </div>
@@ -283,7 +295,7 @@
 
     <section class="slide" aria-label="What already exists">
       <div class="wrap">
-        <h2>Sorting uploads is already sold in the US. In Thailand, tools stop at receipts.</h2>
+        <h2>Sorting uploads is sold in the US. In Thailand, nobody files the whole pile the office's way.</h2>
         <div class="cols">
           <div class="col us">
             <h3>United States</h3>
@@ -296,7 +308,7 @@
           <div class="col th">
             <h3>Thailand</h3>
             <ul>
-              <li><b>Paypers</b> files receipts, slips and withholding tax per client company.</li>
+              <li><b>Paypers</b> files receipts, slips, tax invoices and withholding tax certificates per client company.</li>
               <li><b>FlowAccount</b> (free to partner accountants) and <b>ACCOS</b> read documents into accounting software.</li>
               <li>None we found files the whole pile into the office's own folders.</li>
             </ul>
@@ -306,7 +318,7 @@
       </div>
       <aside class="notes">
         <p>Quotes checked at source on 1 December 2026. Financial Cents: AI File Routing "only ever files within that same client's existing folders" and is "available on every Financial Cents plan". Canopy Smart Intake: "Automatically rename and categorize incoming documents using global firm rules". TaxDome, Liscio, SmartVault, CCH Axcess, and IRIS also tag or file uploads.</p>
-        <p>FlowAccount's receipt reader is AutoKey, "Free for Accountant Partner". ACCOS is "an AI accounting assistant that reads, categorizes and prepares accounting documents" for export to PEAK, FlowAccount and Express: it feeds the books, while Vault files documents into the office's folders by the office's rules. taxcount studio sorts a business owner's own papers by type. Paypers' firm page: "ลูกค้า 1 บริษัท = 1 กลุ่ม LINE", "แยกประเภทเอกสาร หมวดค่าใช้จ่าย VAT และหัก ณ ที่จ่าย", "แต่ละบริษัทมีโฟลเดอร์ Drive และชีทสรุปของตัวเอง". So Paypers already does the receipt half.</p>
+        <p>FlowAccount's receipt reader is AutoKey, "Free for Accountant Partner". ACCOS is "an AI accounting assistant that reads, categorizes and prepares accounting documents" for export to PEAK, FlowAccount and Express: it feeds the books, while Vault files documents into the office's folders by the office's rules. taxcount studio sorts a business owner's own papers by type, bank statements included, for the owner rather than the office. Paypers' firm page: "ลูกค้า 1 บริษัท = 1 กลุ่ม LINE", "แยกประเภทเอกสาร หมวดค่าใช้จ่าย VAT และหัก ณ ที่จ่าย", "แต่ละบริษัทมีโฟลเดอร์ Drive และชีทสรุปของตัวเอง". So Paypers already does the receipt half.</p>
       </aside>
     </section>
 
@@ -315,12 +327,12 @@
         <h2>The prototype: press Sort, and the pile lands in folders.</h2>
         <figure>
           <img class="screen" src="screenshots/sorted.png" alt="Vault after one press: Sorted 9 files, 3 to check, with a Check 3 files button. Eight folder tiles each say what they hold and list each file with its vendor and amount; Receipts and Other mark the files to check." width="1920" height="1152" />
-          <figcaption>Vault goes by the office's rules first, then the AI when it is on, then the words in each file. Here the AI is off, on 9 made-up US files; 3 wait for a person.</figcaption>
+          <figcaption>This shows the workflow, not accuracy. Vault goes by the office's rules first, then the AI when it is on, then the words in each file. Here: 9 made-up US files, AI off; rules placed 3, the words placed 3, and 3 wait for a person.</figcaption>
         </figure>
       </div>
       <aside class="notes">
         <p>One button sorts the inbox. The office's rules go first, then the AI, then keyword matching. Files Vault is unsure about are flagged, and "Check 3 files" walks through them one at a time: keep it, or move it. A shop receipt is always asked about until the office makes a rule, because whether it is a receipt or an expense is the office's habit, not something the words decide.</p>
-        <p>Every file landed in a sensible folder, but the sample files were written for the demo, so that says nothing about real accuracy. The prototype is English with US documents (W-2, Staples) because it was built before the research pointed at Thailand; Thai document types do not exist yet. "Pepoer Studio" is the made-up client.</p>
+        <p>Every file landed in a sensible folder, but the sample files were written for the demo, so that says nothing about real accuracy. Three flagged in nine would fail the third test's bar (20% or fewer to check); only real Thai documents can say what the rate is. The prototype is English with US documents (W-2, Staples) because it was built before the research pointed at Thailand; Thai document types do not exist yet. "Pepoer Studio" is the made-up client.</p>
       </aside>
     </section>
 
@@ -345,7 +357,7 @@
 
     <section class="slide" aria-label="How it would work">
       <div class="wrap">
-        <h2>How it would work: a feature of Paypers' plan for accounting offices.</h2>
+        <h2>How it would work, inside Paypers.</h2>
         <div class="flow">
           <div><small>Today</small><b>The client posts files</b><span>in the company's LINE group.</span></div>
           <div><small>Today</small><b>Paypers files receipts and slips</b><span>in the company's Drive folder.</span></div>
@@ -353,8 +365,9 @@
           <div class="new"><small>New</small><b>The office checks what is flagged</b><span>and finds any document by searching.</span></div>
         </div>
         <ul class="facts">
-          <li><strong>Who pays:</strong> offices on Paypers' plan, which then covers a client's whole month, not only receipts.</li>
-          <li><strong>How big:</strong> offices on the plan × documents beyond receipts. Test 1 counts both.</li>
+          <li><strong>An extension, not a new app:</strong> Paypers' reader files receipts; Vault adds the rest, the office's rules, and a list to check.</li>
+          <li><strong>Who pays:</strong> offices, through Paypers' paid plan for them (per client company). A higher price, or offices that stay: the interviews ask.</li>
+          <li><strong>How big:</strong> offices on the plan × their other documents. Paypers serves 33,011+ businesses; the first test counts the rest.</li>
         </ul>
       </div>
       <aside class="notes">
@@ -374,12 +387,12 @@
             <tr><th scope="row">Today's tools fall short</th><td class="n"><span class="dots" aria-hidden="true">●●●<i>●●</i></span> 3</td><td>Receipts are handled; the rest is not</td></tr>
             <tr><th scope="row">Willing to pay</th><td class="n"><span class="dots" aria-hidden="true">●●<i>●●●</i></span> 2</td><td>A guess, and the biggest risk: a rival tool is free</td></tr>
             <tr><th scope="row">We can reach them</th><td class="n"><span class="dots" aria-hidden="true">●●●●<i>●</i></span> 4</td><td>Paypers already talks to offices in LINE</td></tr>
-            <tr class="total"><th scope="row">Overall</th><td class="n">3.2 of 5</td><td>Plausible, worth testing. The US: 1.6, no fit.</td></tr>
+            <tr class="total"><th scope="row">Verdict</th><td class="n">Test it</td><td>Plausible, not proven; payment is the weakest. The US: no fit.</td></tr>
           </tbody>
         </table>
       </div>
       <aside class="notes">
-        <p>These are the research note's own scores (linked on the last slide, section 6). Willingness to pay has no Thai data, so its 2 is a judgment; the rival is FlowAccount, which gives partner accountants its receipt reader free. Reach is scored on Paypers' channel; how many offices use the plan is unknown until test 1. The US scores 1.6 because sorting is already bundled into tools firms pay for, often free.</p>
+        <p>These are the research note's own scores (linked on the last slide, section 6), made by the team, not by customers. Averaged they give 3.2 of 5 for Thailand and 1.6 for the US; the slide shows the verdict instead so the weakest row is not hidden. Willingness to pay has no Thai data, so its 2 is a judgment; the rival is FlowAccount, which gives partner accountants its receipt reader free. Reach is scored on Paypers' channel; how many offices use the plan is unknown until test 1. The US scores 1.6 because sorting is already bundled into tools firms pay for, often free.</p>
       </aside>
     </section>
 
@@ -387,10 +400,10 @@
       <div class="wrap">
         <h2>Four things we don't know yet.</h2>
         <ol class="unknowns">
-          <li><span><b>Is anything left to sort?</b><span>Paypers already files the receipts. <em>Test 1</em></span></span></li>
-          <li><span><b>Do offices spend real time sorting?</b><span>Surveys measure chasing documents, not sorting. <em>Test 2</em></span></span></li>
-          <li><span><b>Will offices pay?</b><span>On top of Paypers, against free tools. <em>Test 2</em></span></span></li>
-          <li><span><b>Does it read Thai documents and photos?</b><span>English only today. <em>Test 3</em></span></span></li>
+          <li><span><b>Is anything left to sort?</b><span>Paypers already files the receipts. <em>Answered by: Paypers' own numbers</em></span></span></li>
+          <li><span><b>Do offices spend real time sorting?</b><span>Surveys measure chasing documents, not sorting. <em>Answered by: interviews</em></span></span></li>
+          <li><span><b>Will offices pay?</b><span>On top of Paypers, against free tools. <em>Answered by: interviews</em></span></span></li>
+          <li><span><b>Does it read Thai documents and photos?</b><span>English only today. <em>Answered by: 200 Thai documents</em></span></span></li>
         </ol>
       </div>
       <aside class="notes">
@@ -402,20 +415,20 @@
       <div class="wrap">
         <h2>The ask: six weeks, three tests, then go or stop.</h2>
         <div class="tests">
-          <div><span><b>1. Read Paypers' numbers</b> (week 1, free)</span><span class="pass">30% or more of office documents are not receipts</span></div>
-          <div><span><b>2. Interview 8 offices</b>, 9 to 19 December</span><span class="pass">5 of 8 spend 2+ hours a month per client sorting; 3 of 8 name a price</span></div>
+          <div><span><b>1. Read Paypers' own numbers</b> (week 1, free)</span><span class="pass">30% or more of office documents are things Paypers does not file today</span></div>
+          <div><span><b>2. Interview 8 offices</b>, 9 to 19 December</span><span class="pass">5 of 8 spend 2+ hours a month per client sorting, and 3 of 8 name a price</span></div>
           <div><span><b>3. Test 200 Thai documents</b>, with consent</span><span class="pass">90% land right; 20% or fewer need checking</span></div>
         </div>
         <div class="decision">
           <span class="cta">Decide on 15 January 2027</span>
-          <span>All pass: a pilot with three offices. Test 1 or 2 fails: stop. Only test 3 fails: fix it and test again.</span>
+          <span>All pass: a pilot with three offices. Test 1 or the hours fail: stop. Only the price or test 3 fails: rework that and test again.</span>
         </div>
         <p class="small">About 30 person-days: an engineer and an interviewer, half time.</p>
       </div>
       <aside class="notes">
         <p>Test 1 goes first because it is free and can stop everything: if Paypers already files nearly all of an office's documents, there is no pile. It also gives the first size of the prize: offices on the plan times the documents they handle beyond receipts. If Paypers does not log the documents it skips, the fallback is to count one month of LINE groups for three offices by hand.</p>
         <p>The interviews (30 minutes each) run 9 to 19 December, missing the 15th and 23rd filing days, New Year and the January close. A price shown on the Paypers office page runs alongside as a signal, not a gate, since there is no traffic baseline yet. If customer consent for test 3 takes longer than six weeks, the decision waits for it. The script (ten questions, in Thai and English) is in the research note, section 7. The interviews also ask for each office's folder habits and whether staff follow them (pass: 4 of 8 have habits staff break), which tests the claim that an office's own rules are worth having.</p>
-        <p>Test 1 reads how many offices are on the plan and what they handle beyond receipts; it needs read access to those numbers. Test 3 first adds Thai document types to Vault. The pilot is costed at the decision, with the work to join Vault to Paypers' LINE intake. If the tests fail, the cost was about 30 person-days. If they pass, the pilot runs inside Paypers' plan for accounting offices.</p>
+        <p>"Things Paypers does not file today" means anything other than receipts, slips, tax invoices and withholding tax certificates, the same list as slide 2. The owner of the six weeks and the person who decides on 15 January are to be named in this meeting. Test 1 reads how many offices are on the plan and what they handle beyond receipts; it needs read access to those numbers. Test 3 first adds Thai document types to Vault. The pilot is costed at the decision, with the work to join Vault to Paypers' LINE intake. If the tests fail, the cost was about 30 person-days. If they pass, the pilot runs inside Paypers' plan for accounting offices.</p>
       </aside>
     </section>
 
@@ -427,8 +440,8 @@
           <li><span>Run <code>make up</code> on a laptop with Docker. It prints the links to open.</span></li>
           <li><span>Open Pepoer Studio. Nine sample files wait in the inbox.</span></li>
           <li><span>Press Sort. Files land in folders; three are flagged.</span></li>
-          <li><span>Press Review. Keep the note and the spreadsheet; the next one opens by itself.</span></li>
-          <li><span>Move the coffee receipt to Expenses and accept the rule Vault offers.</span></li>
+          <li><span>Press <b>Check 3 files</b>. Keep the note and the spreadsheet; the next one opens by itself.</span></li>
+          <li><span>Move the coffee receipt to Expenses and accept the rule Vault offers for Pepoer Studio.</span></li>
         </ol>
       </div>
       <aside class="notes">
