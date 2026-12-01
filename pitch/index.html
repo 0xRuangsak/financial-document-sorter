@@ -208,7 +208,7 @@
     }
 
     /* Short screens, such as a 1280 by 720 projector. */
-    @media (max-height: 820px) and (min-width: 821px) {
+    @media screen and (max-height: 820px) and (min-width: 821px) {
       body { font-size: clamp(1rem, 0.8rem + 0.5vw, 1.2rem); }
       .slide { padding-top: 24px; padding-bottom: 72px; }
       .wrap { gap: 18px; }
@@ -218,7 +218,7 @@
       .split figure img { max-height: 46vh; width: auto; max-width: 100%; }
     }
 
-    @media (max-width: 820px) {
+    @media screen and (max-width: 820px) {
       .people, .numbers, .columns, .shots, .split, .flow { grid-template-columns: minmax(0, 1fr); }
       .flow .arrow { transform: rotate(90deg); justify-self: center; }
       .market { font-size: 0.72em; }
