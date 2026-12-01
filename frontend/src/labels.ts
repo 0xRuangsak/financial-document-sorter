@@ -31,7 +31,7 @@ export function reason(doc: DocumentRow, folder: string): string {
     case 'keyword':
       return doc.detail || `Keywords put it in ${folder}.`;
     case 'manual':
-      return `You moved it to ${folder}.`;
+      return doc.detail.startsWith('Confirmed') ? `You checked it and kept it in ${folder}.` : `You moved it to ${folder}.`;
     default:
       return 'Waiting in the inbox. Sort the inbox to file it.';
   }

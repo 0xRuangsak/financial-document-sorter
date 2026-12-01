@@ -855,7 +855,8 @@ async fn move_document(
             needs_review = false,
             rule_id = NULL,
             rule_name = NULL,
-            detail = 'Moved by a preparer',
+            -- SET reads the row as it was, so this tells a move from a confirm.
+            detail = CASE WHEN folder_slug = $1 THEN 'Confirmed by a preparer' ELSE 'Moved by a preparer' END,
             model = NULL,
             belongs_noul = NULL,
             sorted_at = now()

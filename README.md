@@ -42,9 +42,10 @@ Put the Jev key in `.env` for live classification. The demo still files every sa
 
 1. Open the **Demo start** link. Pepoer Studio's nine files sit in the inbox as a loose pile. They are already searchable; nothing is filed yet.
 2. Press **Sort 9 files**. Each paper leaves the pile as it is filed and the folder counts tick up. Staples goes to Expenses because a rule says so, even though the page is a store receipt. The W-2 and the payroll register go by rule too. The coffee photo goes to Jev when the key works.
-3. The run ends with **Review 2 files** and **Open the folders**, which shows the eight folders and what landed in each. Open one, change its folder (it moves at once), and press **Undo** in the message.
-4. Open **Rules**. Rules read as sentences. Write one, then **Re-run rules** to move files already filed.
-5. **Put the sample pile back** (in the inbox) runs the demo again without a restart.
+3. The run ends with **Review 2 files**. It opens the first unsure file and asks one question: does it belong here? Press **Yes, keep it** or pick another folder, and Vault moves on to the next one by itself. After the last one it says so, and the inbox reads **All caught up**.
+4. Open the folders, open the coffee photo in Receipts, and move it to Expenses. Vault offers **Always file Bluebottle Coffee in Expenses?** One click makes it a rule; you never had to open the Rules page.
+5. Open **Rules** to see it written as a sentence beside the firm's other rules. **Re-run rules** moves files already filed.
+6. **Put the sample pile back** (in the inbox) runs the demo again without a restart.
 
 Harbor Bakehouse and Lumen Clinic boot already sorted, so a search for Sysco is not an empty state.
 
@@ -71,6 +72,9 @@ cd frontend && npm ci && npm run dev
 - Rules on the vendor, the file name, or the text (`contains`, or a regular expression with `matches the pattern`). Higher priority wins. A hit files the document and Jev is not called. A rule can also sit in the sidebar as a saved search.
 - Search one client's files by name, text, and vendor, inbox included.
 - Open a file to see why it is where it is, in one sentence. Change its folder and it moves at once. Undo puts it back exactly as it was, review flag included. Send it back to the inbox, or delete it after a confirmation.
+- **Review** walks through the unsure files one at a time: keep each one with one click or move it, and the next one opens by itself.
+- Move a file whose vendor is known and Vault offers to make it a rule, so the same vendor goes to the same folder next time.
+- Every screen shows one next step when there is one: sort what is waiting, then review what is unsure.
 - A manual move sticks; **Re-run rules** will not overwrite it.
 - Confidence is shown as Sure, Fairly sure, or Unsure with the percentage. Under 0.72, or a low "does this fit one folder?" score paired with confidence under 0.90, the file is marked Needs review.
 - The address bar follows the page (`#/pepoer/folder/receipts`), so back, reload, and links work.
