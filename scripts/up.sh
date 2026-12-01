@@ -75,7 +75,10 @@ trap 'exit 130' INT TERM
 echo "${BOLD}Building Vault.${RESET} ${DIM}The first build compiles the Rust API and takes a few minutes.${RESET}"
 docker compose build
 started=1
-docker compose up --detach --remove-orphans
+if ! docker compose up --detach --remove-orphans; then
+  echo "Vault did not start. If port ${PORT} is in use, pick another: VAULT_PORT=8090 make up" >&2
+  exit 1
+fi
 
 printf 'Waiting for Vault to answer on %s ' "$BASE"
 ready=0
