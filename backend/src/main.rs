@@ -787,6 +787,32 @@ async fn move_document(
     Path(id): Path<Uuid>,
     Json(body): Json<MoveBody>,
 ) -> Result<Json<DocumentDto>, AppError> {
+    if body.folder_slug == taxonomy::INBOX {
+        // Back to the pile: the next sort decides again.
+        let row = sqlx::query_as::<_, DocumentRow>(
+            r#"
+            UPDATE documents
+            SET folder_slug = 'inbox',
+                classifier = 'pending',
+                confidence = 0,
+                needs_review = false,
+                rule_id = NULL,
+                rule_name = NULL,
+                detail = 'Waiting in the inbox.',
+                model = NULL,
+                belongs_noul = NULL,
+                probabilities = NULL,
+                sorted_at = NULL
+            WHERE id = $1
+            RETURNING *
+            "#,
+        )
+        .bind(id)
+        .fetch_optional(&state.db)
+        .await?
+        .ok_or(AppError::NotFound)?;
+        return Ok(Json(document_dto(&row)));
+    }
     if !taxonomy::is_folder(&body.folder_slug) {
         return Err(AppError::BadRequest("Unknown folder".into()));
     }
