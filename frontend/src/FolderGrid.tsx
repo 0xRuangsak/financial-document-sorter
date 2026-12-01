@@ -32,14 +32,15 @@ export function FolderGrid({ folders, docs, onOpenFolder, onOpenDoc, active = nu
             <span aria-hidden="true" className={`ml-3 block h-2.5 w-14 rounded-t-md ${empty ? 'bg-muted' : 'bg-accent-muted'}`} />
             <VStack
               gap={1.5}
-              className={`min-h-36 flex-1 rounded-lg p-4 transition-shadow motion-reduce:transition-none ${
+              className={`relative min-h-36 flex-1 rounded-lg p-4 transition-shadow hover:shadow-md motion-reduce:transition-none ${
                 empty ? 'bg-muted/60' : 'bg-accent-muted/35'
               } ${isActive ? 'shadow-md outline-2 outline-accent' : ''}`}
             >
               <button
                 type="button"
                 onClick={() => onOpenFolder(folder.slug)}
-                className={`rounded-sm text-left outline-offset-2 hover:text-accent focus-visible:outline-2 focus-visible:outline-accent ${empty ? 'opacity-60' : ''}`}
+                aria-label={`Open ${folder.name}`}
+                className={`rounded-sm text-left outline-offset-2 after:absolute after:inset-0 after:rounded-lg hover:text-accent focus-visible:outline-2 focus-visible:outline-accent ${empty ? 'opacity-60' : ''}`}
               >
                 <Heading level={3} maxLines={1}>
                   {folder.name}
@@ -60,7 +61,7 @@ export function FolderGrid({ folders, docs, onOpenFolder, onOpenDoc, active = nu
                       <button
                         type="button"
                         onClick={() => onOpenDoc(doc)}
-                        className="block w-full min-w-0 rounded-sm text-left outline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-accent"
+                        className="relative z-10 block w-full min-w-0 rounded-sm text-left outline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-accent"
                       >
                         <Text type="supporting" maxLines={1} hasTruncateTooltip={false} weight={doc.id === latestId ? 'semibold' : undefined}>
                           {doc.needsReview ? `${doc.filename} (check)` : doc.filename}
@@ -73,7 +74,7 @@ export function FolderGrid({ folders, docs, onOpenFolder, onOpenDoc, active = nu
                       <button
                         type="button"
                         onClick={() => onOpenFolder(folder.slug)}
-                        className="rounded-sm text-left outline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-accent"
+                        className="relative z-10 rounded-sm text-left outline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-accent"
                       >
                         <Text type="supporting" color="secondary">
                           and {inside.length - maxFiles} more

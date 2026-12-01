@@ -14,7 +14,24 @@ export interface Client {
 export interface Folder {
   slug: string;
   name: string;
+  /** One plain line for people. */
+  description: string;
+  /** What the classifier is told; not for display. */
   criteria: string;
+}
+
+/** What Vault decided before a preparer moved the file. */
+export interface PreviousDecision {
+  folderSlug: string;
+  classifier: string;
+  confidence: number;
+  needsReview: boolean;
+  ruleId: string | null;
+  ruleName: string | null;
+  detail: string | null;
+  model: string | null;
+  belongsNoul: number | null;
+  probabilities: Record<string, number> | null;
 }
 
 export interface DocumentRow {
@@ -40,6 +57,7 @@ export interface DocumentRow {
   excerpt: string;
   createdAt: string;
   sortedAt: string | null;
+  previous: PreviousDecision | null;
 }
 
 /** Where unsorted files wait. Not one of the work folders. */
@@ -110,10 +128,22 @@ export function getDocuments(
   return api<DocumentList>(`/api/clients/${clientId}/documents${qs ? `?${qs}` : ''}`);
 }
 
+export interface UploadResult {
+  added: DocumentRow[];
+  /** Files the client had already sent; not added again. */
+  duplicates: { filename: string; existingFilename: string; folderSlug: string | null }[];
+  rejected: { filename: string; reason: string }[];
+}
+
 export function uploadFiles(clientId: string, files: File[]) {
   const body = new FormData();
   for (const file of files) body.append('files', file);
-  return api<DocumentRow[]>(`/api/clients/${clientId}/documents`, { method: 'POST', body });
+  return api<UploadResult>(`/api/clients/${clientId}/documents`, { method: 'POST', body });
+}
+
+/** Search every client's files. */
+export function searchFirm(q: string) {
+  return api<{ documents: DocumentRow[] }>(`/api/search?q=${encodeURIComponent(q)}`);
 }
 
 export function moveDocument(id: string, folderSlug: string) {
@@ -125,20 +155,25 @@ export function moveDocument(id: string, folderSlug: string) {
 
 /** Undo a move: put the document back exactly as it was filed. */
 export function restoreDocument(doc: DocumentRow) {
-  return api<DocumentRow>(`/api/documents/${doc.id}/decision`, {
+  return restoreDecision(doc.id, {
+    folderSlug: doc.folderSlug,
+    classifier: doc.classifier,
+    confidence: doc.confidence,
+    needsReview: doc.needsReview,
+    ruleId: doc.ruleId,
+    ruleName: doc.ruleName,
+    detail: doc.detail,
+    model: doc.model,
+    belongsNoul: doc.belongsNoul,
+    probabilities: doc.probabilities,
+  });
+}
+
+/** Put a document back to a recorded decision, such as Vault's own before a hand move. */
+export function restoreDecision(id: string, decision: PreviousDecision) {
+  return api<DocumentRow>(`/api/documents/${id}/decision`, {
     method: 'PUT',
-    body: JSON.stringify({
-      folderSlug: doc.folderSlug,
-      classifier: doc.classifier,
-      confidence: doc.confidence,
-      needsReview: doc.needsReview,
-      ruleId: doc.ruleId,
-      ruleName: doc.ruleName,
-      detail: doc.detail,
-      model: doc.model,
-      belongsNoul: doc.belongsNoul,
-      probabilities: doc.probabilities,
-    }),
+    body: JSON.stringify(decision),
   });
 }
 
@@ -157,6 +192,10 @@ export function createRule(input: {
   savedSearch: boolean;
 }) {
   return api<Rule>('/api/rules', { method: 'POST', body: JSON.stringify(input) });
+}
+
+export function updateRule(id: string, input: Parameters<typeof createRule>[0]) {
+  return api<Rule>(`/api/rules/${id}`, { method: 'PUT', body: JSON.stringify(input) });
 }
 
 export function deleteRule(id: string) {

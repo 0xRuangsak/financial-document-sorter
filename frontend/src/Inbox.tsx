@@ -111,7 +111,7 @@ export function Inbox(props: Props) {
             <HStack gap={2} wrap="wrap" className="justify-center">
               <Button label="Add files" icon={<Icon icon="upload" />} variant="primary" onClick={props.onAdd} />
               {props.hasSamplePile && (
-                <Button label="Put the sample pile back" onClick={props.onRestorePile} isDisabled={props.busy} />
+                <Button label="Reset the demo pile" onClick={props.onRestorePile} isDisabled={props.busy} />
               )}
             </HStack>
           }
@@ -128,7 +128,7 @@ export function Inbox(props: Props) {
           <HStack gap={2} wrap="wrap">
             <Button label="Add files" icon={<Icon icon="upload" />} onClick={props.onAdd} isDisabled={props.busy} />
             {props.hasSamplePile && (
-              <Button label="Put the sample pile back" variant="ghost" onClick={props.onRestorePile} isDisabled={props.busy} />
+              <Button label="Reset the demo pile" variant="ghost" onClick={props.onRestorePile} isDisabled={props.busy} />
             )}
           </HStack>
         </HStack>
@@ -152,7 +152,7 @@ export function Inbox(props: Props) {
           />
           {finished && props.hasSamplePile && waiting.length === 0 && (
             <HStack>
-              <Button label="Put the sample pile back" variant="ghost" size="sm" onClick={props.onRestorePile} isDisabled={props.busy} />
+              <Button label="Reset the demo pile" variant="ghost" size="sm" onClick={props.onRestorePile} isDisabled={props.busy} />
             </HStack>
           )}
         </VStack>
@@ -180,12 +180,12 @@ function Pile({ docs, leaving, onOpen }: { docs: DocumentRow[]; leaving: string[
               <Text type="supporting" weight="bold" color="accent">
                 {fileKind(doc)}
               </Text>
-              <Text weight="medium" size="sm" wordBreak="break-all" maxLines={3} hasTruncateTooltip={false}>
+              <Text weight="medium" size="sm" wordBreak="break-word" maxLines={3} hasTruncateTooltip={false}>
                 {doc.filename}
               </Text>
               <Lines />
               <Text type="supporting" color="secondary" hasTabularNumbers>
-                {amount ?? (doc.excerpt ? 'Has text' : 'No text found')}
+                {amount ?? doc.vendor ?? ''}
               </Text>
             </button>
           </li>

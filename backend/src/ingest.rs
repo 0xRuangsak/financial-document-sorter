@@ -76,6 +76,12 @@ pub fn safe_inline(mime: &str) -> bool {
     )
 }
 
+/// Fingerprint of a file's bytes, for spotting a file the client sent twice.
+pub fn content_hash(bytes: &[u8]) -> String {
+    use sha2::{Digest, Sha256};
+    hex::encode(Sha256::digest(bytes))
+}
+
 pub fn mime_for(filename: &str, bytes: &[u8]) -> String {
     if bytes.starts_with(b"%PDF") {
         return "application/pdf".into();
@@ -145,6 +151,13 @@ mod tests {
             text.contains("Vendor: Staples"),
             "extracted {text:?}"
         );
+    }
+
+    #[test]
+    fn same_bytes_same_hash_whatever_the_name() {
+        assert_eq!(content_hash(b"receipt"), content_hash(b"receipt"));
+        assert_ne!(content_hash(b"receipt"), content_hash(b"receipt "));
+        assert_eq!(content_hash(b"").len(), 64);
     }
 
     #[test]

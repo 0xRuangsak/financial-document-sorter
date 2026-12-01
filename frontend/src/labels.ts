@@ -64,8 +64,8 @@ const fieldWords: Record<string, string> = {
 /** "If the vendor contains “Staples”, file it in Expenses." */
 export function ruleSentence(rule: Pick<Rule, 'field' | 'operator' | 'pattern'>, folder: string): string {
   const field = fieldWords[rule.field] ?? rule.field;
-  const op = rule.operator === 'matches' ? 'matches the pattern' : 'contains';
-  return `If ${field} ${op} “${rule.pattern}”, file it in ${folder}.`;
+  if (rule.operator === 'matches') return `If ${field} matches a pattern, file it in ${folder}.`;
+  return `If ${field} contains “${rule.pattern}”, file it in ${folder}.`;
 }
 
 /** Short file-type label for the paper in the pile. */

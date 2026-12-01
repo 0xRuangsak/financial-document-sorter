@@ -8,7 +8,7 @@ import { Selector } from '@astryxdesign/core/Selector';
 import { Text } from '@astryxdesign/core/Text';
 import { TextInput } from '@astryxdesign/core/TextInput';
 import { Token } from '@astryxdesign/core/Token';
-import { useState, type FormEvent } from 'react';
+import { useRef, useState, type FormEvent } from 'react';
 import type { Client, Folder, Rule } from './api';
 import { ruleSentence } from './labels';
 
@@ -31,8 +31,10 @@ interface Props {
   folderName: (slug: string) => string;
   onClient: (code: string) => void;
   onCreate: (rule: NewRule) => Promise<boolean>;
+  onUpdate: (id: string, rule: NewRule) => Promise<boolean>;
   onDelete: (rule: Rule) => void;
   onRerun: () => Promise<void>;
+  aiOn: boolean | null;
 }
 
 const fieldOptions = [
@@ -49,6 +51,8 @@ const operatorOptions = [
 export function RulesPage(props: Props) {
   const { rules, clients, client, folderName } = props;
   const [rerunning, setRerunning] = useState(false);
+  const [editing, setEditing] = useState<Rule | null>(null);
+  const formRef = useRef<HTMLElement>(null);
   const clientName = (id: string | null) => clients.find((item) => item.id === id)?.name ?? 'one client';
 
   return (
@@ -56,9 +60,9 @@ export function RulesPage(props: Props) {
       <VStack gap={2}>
         <Heading level={1}>Rules</Heading>
         <Text color="secondary" display="block" className="max-w-prose">
-          A rule files a document before the AI sees it, so the firm's habits always win. When more than one rule
-          matches, the one with the highest priority decides. A rule can also sit in the sidebar as a saved search that
-          finds every file it matches.
+          A rule tells Vault where a kind of document always goes, so the firm's habits win
+          {props.aiOn ? ' over the AI' : ''}. A rule can also sit in the sidebar as a saved search that finds every file
+          it matches.
         </Text>
       </VStack>
 
@@ -69,7 +73,7 @@ export function RulesPage(props: Props) {
           </Heading>
         </HStack>
         {rules.length === 0 ? (
-          <Text color="secondary">No rules yet. Every file goes to the AI, or to keywords when the AI is off.</Text>
+          <Text color="secondary">No rules yet. Vault sorts every file on its own until you add one.</Text>
         ) : (
           <VStack as="ul" gap={0} className="divide-y divide-border rounded-lg border border-border">
             {rules.map((rule) => (
@@ -81,20 +85,37 @@ export function RulesPage(props: Props) {
                   <Text display="block" wordBreak="break-word">
                     {ruleSentence(rule, folderName(rule.folderSlug))}
                   </Text>
+                  {rule.operator === 'matches' && (
+                    <Text type="supporting" color="secondary" display="block" wordBreak="break-all">
+                      Pattern: {rule.pattern}
+                    </Text>
+                  )}
                   <HStack gap={1.5} wrap="wrap">
                     <Token size="sm" label={rule.clientId ? `Only ${clientName(rule.clientId)}` : 'All clients'} />
-                    <Token size="sm" label={`Priority ${rule.priority}`} />
                     {rule.savedSearch && <Token size="sm" color="blue" label="Saved search" />}
                   </HStack>
                 </VStack>
-                <Button label="Delete" variant="ghost" size="sm" onClick={() => props.onDelete(rule)} />
+                <HStack gap={1} className="shrink-0">
+                  <Button
+                    label="Edit"
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => {
+                      setEditing(rule);
+                      window.requestAnimationFrame(() => formRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }));
+                    }}
+                  />
+                  <Button label="Delete" variant="ghost" size="sm" onClick={() => props.onDelete(rule)} />
+                </HStack>
               </HStack>
             ))}
           </VStack>
         )}
       </VStack>
 
-      <NewRuleForm {...props} />
+      <section ref={formRef} aria-label={editing ? 'Edit rule' : 'New rule'}>
+        <RuleForm key={editing?.id ?? 'new'} {...props} editing={editing} onDone={() => setEditing(null)} />
+      </section>
 
       <Card padding={5} variant="muted">
         <VStack gap={3}>
@@ -131,15 +152,24 @@ export function RulesPage(props: Props) {
   );
 }
 
-function NewRuleForm({ folders, client, folderName, onCreate }: Props) {
-  const [field, setField] = useState('vendor');
-  const [operator, setOperator] = useState('contains');
-  const [pattern, setPattern] = useState('');
-  const [folderSlug, setFolderSlug] = useState('expenses');
-  const [name, setName] = useState('');
-  const [scope, setScope] = useState<'firm' | 'client'>('firm');
-  const [priority, setPriority] = useState('100');
-  const [savedSearch, setSavedSearch] = useState(true);
+function RuleForm({
+  folders,
+  client,
+  folderName,
+  onCreate,
+  onUpdate,
+  editing,
+  onDone,
+}: Props & { editing: Rule | null; onDone: () => void }) {
+  const [field, setField] = useState(editing?.field ?? 'vendor');
+  const [operator, setOperator] = useState(editing?.operator ?? 'contains');
+  const [pattern, setPattern] = useState(editing?.pattern ?? '');
+  const [folderSlug, setFolderSlug] = useState(editing?.folderSlug ?? 'expenses');
+  const [name, setName] = useState(editing?.name ?? '');
+  const [scope, setScope] = useState<'firm' | 'client'>(editing?.clientId ? 'client' : 'firm');
+  const [priority, setPriority] = useState(String(editing?.priority ?? 100));
+  const [savedSearch, setSavedSearch] = useState(editing?.savedSearch ?? true);
+  const [more, setMore] = useState(false);
   const [saving, setSaving] = useState(false);
   const [tried, setTried] = useState(false);
 
@@ -153,21 +183,24 @@ function NewRuleForm({ folders, client, folderName, onCreate }: Props) {
     setTried(true);
     if (!trimmed || !priorityOk) return;
     setSaving(true);
-    const ok = await onCreate({
+    const input: NewRule = {
       name: name.trim() || autoName,
-      clientId: scope === 'client' ? client?.id ?? null : null,
+      // Editing keeps the rule's own client unless the preparer changes the scope.
+      clientId: scope === 'client' ? (editing?.clientId ?? client?.id ?? null) : null,
       field,
       operator,
       pattern: trimmed,
       folderSlug,
       priority: priorityNumber,
       savedSearch,
-    });
+    };
+    const ok = editing ? await onUpdate(editing.id, input) : await onCreate(input);
     setSaving(false);
     if (ok) {
       setPattern('');
       setName('');
       setTried(false);
+      onDone();
     }
   }
 
@@ -176,7 +209,7 @@ function NewRuleForm({ folders, client, folderName, onCreate }: Props) {
       <form onSubmit={submit} noValidate>
         <VStack gap={5}>
           <VStack gap={1}>
-            <Heading level={2}>New rule</Heading>
+            <Heading level={2}>{editing ? `Edit “${editing.name}”` : 'New rule'}</Heading>
             <Text color="secondary">Read it as a sentence: look at this, and if it matches, file it there.</Text>
           </VStack>
 
@@ -208,13 +241,6 @@ function NewRuleForm({ folders, client, folderName, onCreate }: Props) {
               value={name}
               onChange={setName}
             />
-            <TextInput
-              label="Priority"
-              description="0 to 1000. Higher wins when two rules match."
-              value={priority}
-              onChange={setPriority}
-              status={!priorityOk ? { type: 'error', message: 'Use a whole number from 0 to 1000.' } : undefined}
-            />
             <VStack gap={1.5}>
               <Text weight="medium" display="block">
                 Applies to
@@ -232,8 +258,25 @@ function NewRuleForm({ folders, client, folderName, onCreate }: Props) {
             />
           </section>
 
-          <HStack>
-            <Button label="Save rule" type="submit" variant="primary" isLoading={saving} />
+          {more ? (
+            <section aria-label="More options" className="grid grid-cols-1 items-start gap-4 md:grid-cols-2">
+              <TextInput
+                label="Priority"
+                description="When two rules match the same file, the higher number wins. Most rules never need this."
+                value={priority}
+                onChange={setPriority}
+                status={!priorityOk ? { type: 'error', message: 'Use a whole number from 0 to 1000.' } : undefined}
+              />
+            </section>
+          ) : (
+            <HStack>
+              <Button label="More options" variant="ghost" size="sm" onClick={() => setMore(true)} />
+            </HStack>
+          )}
+
+          <HStack gap={2}>
+            <Button label={editing ? 'Save changes' : 'Save rule'} type="submit" variant="primary" isLoading={saving} />
+            {editing && <Button label="Cancel" variant="ghost" onClick={onDone} />}
           </HStack>
         </VStack>
       </form>

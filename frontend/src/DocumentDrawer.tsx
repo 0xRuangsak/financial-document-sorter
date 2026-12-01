@@ -6,9 +6,9 @@ import { HStack, VStack } from '@astryxdesign/core/Layout';
 import { Selector } from '@astryxdesign/core/Selector';
 import { Text } from '@astryxdesign/core/Text';
 import { Token } from '@astryxdesign/core/Token';
-import type { ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { INBOX, fileUrl, formatMoney, type DocumentRow, type Folder } from './api';
-import { formatDate, isWaiting, percent, reason, sureness } from './labels';
+import { formatDate, isWaiting, percent, reason, sortedBy, sureness } from './labels';
 
 /** "Always file this vendor here?" offered after a hand move. */
 export interface RuleOffer {
@@ -29,8 +29,12 @@ interface Props {
   onMove: (doc: DocumentRow, slug: string) => void;
   onConfirm: (doc: DocumentRow) => void;
   onDelete: (doc: DocumentRow) => void;
-  onMakeRule: () => void;
+  onMakeRule: (scope: 'firm' | 'client') => void;
   onDismissOffer: () => void;
+  /** Move a hand-moved file back to where Vault had filed it. */
+  onPutBack: (doc: DocumentRow) => void;
+  clientName: string;
+  aiOn: boolean | null;
   /** Go to the next flagged file; set while a walkthrough has more to show. */
   onNext: (() => void) | null;
 }
@@ -54,7 +58,7 @@ export function DocumentDrawer(props: Props) {
 }
 
 function Body(props: Props & { doc: DocumentRow }) {
-  const { doc, folders, folderName, onMove, onDelete, onClose, onConfirm, reviewLeft, onNext } = props;
+  const { doc, folders, folderName, onMove, onDelete, onClose, onConfirm, reviewLeft, onNext, aiOn } = props;
   const offer = props.offer?.docId === doc.id ? props.offer : null;
   const waiting = isWaiting(doc);
   const folder = waiting ? 'the inbox' : folderName(doc.folderSlug);
@@ -108,7 +112,7 @@ function Body(props: Props & { doc: DocumentRow }) {
           description={waiting ? 'Pick a folder to file this one by hand.' : 'Changing it moves the file right away.'}
           value={waiting ? undefined : doc.folderSlug}
           placeholder="Choose a folder"
-          options={folders.map((item) => ({ value: item.slug, label: item.name, description: item.criteria }))}
+          options={folders.map((item) => ({ value: item.slug, label: item.name, description: item.description }))}
           onChange={(slug) => {
             if (slug && slug !== doc.folderSlug) onMove(doc, slug);
           }}
@@ -119,13 +123,21 @@ function Body(props: Props & { doc: DocumentRow }) {
             {reason(doc, folder)}
           </Text>
         )}
+        {doc.previous && doc.previous.folderSlug !== doc.folderSlug && (
+          <HStack gap={3} wrap="wrap" vAlign="center" className="justify-between rounded-lg border border-border px-3 py-2">
+            <Text type="supporting" color="secondary">
+              Vault had filed it in {folderName(doc.previous.folderSlug)} ({sortedBy({ ...doc, classifier: doc.previous.classifier }).toLowerCase()}).
+            </Text>
+            <Button label={`Put it back in ${folderName(doc.previous.folderSlug)}`} size="sm" variant="ghost" onClick={() => props.onPutBack(doc)} />
+          </HStack>
+        )}
       </VStack>
 
       {offer && (
         <VStack gap={3} className="rounded-lg bg-accent-muted/40 p-4" role="group" aria-label="Make a rule">
           {offer.state === 'saved' ? (
             <Text display="block">
-              <Text weight="semibold">Rule saved.</Text> New files from {offer.vendor} go to {folderName(offer.folderSlug)} without asking.
+              <Text weight="semibold">Rule saved.</Text> New {offer.vendor} documents go to {folderName(offer.folderSlug)} by themselves.
               You can change it under Rules.
             </Text>
           ) : (
@@ -135,12 +147,13 @@ function Body(props: Props & { doc: DocumentRow }) {
                   Always file {offer.vendor} in {folderName(offer.folderSlug)}?
                 </Text>
                 <Text color="secondary" display="block">
-                  Vault will do it for every client from now on, before the AI looks.
+                  Vault will file new {offer.vendor} documents there by itself{aiOn ? ', before the AI looks' : ''}. You can change it later under Rules.
                 </Text>
               </VStack>
               <HStack gap={2} wrap="wrap">
-                <Button label="Make it a rule" variant="primary" isLoading={offer.state === 'saving'} onClick={props.onMakeRule} />
-                <Button label="Not now" variant="ghost" onClick={props.onDismissOffer} />
+                <Button label="Yes, for every client" variant="primary" isLoading={offer.state === 'saving'} onClick={() => props.onMakeRule('firm')} />
+                <Button label={`Only for ${props.clientName}`} isDisabled={offer.state === 'saving'} onClick={() => props.onMakeRule('client')} />
+                <Button label="No" variant="ghost" onClick={props.onDismissOffer} />
               </HStack>
             </>
           )}
@@ -214,15 +227,35 @@ function Preview({ doc }: { doc: DocumentRow }) {
     return <iframe title={`Preview of ${doc.filename}`} src={fileUrl(doc.id)} className={`${frame} h-112`} />;
   }
   if (doc.mime.startsWith('text/')) {
-    return (
-      <Text as="p" display="block" className={`${frame} max-h-80 overflow-auto whitespace-pre-wrap p-4`}>
-        {doc.excerpt || 'This file is empty.'}
-      </Text>
-    );
+    return <TextPreview doc={doc} className={`${frame} max-h-80 overflow-auto whitespace-pre-wrap p-4`} />;
   }
   return (
     <Text as="p" color="secondary" display="block" className={`${frame} p-4`}>
       There is no preview for this kind of file. It is stored, searchable by name, and opens with “Open original”.
+    </Text>
+  );
+}
+
+/** The whole text file, not the short excerpt the list shows. */
+function TextPreview({ doc, className }: { doc: DocumentRow; className: string }) {
+  const [text, setText] = useState<string | null>(null);
+  useEffect(() => {
+    let cancelled = false;
+    fetch(fileUrl(doc.id))
+      .then((response) => (response.ok ? response.text() : Promise.reject(new Error(String(response.status)))))
+      .then((body) => {
+        if (!cancelled) setText(body);
+      })
+      .catch(() => {
+        if (!cancelled) setText(doc.excerpt);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [doc.id, doc.excerpt]);
+  return (
+    <Text as="p" display="block" className={className}>
+      {text == null ? 'Loading the file…' : text.trim() || 'This file is empty.'}
     </Text>
   );
 }
