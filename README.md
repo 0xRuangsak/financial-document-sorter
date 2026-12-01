@@ -65,14 +65,14 @@ cd frontend && npm ci && npm run dev
 
 ## What you can do
 
-- Drop files anywhere on a client's page, or press **Add files**. Up to 25 at a time, 12 MB each. They land in that client's **inbox** and wait. Text is read on arrival, so the inbox is searchable. Other types are stored and filed from the filename. They are not rejected.
+- Drop files anywhere on a client's page, or press **Add files**. Up to 25 at a time, 12 MB each. They land in that client's **inbox** and wait. Text is read on arrival, so the inbox is searchable. Other types are stored and filed from the filename. Programs (`.exe` and the like) are refused with a reason. A file the client already sent is reported instead of added twice, and a file that is already in another client is added but flagged, with **Delete it here** in the message.
 - **Sort** files everything in the inbox, one at a time, and shows each one as it lands.
 - **All folders** shows the result as folders: each one with its count, its first few files, and how many need review. Open one to see its files.
 - Folders, per client: Income, Expenses, Payroll, Bank Statements, Tax Forms, Invoices, Receipts, Other. Plus **Needs review** for anything filed without confidence.
 - Rules on the vendor, the file name, or the text (`contains`, or a regular expression with `matches the pattern`). Higher priority wins. A hit files the document and Jev is not called. A rule can also sit in the sidebar as a saved search.
-- Search one client's files by name, text, and vendor, inbox included.
-- Open a file to see why it is where it is, in one sentence. Change its folder and it moves at once. Undo puts it back exactly as it was, review flag included. Send it back to the inbox, or delete it after a confirmation.
-- **Review** walks through the unsure files one at a time: keep each one with one click or move it, and the next one opens by itself.
+- Search one client's files, inbox included. Every word has to appear somewhere: file name, vendor, folder name, or the text. When nothing matches exactly, a typo falls back to close matches, and the page says so. Numbers stay exact. Matches in other clients are listed with their amount and open in that client.
+- Open a file to see why it is where it is, in one sentence. Change its folder and it moves at once. Undo (or Ctrl+Z) puts it back exactly as it was, review flag included. **Your changes** lists every file moved or checked by hand, newest first. Send it back to the inbox, or delete it after a confirmation.
+- **Review** walks through the unsure files one at a time: keep each one with one click or move it, and the next one opens by itself. Each row in **Needs review** also has its own Keep button.
 - Move a file whose vendor is known and Vault offers to make it a rule, so the same vendor goes to the same folder next time.
 - Every screen shows one next step when there is one: sort what is waiting, then review what is unsure.
 - A manual move sticks; **Re-run rules** will not overwrite it.
@@ -130,7 +130,7 @@ Text comes from the PDF text layer, from plain text and CSV, and from a `vault-t
 
 ## Tests
 
-`make test` runs 26 tests: rule priority, a rule outranking a confident Jev answer, keyword folders, money and date parsing, filename patterns, client-scoped rules, a broken regular expression, reading a PDF text layer, the inbox state, which file types may open in the browser, and that the shipped sample manifest parses and names a real pile. It does not call Jev and does not need Postgres.
+`make test` runs 28 tests: rule priority, a rule outranking a confident Jev answer, keyword folders, money and date parsing, filename patterns, client-scoped rules, a broken regular expression, reading a PDF text layer, the inbox state, which file types may open in the browser, which files are programs, and that the shipped sample manifest parses and names a real pile. It does not call Jev and does not need Postgres.
 
 ## Open issues
 

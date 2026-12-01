@@ -43,13 +43,29 @@ Walking the redesigned app as a first-time preparer still turned up four places 
 | 14 | Teaching Vault ("Staples is always Expenses") needed the Rules page and a form. | Recognition over recall | 2 | After a hand move of a file with a known vendor: **Always file Bluebottle Coffee in Expenses?** One click makes the rule |
 | 15 | Only the inbox said what to do next. | Visibility of system status | 2 | Every screen shows one next step: sort what is waiting, then review what is unsure, then **All caught up** |
 
+## Usability rounds with fresh testers
+
+After the redesign, the app and the deck went through repeated rounds. Each round a new agent, with no memory of earlier rounds, gets the same brief and rubric:
+
+- **App:** eight preparer tasks (sort a pile, deal with unsure files, fix a vendor and make it stick, find an invoice amount, add a file twice, undo now and after a minute, repeat on a phone, read the first screen). Each issue gets a severity from 0 to 4. The score starts at 10 and loses about 2 for each major or blocking cause and about 1 for each minor one.
+- **Deck:** a busy executive reads it in three minutes, then someone reads the forwarded PDF with notes. Scores out of 10 for readability, understandability, and persuasiveness.
+
+Everything a round finds is fixed before the next round starts. The target was two rounds in a row with no issue of severity 2 or more and a score of at least 9.
+
+| Round | App | Deck (read / understand / believe) | What it found, in short |
+|---|---|---|---|
+| 1 | 2 | 5 / 4 / 3 | App: duplicate uploads, one bad file sank a whole drop, "put the pile back" wiped work in one click, Undo gone after five seconds, search in the wrong client was a dead end, folder text written for the model. Deck: dense, US-centred, claims ahead of the evidence |
+| 2 | 5 | 7 / 6 / 5 | App: two-word search found nothing, Receipts and Expenses looked arbitrary, the folder list opened upward and cut off, no Undo on the last review step and no history, a return visit opened the wrong client, no warning for a file already in another client, toasts covered the file panel, jargon. Deck: open on the Thai pile, show how it would work, an honest demo slide, a decision rule in the ask |
+
+Round 2 fixes in the app: each search word is matched on its own (file name, vendor, folder, text), typos fall back to close matches that say so (Postgres `pg_trgm`), and a hit in another client opens that file. Folder tiles say what each folder holds and mark files a rule filed. The folder list opens below its box. The last review step keeps Undo, Ctrl+Z undoes the last keep or move, and **Your changes** lists everything done by hand. Needs review rows have their own Keep button. A return visit opens the client used last. A file already in another client is flagged with **Delete it here**, and programs are refused. Toasts sit bottom left, clear of the file panel. The header is one name and one line on what it does.
+
 ## The pitch
 
 The old deck put two or three paragraphs on most of its 12 slides and a four-column price table in the middle. The new deck keeps 12 slides, each with one sentence as the headline and one visual or three short lines. Every fact that left a slide moved into its speaker notes (N), so the deck still works when it is forwarded. The pile on slide 2 and the before and after on slide 6 are drawn the same way as the app's inbox.
 
 ## Checked, and what is left
 
-- `cargo test`: 26 pass. `tsc` and `vite build` pass. `npx astryx doctor --built frontend`: no failures. It still warns about Tailwind classes, which this project uses on purpose for layout, with token-backed values only.
+- `cargo test`: 28 pass. `tsc` and `vite build` pass. `npx astryx doctor --built frontend`: no failures. It still warns about Tailwind classes, which this project uses on purpose for layout, with token-backed values only.
 - `make up` was run against the real compose file: every printed link answers, a sort streams through nginx, and Ctrl+C (also pressed twice and three times) leaves no container, volume, or network behind.
 - A second, independent review of the diff found seven bugs (among them Undo clearing the review flag, a sent-back file vanishing from the pile, `make up` exiting 0 after a failure, and uploads served inline on the app's origin). All are fixed and covered by the browser checks or a test.
 - The second pass is covered by its own browser script (13 checks: the guided review, confirm, the rule offer, the next step, All caught up), and the earlier scripts still pass.
