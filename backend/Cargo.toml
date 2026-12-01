@@ -1,0 +1,31 @@
+[package]
+name = "vault-api"
+version = "0.1.0"
+edition = "2021"
+description = "Paypers Vault API: sort and search a firm's year-end document pile"
+license = "UNLICENSED"
+
+[dependencies]
+axum = { version = "0.7.9", features = ["multipart"] }
+base64 = "0.22"
+bytes = "1"
+chrono = { version = "0.4", features = ["serde"] }
+image = { version = "0.25", default-features = false, features = ["png", "jpeg"] }
+mime_guess = "2"
+pdf-extract = "0.7"
+regex = "1"
+reqwest = { version = "0.12", default-features = false, features = ["json", "rustls-tls"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+sqlx = { version = "0.8", default-features = false, features = ["runtime-tokio-rustls", "postgres", "uuid", "chrono", "json", "migrate", "macros", "derive"] }
+thiserror = "1"
+tokio = { version = "1", features = ["full"] }
+tokio-stream = "0.1"
+tower-http = { version = "0.6", features = ["cors", "trace"] }
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["env-filter"] }
+uuid = { version = "1", features = ["serde", "v4"] }
+
+[lib]
+name = "vault_api"
+path = "src/lib.rs"
