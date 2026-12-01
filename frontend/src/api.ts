@@ -1,0 +1,185 @@
+export interface Client {
+  id: string;
+  code: string;
+  name: string;
+  preparer: string;
+  taxYear: number;
+}
+
+export interface Folder {
+  slug: string;
+  name: string;
+  criteria: string;
+}
+
+export interface DocumentRow {
+  id: string;
+  clientId: string;
+  folderSlug: string;
+  filename: string;
+  mime: string;
+  byteSize: number;
+  vendor: string | null;
+  amountCents: number | null;
+  docDate: string | null;
+  confidence: number;
+  classifier: string;
+  ruleId: string | null;
+  ruleName: string | null;
+  detail: string;
+  needsReview: boolean;
+  belongsNoul: number | null;
+  model: string | null;
+  probabilities: Record<string, number> | null;
+  origin: string;
+  excerpt: string;
+  createdAt: string;
+}
+
+export interface Rule {
+  id: string;
+  clientId: string | null;
+  name: string;
+  field: string;
+  operator: string;
+  pattern: string;
+  folderSlug: string;
+  priority: number;
+  savedSearch: boolean;
+}
+
+export interface PileInfo {
+  files: { name: string; bytes: number }[];
+  sortedCount: number;
+}
+
+async function readError(response: Response): Promise<string> {
+  const body = (await response.json().catch(() => null)) as { error?: string } | null;
+  return body?.error || `Request failed (${response.status})`;
+}
+
+async function api<T>(path: string, init?: RequestInit): Promise<T> {
+  const response = await fetch(path, {
+    ...init,
+    headers: {
+      ...(init?.body instanceof FormData ? {} : { 'content-type': 'application/json' }),
+      ...init?.headers,
+    },
+  });
+  if (!response.ok) throw new Error(await readError(response));
+  if (response.status === 204) return undefined as T;
+  return response.json() as Promise<T>;
+}
+
+export function getHealth() {
+  return api<{ ok: boolean; jevConfigured: boolean }>('/api/health');
+}
+
+export function getTaxonomy() {
+  return api<{ folders: Folder[]; reviewThreshold: number }>('/api/taxonomy');
+}
+
+export function getClients() {
+  return api<Client[]>('/api/clients');
+}
+
+export function getRules() {
+  return api<Rule[]>('/api/rules');
+}
+
+export function getDocuments(
+  clientId: string,
+  params: { q?: string; folder?: string; rule?: string; review?: boolean },
+) {
+  const search = new URLSearchParams();
+  if (params.q) search.set('q', params.q);
+  if (params.folder) search.set('folder', params.folder);
+  if (params.rule) search.set('rule', params.rule);
+  if (params.review) search.set('review', 'true');
+  const qs = search.toString();
+  return api<{ documents: DocumentRow[]; counts: Record<string, number> }>(
+    `/api/clients/${clientId}/documents${qs ? `?${qs}` : ''}`,
+  );
+}
+
+export function getPile(clientId: string) {
+  return api<PileInfo>(`/api/clients/${clientId}/pile`);
+}
+
+export function uploadFiles(clientId: string, files: File[]) {
+  const body = new FormData();
+  for (const file of files) body.append('files', file);
+  return api<DocumentRow[]>(`/api/clients/${clientId}/documents`, { method: 'POST', body });
+}
+
+export function moveDocument(id: string, folderSlug: string) {
+  return api<DocumentRow>(`/api/documents/${id}`, {
+    method: 'PATCH',
+    body: JSON.stringify({ folderSlug }),
+  });
+}
+
+export function deleteDocument(id: string) {
+  return api<void>(`/api/documents/${id}`, { method: 'DELETE' });
+}
+
+export function createRule(input: {
+  name: string;
+  clientId: string | null;
+  field: string;
+  operator: string;
+  pattern: string;
+  folderSlug: string;
+  priority: number;
+  savedSearch: boolean;
+}) {
+  return api<Rule>('/api/rules', { method: 'POST', body: JSON.stringify(input) });
+}
+
+export function deleteRule(id: string) {
+  return api<void>(`/api/rules/${id}`, { method: 'DELETE' });
+}
+
+export function applyRules(clientId: string) {
+  return api<{ updated: number; documents: DocumentRow[] }>(`/api/clients/${clientId}/apply-rules`, {
+    method: 'POST',
+  });
+}
+
+export async function sortPile(
+  clientId: string,
+  onEvent: (event: string, data: string) => void,
+): Promise<void> {
+  const response = await fetch(`/api/clients/${clientId}/sort-pile`, { method: 'POST' });
+  if (!response.ok || !response.body) throw new Error(await readError(response));
+  const reader = response.body.getReader();
+  const decoder = new TextDecoder();
+  let buffer = '';
+  while (true) {
+    const { value, done } = await reader.read();
+    if (done) break;
+    buffer += decoder.decode(value, { stream: true });
+    const chunks = buffer.split('\n\n');
+    buffer = chunks.pop() ?? '';
+    for (const chunk of chunks) {
+      if (!chunk.trim() || chunk.startsWith(':')) continue;
+      let event = 'message';
+      const data: string[] = [];
+      for (const line of chunk.split('\n')) {
+        if (line.startsWith('event:')) event = line.slice(6).trim();
+        else if (line.startsWith('data:')) data.push(line.slice(5).trim());
+      }
+      if (data.length) onEvent(event, data.join('\n'));
+    }
+  }
+}
+
+export function fileUrl(id: string) {
+  return `/api/documents/${id}/file`;
+}
+
+export function formatMoney(cents: number | null, income: boolean) {
+  if (cents == null) return null;
+  const text = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' }).format(cents / 100);
+  return { text, income };
+}

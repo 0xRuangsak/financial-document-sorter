@@ -1,0 +1,152 @@
+//! Pull searchable text out of an uploaded file.
+//! PDFs use their text layer. PNGs may carry a `vault-text` tEXt chunk written
+//! by the sample generator. Images of real scans often have neither; those are
+//! classified from the filename and, when Jev accepts the pixels, from the image.
+
+pub fn text_from_bytes(filename: &str, bytes: &[u8]) -> String {
+    let lower = filename.to_ascii_lowercase();
+    let text = if lower.ends_with(".pdf") || bytes.starts_with(b"%PDF") {
+        pdf_extract::extract_text_from_mem(bytes).unwrap_or_default()
+    } else if lower.ends_with(".png") || bytes.starts_with(b"\x89PNG\r\n\x1a\n") {
+        png_vault_text(bytes).unwrap_or_default()
+    } else if is_plain(&lower) {
+        String::from_utf8_lossy(bytes).into_owned()
+    } else {
+        String::new()
+    };
+    text.replace('\0', "").chars().take(20_000).collect()
+}
+
+pub fn is_image(filename: &str, bytes: &[u8]) -> bool {
+    let lower = filename.to_ascii_lowercase();
+    lower.ends_with(".png")
+        || lower.ends_with(".jpg")
+        || lower.ends_with(".jpeg")
+        || bytes.starts_with(b"\x89PNG\r\n\x1a\n")
+        || bytes.starts_with(&[0xFF, 0xD8, 0xFF])
+}
+
+fn is_plain(lower: &str) -> bool {
+    lower.ends_with(".txt")
+        || lower.ends_with(".csv")
+        || lower.ends_with(".md")
+        || lower.ends_with(".json")
+}
+
+/// Read a PNG tEXt chunk whose keyword is `vault-text`.
+pub fn png_vault_text(bytes: &[u8]) -> Option<String> {
+    const SIG: &[u8] = b"\x89PNG\r\n\x1a\n";
+    if bytes.len() < SIG.len() + 12 || &bytes[..SIG.len()] != SIG {
+        return None;
+    }
+    let mut offset = SIG.len();
+    while offset + 12 <= bytes.len() {
+        let len = u32::from_be_bytes(bytes[offset..offset + 4].try_into().ok()?) as usize;
+        let kind = &bytes[offset + 4..offset + 8];
+        let start = offset + 8;
+        let end = start.checked_add(len)?;
+        if end + 4 > bytes.len() {
+            return None;
+        }
+        if kind == b"tEXt" {
+            let data = &bytes[start..end];
+            if let Some(text) = data.strip_prefix(b"vault-text\0") {
+                let owned = String::from_utf8_lossy(text).into_owned();
+                if !owned.trim().is_empty() {
+                    return Some(owned);
+                }
+            }
+        }
+        if kind == b"IEND" {
+            break;
+        }
+        offset = end + 4;
+    }
+    None
+}
+
+pub fn mime_for(filename: &str, bytes: &[u8]) -> String {
+    if bytes.starts_with(b"%PDF") {
+        return "application/pdf".into();
+    }
+    if bytes.starts_with(b"\x89PNG\r\n\x1a\n") {
+        return "image/png".into();
+    }
+    if bytes.starts_with(&[0xFF, 0xD8, 0xFF]) {
+        return "image/jpeg".into();
+    }
+    let lower = filename.to_ascii_lowercase();
+    if lower.ends_with(".txt") || lower.ends_with(".csv") || lower.ends_with(".md") {
+        return "text/plain; charset=utf-8".into();
+    }
+    mime_guess::from_path(filename)
+        .first_raw()
+        .unwrap_or("application/octet-stream")
+        .to_string()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn minimal_pdf(line: &str) -> Vec<u8> {
+        let safe = line.replace('\\', "\\\\").replace('(', "\\(").replace(')', "\\)");
+        let stream = format!("BT /F1 12 Tf 72 720 Td ({safe}) Tj ET");
+        let stream_bytes = stream.as_bytes();
+        let objs = [
+            b"<< /Type /Catalog /Pages 2 0 R >>".to_vec(),
+            b"<< /Type /Pages /Kids [3 0 R] /Count 1 >>".to_vec(),
+            b"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Contents 4 0 R /Resources << /Font << /F1 5 0 R >> >> >>".to_vec(),
+            {
+                let mut c = format!("<< /Length {} >>\nstream\n", stream_bytes.len()).into_bytes();
+                c.extend_from_slice(stream_bytes);
+                c.extend_from_slice(b"\nendstream");
+                c
+            },
+            b"<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>".to_vec(),
+        ];
+        let mut out = b"%PDF-1.4\n".to_vec();
+        let mut offsets = vec![0usize];
+        for (i, obj) in objs.iter().enumerate() {
+            offsets.push(out.len());
+            out.extend_from_slice(format!("{} 0 obj\n", i + 1).as_bytes());
+            out.extend_from_slice(obj);
+            out.extend_from_slice(b"\nendobj\n");
+        }
+        let xref = out.len();
+        out.extend_from_slice(format!("xref\n0 {}\n", objs.len() + 1).as_bytes());
+        out.extend_from_slice(b"0000000000 65535 f \n");
+        for off in offsets.iter().skip(1) {
+            out.extend_from_slice(format!("{off:010} 00000 n \n").as_bytes());
+        }
+        out.extend_from_slice(
+            format!("trailer << /Size {} /Root 1 0 R >>\nstartxref\n{xref}\n%%EOF\n", objs.len() + 1)
+                .as_bytes(),
+        );
+        out
+    }
+
+    #[test]
+    fn pdf_text_layer_round_trips() {
+        let bytes = minimal_pdf("Vendor: Staples");
+        let text = text_from_bytes("slip.pdf", &bytes);
+        assert!(
+            text.contains("Vendor: Staples"),
+            "extracted {text:?}"
+        );
+    }
+
+    #[test]
+    fn plain_text_and_unknown_types() {
+        assert_eq!(
+            text_from_bytes("note.txt", b"Please call the landlord"),
+            "Please call the landlord"
+        );
+        assert_eq!(text_from_bytes("weird.docx", b"PK not really"), "");
+        assert_eq!(
+            mime_for("weird.docx", b"PK"),
+            "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+        );
+        assert_eq!(mime_for("blob.bin", b"\x00\x01"), "application/octet-stream");
+    }
+}

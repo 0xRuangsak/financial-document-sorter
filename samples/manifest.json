@@ -1,0 +1,61 @@
+{
+  "clients": [
+    {
+      "code": "pepoer",
+      "name": "Pepoer Studio",
+      "preparer": "Ploy",
+      "taxYear": 2025
+    },
+    {
+      "code": "harbor",
+      "name": "Harbor Bakehouse",
+      "preparer": "Northline Ledger",
+      "taxYear": 2025
+    },
+    {
+      "code": "lumen",
+      "name": "Lumen Clinic",
+      "preparer": "Northline Ledger",
+      "taxYear": 2025
+    }
+  ],
+  "library": [
+    { "client": "harbor", "file": "library/harbor/harbor-sales-summary.pdf" },
+    { "client": "harbor", "file": "library/harbor/harbor-sysco-invoice.pdf" },
+    { "client": "harbor", "file": "library/harbor/harbor-pay-stub.pdf" },
+    { "client": "harbor", "file": "library/harbor/harbor-bank-nov.pdf" },
+    { "client": "lumen", "file": "library/lumen/lumen-1099-nec.pdf" },
+    { "client": "lumen", "file": "library/lumen/lumen-supplies-receipt.pdf" },
+    { "client": "lumen", "file": "library/lumen/lumen-expense-report.pdf" },
+    { "client": "lumen", "file": "library/lumen/lumen-card-statement.pdf" }
+  ],
+  "rules": [
+    {
+      "name": "Staples is always Expenses",
+      "field": "vendor",
+      "operator": "contains",
+      "pattern": "Staples",
+      "folder": "expenses",
+      "priority": 300,
+      "savedSearch": true
+    },
+    {
+      "name": "Tax form filenames",
+      "field": "filename",
+      "operator": "matches",
+      "pattern": "(?i)(^|[^a-z0-9])(w-?2|1099|1040)([^a-z0-9]|$)",
+      "folder": "tax_forms",
+      "priority": 250,
+      "savedSearch": true
+    },
+    {
+      "name": "Payroll register text",
+      "field": "text",
+      "operator": "contains",
+      "pattern": "payroll register",
+      "folder": "payroll",
+      "priority": 220,
+      "savedSearch": true
+    }
+  ]
+}
