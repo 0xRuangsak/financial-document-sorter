@@ -29,6 +29,8 @@ pub enum Source {
     Jev,
     Keyword,
     Manual,
+    /// Waiting in the inbox. Not a decision yet.
+    Pending,
 }
 
 impl Source {
@@ -38,6 +40,7 @@ impl Source {
             Self::Jev => "jev",
             Self::Keyword => "keyword",
             Self::Manual => "manual",
+            Self::Pending => "pending",
         }
     }
 
@@ -47,6 +50,7 @@ impl Source {
             "jev" => Self::Jev,
             "keyword" => Self::Keyword,
             "manual" => Self::Manual,
+            "pending" => Self::Pending,
             _ => return None,
         })
     }
@@ -67,6 +71,26 @@ pub struct Decision {
     pub model: Option<String>,
     pub probabilities: Option<Value>,
     pub detail: String,
+}
+
+/// A file that has arrived but has not been sorted. It sits in the inbox with
+/// whatever the text layer already shows, so the pile can be searched.
+pub fn pending(doc: &DocText) -> Decision {
+    Decision {
+        folder: taxonomy::INBOX.into(),
+        confidence: 0.0,
+        source: Source::Pending,
+        rule_id: None,
+        rule_name: None,
+        vendor: doc.fields.vendor.clone(),
+        amount_cents: doc.fields.amount_cents,
+        doc_date: doc.fields.doc_date,
+        needs_review: false,
+        belongs_noul: None,
+        model: None,
+        probabilities: None,
+        detail: "Waiting in the inbox.".into(),
+    }
 }
 
 pub fn decide(
@@ -120,8 +144,8 @@ pub fn decide(
 
     let hit = keywords::classify(&doc.filename, &doc.text);
     let mut detail = match &hit.term {
-        Some(term) => format!("Keyword fallback. Matched \"{term}\"."),
-        None => "Keyword fallback. No folder phrase matched.".into(),
+        Some(term) => format!("Matched the phrase \"{term}\"."),
+        None => "No folder phrase matched.".into(),
     };
     if let Some(note) = model_note {
         detail = format!("{detail} {note}");
@@ -226,6 +250,18 @@ mod tests {
         assert_eq!(decision.folder, "other");
         assert!(decision.needs_review);
         assert!(decision.detail.contains("Jev is not configured"));
+    }
+
+    #[test]
+    fn pending_waits_in_the_inbox_with_its_fields() {
+        let decision = pending(&staples());
+        assert_eq!(decision.folder, taxonomy::INBOX);
+        assert_eq!(decision.source, Source::Pending);
+        assert_eq!(decision.source.as_str(), "pending");
+        assert_eq!(Source::parse("pending"), Some(Source::Pending));
+        assert_eq!(decision.vendor.as_deref(), Some("Staples"));
+        assert_eq!(decision.amount_cents, Some(8640));
+        assert!(!decision.needs_review);
     }
 
     #[test]

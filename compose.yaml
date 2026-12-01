@@ -1,3 +1,7 @@
+# One project name, so `make up`, `make down`, and cleanup all find the same
+# containers and volumes wherever the repository is cloned.
+name: vault
+
 services:
   db:
     image: postgres:16-alpine
@@ -37,7 +41,10 @@ services:
       context: ./frontend
       dockerfile: Dockerfile
     ports:
-      - "8080:80"
+      - "${VAULT_PORT:-8080}:80"
+    volumes:
+      # The pitch deck is served beside the app at /pitch/.
+      - ./pitch:/usr/share/nginx/html/pitch:ro
     depends_on:
       - api
 

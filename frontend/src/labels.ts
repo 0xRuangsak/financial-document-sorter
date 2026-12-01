@@ -1,0 +1,84 @@
+import { INBOX, type DocumentRow, type Rule } from './api';
+
+/** Plain words for what the API calls a classifier. */
+export function sortedBy(doc: DocumentRow): string {
+  switch (doc.classifier) {
+    case 'rule':
+      return 'Rule';
+    case 'jev':
+      return 'AI';
+    case 'keyword':
+      return 'Keywords';
+    case 'manual':
+      return 'You';
+    case 'pending':
+    case 'sorting':
+      return 'Not sorted yet';
+    default:
+      return doc.classifier;
+  }
+}
+
+/** One sentence a preparer can read to see why a file is where it is. */
+export function reason(doc: DocumentRow, folder: string): string {
+  switch (doc.classifier) {
+    case 'rule':
+      return `The rule “${doc.ruleName ?? 'unnamed'}” matched, so it went to ${folder} without asking the AI.`;
+    case 'jev': {
+      const source = doc.detail.includes('image') ? 'the photo' : 'the text';
+      return `The AI read ${source} and chose ${folder}.`;
+    }
+    case 'keyword':
+      return doc.detail || `Keywords put it in ${folder}.`;
+    case 'manual':
+      return `You moved it to ${folder}.`;
+    default:
+      return 'Waiting in the inbox. Sort the inbox to file it.';
+  }
+}
+
+export function sureness(confidence: number): string {
+  if (confidence >= 0.9) return 'Sure';
+  if (confidence >= 0.72) return 'Fairly sure';
+  return 'Unsure';
+}
+
+export function percent(value: number): string {
+  return `${Math.round(value * 100)}%`;
+}
+
+export function plural(n: number, one: string, many = `${one}s`): string {
+  return `${n} ${n === 1 ? one : many}`;
+}
+
+export function isWaiting(doc: DocumentRow): boolean {
+  return doc.folderSlug === INBOX;
+}
+
+const fieldWords: Record<string, string> = {
+  vendor: 'the vendor',
+  filename: 'the file name',
+  text: 'the text',
+};
+
+/** "If the vendor contains “Staples”, file it in Expenses." */
+export function ruleSentence(rule: Pick<Rule, 'field' | 'operator' | 'pattern'>, folder: string): string {
+  const field = fieldWords[rule.field] ?? rule.field;
+  const op = rule.operator === 'matches' ? 'matches the pattern' : 'contains';
+  return `If ${field} ${op} “${rule.pattern}”, file it in ${folder}.`;
+}
+
+/** Short file-type label for the paper in the pile. */
+export function fileKind(doc: Pick<DocumentRow, 'filename' | 'mime'>): string {
+  const ext = doc.filename.split('.').pop()?.toUpperCase();
+  if (ext && ext.length <= 4 && ext !== doc.filename.toUpperCase()) return ext;
+  if (doc.mime.startsWith('image/')) return 'IMG';
+  return 'FILE';
+}
+
+export function formatDate(iso: string | null): string | null {
+  if (!iso) return null;
+  const date = new Date(`${iso}T00:00:00`);
+  if (Number.isNaN(date.getTime())) return iso;
+  return date.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+}

@@ -1,748 +1,789 @@
-import { Badge } from '@astryxdesign/core/Badge';
+import { useImperativeAlertDialog } from '@astryxdesign/core/AlertDialog';
+import { Banner } from '@astryxdesign/core/Banner';
 import { Button } from '@astryxdesign/core/Button';
-import { Card } from '@astryxdesign/core/Card';
+import { Icon } from '@astryxdesign/core/Icon';
+import { EmptyState } from '@astryxdesign/core/EmptyState';
 import { Heading } from '@astryxdesign/core/Heading';
+import { HStack, VStack } from '@astryxdesign/core/Layout';
+import { Tab, TabList } from '@astryxdesign/core/TabList';
+import { Text } from '@astryxdesign/core/Text';
 import { TextInput } from '@astryxdesign/core/TextInput';
+import { useToast } from '@astryxdesign/core/Toast';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
+  INBOX,
   applyRules,
   createRule,
   deleteDocument,
   deleteRule,
-  fileUrl,
-  formatMoney,
   getClients,
   getDocuments,
   getHealth,
-  getPile,
   getRules,
   getTaxonomy,
   moveDocument,
-  sortPile,
+  restoreDocument,
+  restoreSamplePile,
+  sortInbox,
   uploadFiles,
   type Client,
+  type DocumentList,
   type DocumentRow,
   type Folder,
   type Rule,
 } from './api';
+import { DocumentDrawer } from './DocumentDrawer';
+import { DocumentTable } from './DocumentTable';
+import { FolderGrid } from './FolderGrid';
+import { Inbox, type SortRun } from './Inbox';
+import { plural } from './labels';
+import { useRoute, type View } from './route';
+import { RulesPage, type NewRule } from './RulesPage';
+import { CompactNav, Sidebar } from './Sidebar';
 
-const primary =
-  '!bg-[#444fbf] !text-white hover:!bg-[#3a44a6] !rounded-full !border-0';
-const ghost = '!rounded-full !text-[#303994] hover:!bg-[#444fbf]/5';
+function message(err: unknown, fallback: string) {
+  return err instanceof Error && err.message ? err.message : fallback;
+}
+
+function defaultView(client: Client): View {
+  return client.inboxCount > 0 || client.filedCount === 0 ? { kind: 'inbox' } : { kind: 'all' };
+}
 
 export function App() {
+  const [route, navigate] = useRoute();
   const [clients, setClients] = useState<Client[]>([]);
   const [folders, setFolders] = useState<Folder[]>([]);
   const [rules, setRules] = useState<Rule[]>([]);
-  const [clientId, setClientId] = useState<string | null>(null);
-  const [docs, setDocs] = useState<DocumentRow[]>([]);
-  const [counts, setCounts] = useState<Record<string, number>>({});
-  const [query, setQuery] = useState('');
-  const [folder, setFolder] = useState<string | null>(null);
-  const [ruleId, setRuleId] = useState<string | null>(null);
-  const [reviewOnly, setReviewOnly] = useState(false);
-  const [selectedId, setSelectedId] = useState<string | null>(null);
-  const [pane, setPane] = useState<'files' | 'rules'>('files');
-  const [pileCount, setPileCount] = useState(0);
-  const [jev, setJev] = useState<boolean | null>(null);
-  const [busy, setBusy] = useState<string | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const [over, setOver] = useState(false);
-  const [highlight, setHighlight] = useState<string | null>(null);
-  const fileRef = useRef<HTMLInputElement>(null);
-  const client = clients.find((item) => item.id === clientId) ?? null;
-  const selected = docs.find((item) => item.id === selectedId) ?? null;
-  const saved = rules.filter((rule) => rule.savedSearch);
-  const names = useMemo(() => new Map(folders.map((item) => [item.slug, item.name])), [folders]);
+  const [aiOn, setAiOn] = useState<boolean | null>(null);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const toast = useToast();
+  const confirm = useImperativeAlertDialog();
 
-  const refreshDocs = useCallback(async () => {
-    if (!clientId) return;
-    const result = await getDocuments(clientId, {
-      q: query.trim() || undefined,
-      folder: folder ?? undefined,
-      rule: ruleId ?? undefined,
-      review: reviewOnly || undefined,
-    });
-    setDocs(result.documents);
-    setCounts(result.counts);
-  }, [clientId, query, folder, ruleId, reviewOnly]);
-
-  useEffect(() => {
-    void (async () => {
-      try {
-        const [health, taxonomy, loadedClients, loadedRules] = await Promise.all([
-          getHealth(),
-          getTaxonomy(),
-          getClients(),
-          getRules(),
-        ]);
-        setJev(health.jevConfigured);
-        setFolders(taxonomy.folders);
-        setClients(loadedClients);
-        setRules(loadedRules);
-        const pepoer = loadedClients.find((item) => item.code === 'pepoer') ?? loadedClients[0];
-        if (pepoer) setClientId(pepoer.id);
-      } catch (err) {
-        setError(err instanceof Error ? err.message : 'Could not reach Vault');
-      }
-    })();
+  const load = useCallback(async () => {
+    try {
+      const [health, taxonomy, loadedClients, loadedRules] = await Promise.all([
+        getHealth(),
+        getTaxonomy(),
+        getClients(),
+        getRules(),
+      ]);
+      setAiOn(health.jevConfigured);
+      setFolders(taxonomy.folders);
+      setClients(loadedClients);
+      setRules(loadedRules);
+      setLoadError(null);
+    } catch (err) {
+      setLoadError(message(err, 'No answer from the API.'));
+    }
   }, []);
 
   useEffect(() => {
-    if (!clientId) return;
-    const handle = window.setTimeout(() => {
-      void refreshDocs().catch((err: unknown) =>
-        setError(err instanceof Error ? err.message : 'Could not load documents'),
-      );
-    }, 180);
-    void getPile(clientId)
-      .then((pile) => setPileCount(pile.files.length))
-      .catch(() => setPileCount(0));
-    return () => window.clearTimeout(handle);
-  }, [clientId, refreshDocs]);
+    void load();
+  }, [load]);
 
-  function folderName(slug: string) {
-    return names.get(slug) ?? slug;
+  const refreshClients = useCallback(async () => {
+    try {
+      setClients(await getClients());
+    } catch {
+      // The page keeps the last counts; the next action refreshes them.
+    }
+  }, []);
+
+  const names = useMemo(() => new Map(folders.map((item) => [item.slug, item.name])), [folders]);
+  const folderName = useCallback((slug: string) => (slug === INBOX ? 'Inbox' : names.get(slug) ?? slug), [names]);
+
+  const client = clients.find((item) => item.code === route.client) ?? null;
+
+  // Land on a real client and view. A client with files waiting opens on its inbox.
+  useEffect(() => {
+    if (!clients.length) return;
+    if (!client) {
+      const pick = clients.find((item) => item.inboxCount > 0) ?? clients[0];
+      navigate(
+        { tab: route.tab, client: pick.code, view: route.tab === 'documents' ? defaultView(pick) : null },
+        { replace: true },
+      );
+    } else if (route.tab === 'documents' && !route.view) {
+      navigate({ ...route, view: defaultView(client) }, { replace: true });
+    }
+  }, [clients, client, route, navigate]);
+
+  const goClient = (code: string) => {
+    const next = clients.find((item) => item.code === code);
+    if (!next) return;
+    navigate({ tab: route.tab, client: code, view: route.tab === 'documents' ? defaultView(next) : null });
+  };
+
+  async function onCreateRule(input: NewRule) {
+    try {
+      await createRule(input);
+      setRules(await getRules());
+      toast({ body: `Saved “${input.name}”. It sorts every new file from now on.` });
+      return true;
+    } catch (err) {
+      toast({ body: message(err, 'The rule was not saved.'), type: 'error' });
+      return false;
+    }
   }
 
-  async function onUpload(list: FileList | File[]) {
-    if (!clientId) return;
-    const files = [...list];
-    if (!files.length) return;
-    setBusy('Uploading');
-    setError(null);
+  function onDeleteRule(rule: Rule) {
+    confirm.show({
+      title: `Delete “${rule.name}”?`,
+      description: 'Files it already sorted stay where they are. New files will no longer follow it.',
+      actionLabel: 'Delete rule',
+      onAction: async () => {
+        try {
+          await deleteRule(rule.id);
+          setRules(await getRules());
+          toast({ body: `Deleted “${rule.name}”.` });
+        } catch (err) {
+          toast({ body: message(err, 'The rule was not deleted.'), type: 'error' });
+        } finally {
+          confirm.hide();
+        }
+      },
+    });
+  }
+
+  async function onRerun() {
+    if (!client) return;
     try {
-      const filed = await uploadFiles(clientId, files);
-      setNotice(`Filed ${filed.length} ${filed.length === 1 ? 'file' : 'files'}.`);
-      setPane('files');
-      if (filed[0]) {
-        setSelectedId(filed[0].id);
-        setHighlight(filed[0].id);
-      }
-      await refreshDocs();
+      const result = await applyRules(client.id);
+      await refreshClients();
+      toast({
+        body:
+          result.updated === 0
+            ? `No filed document for ${client.name} needed to move.`
+            : `Rules moved ${plural(result.updated, 'file')} for ${client.name}.`,
+      });
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Upload failed');
-    } finally {
-      setBusy(null);
+      toast({ body: message(err, 'Rules did not run.'), type: 'error' });
+    }
+  }
+
+  return (
+    <VStack minHeight="100dvh" className="bg-surface">
+      <Header
+        tab={route.tab}
+        aiOn={aiOn}
+        onTab={(tab) =>
+          navigate({
+            tab,
+            client: route.client,
+            view: tab === 'documents' && client ? defaultView(client) : null,
+          })
+        }
+      />
+      {confirm.element}
+      <VStack as="main" gap={6} className="mx-auto w-full max-w-screen-2xl flex-1 px-4 py-6 md:px-8 lg:py-8">
+        {loadError && (
+          <Banner
+            status="error"
+            title="Vault cannot reach its API"
+            description={`${loadError} Check that the api container is running, then try again.`}
+            endContent={<Button label="Try again" size="sm" onClick={() => void load()} />}
+            collapsible={false}
+          />
+        )}
+        {route.tab === 'rules' ? (
+          <RulesPage
+            rules={rules}
+            folders={folders}
+            clients={clients}
+            client={client}
+            folderName={folderName}
+            onClient={goClient}
+            onCreate={onCreateRule}
+            onDelete={onDeleteRule}
+            onRerun={onRerun}
+          />
+        ) : (
+          client &&
+          route.view && (
+            <DocumentsPage
+              key={client.id}
+              client={client}
+              clients={clients}
+              folders={folders}
+              rules={rules}
+              view={route.view}
+              aiOn={aiOn}
+              folderName={folderName}
+              onClient={goClient}
+              onView={(view) => navigate({ tab: 'documents', client: client.code, view })}
+              refreshClients={refreshClients}
+              confirmDelete={(doc, run) =>
+                confirm.show({
+                  title: `Delete ${doc.filename}?`,
+                  description: 'The file is removed from Vault for good. The client still has their copy.',
+                  actionLabel: 'Delete file',
+                  onAction: async () => {
+                    await run();
+                    confirm.hide();
+                  },
+                })
+              }
+            />
+          )
+        )}
+      </VStack>
+    </VStack>
+  );
+}
+
+function Header({
+  tab,
+  aiOn,
+  onTab,
+}: {
+  tab: 'documents' | 'rules';
+  aiOn: boolean | null;
+  onTab: (tab: 'documents' | 'rules') => void;
+}) {
+  return (
+    <header className="border-b border-border bg-surface">
+      <HStack gap={6} vAlign="center" wrap="wrap" className="mx-auto max-w-screen-2xl px-4 py-3 md:px-8">
+        <HStack gap={3} vAlign="center">
+          <img src="/paypers-lockup.png" alt="Paypers" className="h-7 w-auto" />
+          <VStack gap={0} className="border-l border-border pl-3">
+            <Text weight="semibold" display="block">
+              Vault
+            </Text>
+            <Text type="supporting" color="secondary" display="block">
+              Northline Ledger
+            </Text>
+          </VStack>
+        </HStack>
+        <TabList value={tab} onChange={(value) => onTab(value as 'documents' | 'rules')}>
+          <Tab value="documents" label="Documents" />
+          <Tab value="rules" label="Rules" />
+        </TabList>
+        {aiOn != null && (
+          <Text
+            type="supporting"
+            color="secondary"
+            className="ml-auto"
+            id="ai-status"
+          >
+            {aiOn ? 'AI sorting is on' : 'AI is off, so rules and keywords sort'}
+          </Text>
+        )}
+      </HStack>
+    </header>
+  );
+}
+
+interface PageProps {
+  client: Client;
+  clients: Client[];
+  folders: Folder[];
+  rules: Rule[];
+  view: View;
+  aiOn: boolean | null;
+  folderName: (slug: string) => string;
+  onClient: (code: string) => void;
+  onView: (view: View) => void;
+  refreshClients: () => Promise<void>;
+  confirmDelete: (doc: DocumentRow, run: () => Promise<void>) => void;
+}
+
+const STAGGER_MS = 260;
+
+/** A sort in progress: the pile and counts as they were when it started. */
+type Run = SortRun & {
+  snapshot: DocumentRow[];
+  baseCounts: Record<string, number>;
+  baseReview: number;
+};
+
+/** Folder counts as of the files the run has shown so far. */
+function tally(run: Run): Record<string, number> {
+  const counts = { ...run.baseCounts };
+  counts[INBOX] = Math.max(0, (counts[INBOX] ?? 0) - run.filed.length);
+  for (const doc of run.filed) counts[doc.folderSlug] = (counts[doc.folderSlug] ?? 0) + 1;
+  return counts;
+}
+
+function DocumentsPage(props: PageProps) {
+  const { client, folders, rules, view, aiOn, folderName, onView, refreshClients } = props;
+  const toast = useToast();
+  const [query, setQuery] = useState('');
+  const [debounced, setDebounced] = useState('');
+  const [list, setList] = useState<DocumentList | null>(null);
+  const [listError, setListError] = useState<string | null>(null);
+  const [version, setVersion] = useState(0);
+  const [selected, setSelected] = useState<DocumentRow | null>(null);
+  const [run, setRun] = useState<Run | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [dragging, setDragging] = useState(false);
+  const [bumped, setBumped] = useState<string | null>(null);
+  const fileRef = useRef<HTMLInputElement>(null);
+  const sortingRef = useRef(false);
+  const queueRef = useRef<{ event: string; data: string }[]>([]);
+  const timerRef = useRef<number | null>(null);
+  const dragDepth = useRef(0);
+
+  const saved = rules.filter((rule) => rule.savedSearch && (!rule.clientId || rule.clientId === client.id));
+  const searching = debounced.trim().length > 0;
+  const reload = () => setVersion((v) => v + 1);
+
+  const params = useMemo(
+    () =>
+      searching
+        ? { q: debounced.trim() }
+        : view.kind === 'inbox'
+          ? { folder: INBOX }
+          : view.kind === 'folder'
+            ? { folder: view.slug }
+            : view.kind === 'review'
+              ? { review: true }
+              : view.kind === 'saved'
+                ? { rule: view.ruleId }
+                : {},
+    [view, debounced, searching],
+  );
+  const paramsRef = useRef(params);
+  paramsRef.current = params;
+
+  useEffect(() => {
+    const handle = window.setTimeout(() => setDebounced(query), 200);
+    return () => window.clearTimeout(handle);
+  }, [query]);
+
+  useEffect(() => {
+    let cancelled = false;
+    getDocuments(client.id, params)
+      .then((result) => {
+        if (cancelled) return;
+        setList(result);
+        setListError(null);
+      })
+      .catch((err: unknown) => {
+        if (!cancelled) setListError(message(err, 'The files did not load.'));
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [client.id, params, version]);
+
+  useEffect(
+    () => () => {
+      if (timerRef.current) window.clearInterval(timerRef.current);
+    },
+    [],
+  );
+
+  // While a sort plays, the pile and the counts come from the run itself, so
+  // they move one file at a time whatever the server has already finished.
+  const running = run?.running ?? false;
+  const counts = run && running ? tally(run) : list?.counts ?? {};
+  const reviewCount =
+    run && running ? run.baseReview + run.filed.filter((doc) => doc.needsReview).length : list?.reviewCount ?? client.reviewCount;
+  const inboxCount = counts[INBOX] ?? client.inboxCount;
+  const docs = list?.documents ?? [];
+  const waiting =
+    view.kind !== 'inbox' || searching
+      ? []
+      : run && running
+        ? run.snapshot.filter((doc) => !run.filed.some((item) => item.id === doc.id))
+        : docs.filter((doc) => doc.folderSlug === INBOX);
+  const filedDocs = view.kind === 'all' && !searching ? docs.filter((doc) => doc.folderSlug !== INBOX) : docs;
+
+  function bump(slug: string) {
+    setBumped(null);
+    window.requestAnimationFrame(() => setBumped(slug));
+  }
+
+  async function finishSort(error?: string) {
+    try {
+      // Load the real state before the run lets go of the pile, so nothing flickers back.
+      setList(await getDocuments(client.id, paramsRef.current));
+    } catch {
+      reload();
+    }
+    sortingRef.current = false;
+    setRun((current) => (current ? { ...current, running: false } : current));
+    setBusy(false);
+    void refreshClients();
+    if (error) toast({ body: error, type: 'error' });
+  }
+
+  function applyEvent(event: string, data: string) {
+    if (event === 'filed') {
+      const doc = JSON.parse(data) as DocumentRow;
+      setRun((current) => (current ? { ...current, leaving: [...current.leaving, doc.id] } : current));
+      window.setTimeout(() => {
+        setRun((current) =>
+          current
+            ? { ...current, leaving: current.leaving.filter((id) => id !== doc.id), filed: [doc, ...current.filed] }
+            : current,
+        );
+        bump(doc.folderSlug);
+      }, 300);
+    } else if (event === 'done') {
+      window.setTimeout(() => void finishSort(), 320);
+    } else if (event === 'error') {
+      window.setTimeout(() => void finishSort(data), 320);
+    }
+  }
+
+  function drain() {
+    const next = queueRef.current.shift();
+    if (next) applyEvent(next.event, next.data);
+    if (!queueRef.current.length && !sortingRef.current && timerRef.current) {
+      window.clearInterval(timerRef.current);
+      timerRef.current = null;
     }
   }
 
   async function onSort() {
-    if (!clientId) return;
-    setBusy('Sorting the pile');
-    setError(null);
-    setNotice(null);
-    setPane('files');
-    setFolder(null);
-    setRuleId(null);
+    if (busy) return;
+    setBusy(true);
+    setQuery('');
+    let inbox: DocumentList;
     try {
-      await sortPile(clientId, (event, data) => {
-        if (event === 'start') {
-          setDocs((current) => {
-            const next = current.filter((doc) => doc.origin !== 'demo-pile');
-            const nextCounts: Record<string, number> = {};
-            for (const item of next) {
-              nextCounts[item.folderSlug] = (nextCounts[item.folderSlug] ?? 0) + 1;
-            }
-            setCounts(nextCounts);
-            return next;
-          });
-        } else if (event === 'filed') {
-          const doc = JSON.parse(data) as DocumentRow;
-          setDocs((current) => [doc, ...current.filter((item) => item.id !== doc.id)]);
-          setCounts((current) => ({
-            ...current,
-            [doc.folderSlug]: (current[doc.folderSlug] ?? 0) + 1,
-          }));
-          setSelectedId(doc.id);
-          setHighlight(doc.id);
-        } else if (event === 'error') {
-          throw new Error(data);
-        } else if (event === 'done') {
-          const payload = JSON.parse(data) as { count: number };
-          setNotice(`Sorted ${payload.count} files from the year-end pile.`);
-        }
-      });
-      await refreshDocs();
+      inbox = await getDocuments(client.id, { folder: INBOX });
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Sort failed');
-    } finally {
-      setBusy(null);
+      setBusy(false);
+      toast({ body: message(err, 'The inbox did not load, so nothing was sorted.'), type: 'error' });
+      return;
+    }
+    // Show the pile first, then file it, so the room sees each paper leave.
+    sortingRef.current = true;
+    setRun({
+      total: inbox.documents.length,
+      snapshot: inbox.documents,
+      baseCounts: inbox.counts,
+      baseReview: inbox.reviewCount,
+      filed: [],
+      leaving: [],
+      running: true,
+    });
+    if (view.kind !== 'inbox') onView({ kind: 'inbox' });
+    queueRef.current = [];
+    if (!timerRef.current) timerRef.current = window.setInterval(drain, STAGGER_MS);
+    let ended = false;
+    const stopped = 'The sort stopped before it finished. Files not sorted yet are still in the inbox.';
+    try {
+      await sortInbox(client.id, (event, data) => {
+        if (event === 'start') return;
+        if (event === 'done' || event === 'error') ended = true;
+        queueRef.current.push({ event, data });
+      });
+      if (!ended) queueRef.current.push({ event: 'error', data: stopped });
+    } catch (err) {
+      if (!ended) queueRef.current.push({ event: 'error', data: message(err, stopped) });
     }
   }
 
-  const total = Object.values(counts).reduce((sum, n) => sum + n, 0);
+  async function onUpload(files: File[]) {
+    if (!files.length || busy) return;
+    setBusy(true);
+    try {
+      const added = await uploadFiles(client.id, files);
+      setRun(null);
+      setQuery('');
+      onView({ kind: 'inbox' });
+      reload();
+      void refreshClients();
+      toast({ body: `Added ${plural(added.length, 'file')} to ${client.name}'s inbox.` });
+    } catch (err) {
+      toast({ body: message(err, 'The files were not added.'), type: 'error' });
+    } finally {
+      setBusy(false);
+    }
+  }
 
-  return (
-    <div className="min-h-[100dvh] bg-white text-[#434343]">
-      <header className="border-b border-[#f0f0f0]">
-        <div className="mx-auto flex max-w-[1440px] flex-wrap items-center gap-4 px-4 py-4 md:px-12">
-          <img src="/paypers-lockup.png" alt="Paypers" className="h-8 w-auto" />
-          <div className="min-w-0">
-            <p className="text-[0.75rem] font-medium tracking-wide text-[#8c8c8c]">Vault</p>
-            <p className="text-[1rem] font-semibold text-[#141414]">Northline Ledger</p>
-          </div>
-          <div className="ml-auto flex flex-wrap items-center gap-2">
-            {jev != null && (
-              <Badge
-                label={jev ? 'Jev connected' : 'Keyword fallback'}
-                className={
-                  jev
-                    ? '!bg-[#444fbf]/10 !text-[#303994]'
-                    : '!bg-[#f5f5f5] !text-[#595959]'
-                }
-              />
-            )}
-            <Button
-              label="Rules"
-              variant="ghost"
-              className={ghost}
-              onClick={() => setPane(pane === 'rules' ? 'files' : 'rules')}
-            />
-            <Button
-              label="Upload files"
-              variant="secondary"
-              className="!rounded-full"
-              onClick={() => fileRef.current?.click()}
-              isDisabled={busy != null}
-            />
-            {client?.code === 'pepoer' && (
-              <Button
-                label={busy === 'Sorting the pile' ? 'Sorting' : 'Sort the year-end pile'}
-                variant="primary"
-                className={primary}
-                isLoading={busy === 'Sorting the pile'}
-                isDisabled={busy != null && busy !== 'Sorting the pile'}
-                onClick={() => void onSort()}
-              />
-            )}
-          </div>
-          <input
-            ref={fileRef}
-            type="file"
-            multiple
-            className="hidden"
-            onChange={(event) => {
-              if (event.target.files) void onUpload(event.target.files);
-              event.target.value = '';
-            }}
-          />
-        </div>
-      </header>
+  async function onRestorePile() {
+    setBusy(true);
+    try {
+      const result = await restoreSamplePile(client.id);
+      setRun(null);
+      setSelected(null);
+      onView({ kind: 'inbox' });
+      reload();
+      void refreshClients();
+      toast({ body: `The sample pile is back: ${plural(result.added, 'file')} in the inbox.` });
+    } catch (err) {
+      toast({ body: message(err, 'The sample pile was not restored.'), type: 'error' });
+    } finally {
+      setBusy(false);
+    }
+  }
 
-      {error && (
-        <div className="mx-auto mt-4 max-w-[1440px] px-4 md:px-12">
-          <div className="rounded-[14px] border border-[#fecaca] bg-[#fef2f2] px-4 py-3 text-[#991b1b]">
-            {error}
-          </div>
-        </div>
-      )}
-      {notice && (
-        <div className="mx-auto mt-4 max-w-[1440px] px-4 md:px-12">
-          <div className="rounded-[14px] border border-[#d9def7] bg-[#444fbf]/5 px-4 py-3 text-[#303994]">
-            {notice}
-          </div>
-        </div>
-      )}
-
-      <div className="mx-auto grid max-w-[1440px] gap-6 px-4 py-6 md:px-12 lg:grid-cols-[240px_minmax(0,1fr)_320px]">
-        <aside className="flex flex-col gap-6">
-          <section>
-            <p className="mb-2 text-[0.75rem] font-semibold tracking-wide text-[#8c8c8c]">Clients</p>
-            <div className="flex flex-col gap-1">
-              {clients.map((item) => (
-                <button
-                  key={item.id}
-                  type="button"
-                  className={`rounded-xl px-3 py-2 text-left ${
-                    item.id === clientId ? 'bg-[#444fbf]/10 text-[#303994]' : 'hover:bg-[#f5f5f5]'
-                  }`}
-                  onClick={() => {
-                    setClientId(item.id);
-                    setFolder(null);
-                    setRuleId(null);
-                    setSelectedId(null);
-                    setPane('files');
-                  }}
-                >
-                  <span className="block font-semibold text-[#141414]">{item.name}</span>
-                  <span className="text-[0.875rem] text-[#595959]">
-                    {item.taxYear} · {item.preparer}
-                  </span>
-                </button>
-              ))}
-            </div>
-          </section>
-          <section>
-            <p className="mb-2 text-[0.75rem] font-semibold tracking-wide text-[#8c8c8c]">Folders</p>
-            <button
-              type="button"
-              className={`mb-1 flex w-full items-center justify-between rounded-xl px-3 py-2 text-left ${
-                folder == null && !ruleId && !reviewOnly ? 'bg-[#444fbf]/10 text-[#303994]' : 'hover:bg-[#f5f5f5]'
-              }`}
-              onClick={() => {
-                setFolder(null);
-                setRuleId(null);
-                setReviewOnly(false);
-              }}
-            >
-              <span>All files</span>
-              <span className="text-[0.875rem] text-[#8c8c8c]">{total}</span>
-            </button>
-            {folders.map((item) => (
-              <button
-                key={item.slug}
-                type="button"
-                className={`flex w-full items-center justify-between rounded-xl px-3 py-2 text-left ${
-                  folder === item.slug ? 'bg-[#444fbf]/10 text-[#303994]' : 'hover:bg-[#f5f5f5]'
-                }`}
-                onClick={() => {
-                  setFolder(item.slug);
-                  setRuleId(null);
-                  setReviewOnly(false);
-                  setPane('files');
-                }}
-              >
-                <span>{item.name}</span>
-                <span className="text-[0.875rem] text-[#8c8c8c]">{counts[item.slug] ?? 0}</span>
-              </button>
-            ))}
-            <button
-              type="button"
-              className={`mt-1 flex w-full items-center justify-between rounded-xl px-3 py-2 text-left ${
-                reviewOnly ? 'bg-[#444fbf]/10 text-[#303994]' : 'hover:bg-[#f5f5f5]'
-              }`}
-              onClick={() => {
-                setReviewOnly(true);
-                setFolder(null);
-                setRuleId(null);
-                setPane('files');
-              }}
-            >
-              <span>Needs review</span>
-            </button>
-          </section>
-          <section>
-            <p className="mb-2 text-[0.75rem] font-semibold tracking-wide text-[#8c8c8c]">
-              Saved searches
-            </p>
-            {saved.map((rule) => (
-              <button
-                key={rule.id}
-                type="button"
-                className={`mb-1 w-full rounded-xl px-3 py-2 text-left text-[0.875rem] ${
-                  ruleId === rule.id ? 'bg-[#444fbf]/10 text-[#303994]' : 'hover:bg-[#f5f5f5]'
-                }`}
-                onClick={() => {
-                  setRuleId(rule.id);
-                  setFolder(null);
-                  setReviewOnly(false);
-                  setPane('files');
-                }}
-              >
-                {rule.name}
-              </button>
-            ))}
-          </section>
-        </aside>
-
-        <main
-          className={`min-w-0 rounded-3xl border border-dashed px-4 py-4 ${
-            over ? 'border-[#444fbf] bg-[#444fbf]/5' : 'border-[#f0f0f0]'
-          }`}
-          onDragOver={(event) => {
-            event.preventDefault();
-            setOver(true);
-          }}
-          onDragLeave={() => setOver(false)}
-          onDrop={(event) => {
-            event.preventDefault();
-            setOver(false);
-            void onUpload(event.dataTransfer.files);
-          }}
-        >
-          {pane === 'rules' ? (
-            <RulesPane
-              client={client}
-              folders={folders}
-              rules={rules}
-              busy={busy}
-              onCreate={async (input) => {
-                setBusy('Saving rule');
-                setError(null);
-                try {
-                  await createRule(input);
-                  setRules(await getRules());
-                  setNotice('Rule saved. It files the next document, and Apply rules moves files already here.');
-                } catch (err) {
-                  setError(err instanceof Error ? err.message : 'Could not save the rule');
-                } finally {
-                  setBusy(null);
-                }
-              }}
-              onDelete={async (id) => {
-                await deleteRule(id);
-                setRules(await getRules());
-                if (ruleId === id) setRuleId(null);
-              }}
-              onApply={async () => {
-                if (!clientId) return;
-                setBusy('Applying rules');
-                setError(null);
-                try {
-                  const result = await applyRules(clientId);
-                  setNotice(
-                    result.updated === 0
-                      ? 'No filed document matched a different rule.'
-                      : `Moved ${result.updated} ${result.updated === 1 ? 'file' : 'files'} with rules.`,
-                  );
-                  await refreshDocs();
-                } catch (err) {
-                  setError(err instanceof Error ? err.message : 'Could not apply rules');
-                } finally {
-                  setBusy(null);
-                }
-              }}
-            />
-          ) : (
-            <>
-              <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
-                <div>
-                  <Heading level={2} className="!text-[#141414]">
-                    {client?.name ?? 'Vault'}
-                  </Heading>
-                  <p className="text-[0.875rem] text-[#595959]">
-                    {client?.code === 'pepoer'
-                      ? `Year-end pile holds ${pileCount} files. Sort them into these folders.`
-                      : 'Already sorted for this client. Search or open a folder.'}
-                  </p>
-                </div>
-                <div className="w-full max-w-sm">
-                  <TextInput
-                    label="Search files"
-                    isLabelHidden
-                    placeholder="Search filename, text, or vendor"
-                    value={query}
-                    onChange={setQuery}
-                  />
-                </div>
-              </div>
-              {docs.length === 0 ? (
-                <div className="rounded-[14px] border border-[#d9def7] bg-[#444fbf]/5 px-5 py-8">
-                  <p className="font-semibold text-[#141414]">Nothing in this view yet.</p>
-                  <p className="mt-1 max-w-[62ch] text-[#434343]">
-                    Drop PDFs and images here, or sort the Pepoer Studio pile. Rules run first.
-                    Jev classifies what the rules do not claim. Keywords file the document if Jev
-                    cannot be reached.
-                  </p>
-                </div>
-              ) : (
-                <ul className="flex flex-col gap-2">
-                  {docs.map((doc) => (
-                    <li key={doc.id}>
-                      <button
-                        type="button"
-                        onClick={() => setSelectedId(doc.id)}
-                        className={`grid w-full grid-cols-[minmax(0,1.4fr)_auto_auto] items-center gap-3 rounded-2xl border border-[#f0f0f0] bg-white px-4 py-3 text-left shadow-[0px_0px_32px_0px_rgba(101,136,220,0.1)] ${
-                          selectedId === doc.id || highlight === doc.id ? 'ring-2 ring-[#6588DC]' : ''
-                        }`}
-                      >
-                        <span className="min-w-0">
-                          <span className="block truncate font-semibold text-[#141414]">{doc.filename}</span>
-                          <span className="block truncate text-[0.875rem] text-[#595959]">
-                            {doc.vendor || doc.excerpt || 'No extracted text'}
-                          </span>
-                        </span>
-                        <span className="text-[0.875rem] text-[#595959]">{folderName(doc.folderSlug)}</span>
-                        <span className="text-right">
-                          <span
-                            className={`block font-semibold ${
-                              doc.folderSlug === 'income' ? 'text-[#43a824]' : 'text-[#141414]'
-                            }`}
-                          >
-                            {formatMoney(doc.amountCents, doc.folderSlug === 'income')?.text ?? '—'}
-                          </span>
-                          <span className="text-[0.75rem] text-[#8c8c8c]">
-                            {Math.round(doc.confidence * 100)}% · {doc.classifier}
-                          </span>
-                        </span>
-                      </button>
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </>
-          )}
-        </main>
-
-        <Detail
-          doc={selected}
-          folders={folders}
-          onMove={async (id, slug) => {
-            const next = await moveDocument(id, slug);
-            setDocs((current) => current.map((item) => (item.id === id ? next : item)));
-            await refreshDocs();
-          }}
-          onDelete={async (id) => {
-            if (!window.confirm('Remove this file from the vault?')) return;
-            await deleteDocument(id);
-            setSelectedId(null);
-            await refreshDocs();
-          }}
-        />
-      </div>
-    </div>
-  );
-}
-
-function Detail({
-  doc,
-  folders,
-  onMove,
-  onDelete,
-}: {
-  doc: DocumentRow | null;
-  folders: Folder[];
-  onMove: (id: string, slug: string) => Promise<void>;
-  onDelete: (id: string) => Promise<void>;
-}) {
-  const [slug, setSlug] = useState('');
-  useEffect(() => {
-    setSlug(doc?.folderSlug ?? '');
-  }, [doc?.id, doc?.folderSlug]);
-  if (!doc) {
-    return (
-      <Card padding={4} className="h-fit !rounded-2xl !shadow-[0px_0px_32px_0px_rgba(101,136,220,0.1)]">
-        <p className="font-semibold text-[#141414]">Document</p>
-        <p className="mt-1 text-[0.875rem] text-[#595959]">
-          Select a file to see why it was filed, then move it if the folder is wrong.
-        </p>
-      </Card>
+  /** Keep the "Just sorted" list in step with a file that moved. */
+  function track(doc: DocumentRow) {
+    setRun((current) =>
+      current
+        ? {
+            ...current,
+            filed:
+              doc.folderSlug === INBOX
+                ? current.filed.filter((item) => item.id !== doc.id)
+                : current.filed.map((item) => (item.id === doc.id ? doc : item)),
+          }
+        : current,
     );
   }
-  const probs = Object.entries(doc.probabilities ?? {}).sort((a, b) => b[1] - a[1]).slice(0, 4);
-  const previewable = doc.mime.startsWith('image/') || doc.mime === 'application/pdf' || doc.mime.startsWith('text/');
-  return (
-    <Card padding={4} className="h-fit !rounded-2xl !shadow-[0px_0px_32px_0px_rgba(101,136,220,0.1)]">
-      <p className="break-words font-semibold text-[#141414]">{doc.filename}</p>
-      <div className="mt-2 flex flex-wrap gap-2">
-        <Badge label={doc.classifier} className="!bg-[#444fbf]/10 !text-[#303994]" />
-        {doc.needsReview && <Badge label="Needs review" variant="error" />}
-      </div>
-      <p className="mt-3 text-[0.875rem] text-[#595959]">{doc.detail}</p>
-      <dl className="mt-4 grid grid-cols-2 gap-3 text-[0.875rem]">
-        <div>
-          <dt className="text-[#8c8c8c]">Vendor</dt>
-          <dd className="text-[#141414]">{doc.vendor ?? '—'}</dd>
-        </div>
-        <div>
-          <dt className="text-[#8c8c8c]">Amount</dt>
-          <dd className={doc.folderSlug === 'income' ? 'font-semibold text-[#43a824]' : 'text-[#141414]'}>
-            {formatMoney(doc.amountCents, false)?.text ?? '—'}
-          </dd>
-        </div>
-        <div>
-          <dt className="text-[#8c8c8c]">Date</dt>
-          <dd className="text-[#141414]">{doc.docDate ?? '—'}</dd>
-        </div>
-        <div>
-          <dt className="text-[#8c8c8c]">Confidence</dt>
-          <dd className="text-[#141414]">{Math.round(doc.confidence * 100)}%</dd>
-        </div>
-      </dl>
-      {probs.length > 0 && (
-        <ul className="mt-4 flex flex-col gap-1">
-          {probs.map(([key, value]) => (
-            <li key={key} className="grid grid-cols-[1fr_auto] gap-2 text-[0.75rem] text-[#595959]">
-              <span>{folders.find((item) => item.slug === key)?.name ?? key}</span>
-              <span>{Math.round(value * 100)}%</span>
-            </li>
-          ))}
-        </ul>
-      )}
-      <label className="mt-4 block text-[0.875rem] text-[#595959]" htmlFor="move-folder">
-        Move to
-        <select
-          id="move-folder"
-          className="mt-1 w-full rounded-xl border border-[#f0f0f0] bg-white px-3 py-2 text-[#141414] focus:outline focus:outline-2 focus:outline-[#444fbf]"
-          value={slug}
-          onChange={(event) => setSlug(event.target.value)}
-        >
-          {folders.map((item) => (
-            <option key={item.slug} value={item.slug}>
-              {item.name}
-            </option>
-          ))}
-        </select>
-      </label>
-      <div className="mt-3 flex gap-2">
-        <Button
-          label="Move"
-          variant="primary"
-          className={primary}
-          onClick={() => void onMove(doc.id, slug)}
-          isDisabled={slug === doc.folderSlug}
-        />
-        <Button label="Remove" variant="destructive" onClick={() => void onDelete(doc.id)} />
-      </div>
-      <div className="mt-4 overflow-hidden rounded-2xl border border-[#f0f0f0]">
-        {doc.mime.startsWith('image/') && (
-          <img src={fileUrl(doc.id)} alt="" className="max-h-80 w-full object-contain bg-[#f5f5f5]" />
-        )}
-        {doc.mime === 'application/pdf' && (
-          <iframe title={doc.filename} src={fileUrl(doc.id)} className="h-80 w-full bg-[#f5f5f5]" />
-        )}
-        {doc.mime.startsWith('text/') && (
-          <p className="max-h-80 overflow-auto whitespace-pre-wrap p-3 text-[0.875rem]">{doc.excerpt}</p>
-        )}
-        {!previewable && (
-          <p className="p-3 text-[0.875rem] text-[#595959]">
-            This file type is stored and searchable by name. There is no preview.
-          </p>
-        )}
-      </div>
-    </Card>
-  );
-}
 
-function RulesPane({
-  client,
-  folders,
-  rules,
-  busy,
-  onCreate,
-  onDelete,
-  onApply,
-}: {
-  client: Client | null;
-  folders: Folder[];
-  rules: Rule[];
-  busy: string | null;
-  onCreate: (input: {
-    name: string;
-    clientId: string | null;
-    field: string;
-    operator: string;
-    pattern: string;
-    folderSlug: string;
-    priority: number;
-    savedSearch: boolean;
-  }) => Promise<void>;
-  onDelete: (id: string) => Promise<void>;
-  onApply: () => Promise<void>;
-}) {
-  const [name, setName] = useState('');
-  const [field, setField] = useState('vendor');
-  const [operator, setOperator] = useState('contains');
-  const [pattern, setPattern] = useState('');
-  const [folderSlug, setFolderSlug] = useState('expenses');
-  const [priority, setPriority] = useState('100');
-  const [savedSearch, setSavedSearch] = useState(true);
-  const [scope, setScope] = useState<'firm' | 'client'>('firm');
+  async function onUndo(previous: DocumentRow) {
+    try {
+      const back = await restoreDocument(previous);
+      setSelected((current) => (current?.id === back.id ? back : current));
+      track(back);
+      reload();
+      void refreshClients();
+      toast({ body: back.folderSlug === INBOX ? `${back.filename} is back in the inbox.` : `${back.filename} is back in ${folderName(back.folderSlug)}.` });
+    } catch (err) {
+      toast({ body: message(err, 'Undo did not work. The file stays where you moved it.'), type: 'error' });
+    }
+  }
+
+  async function onMove(doc: DocumentRow, slug: string) {
+    try {
+      const moved = await moveDocument(doc.id, slug);
+      setSelected(moved);
+      track(moved);
+      reload();
+      void refreshClients();
+      toast({
+        body: slug === INBOX ? `Sent ${doc.filename} back to the inbox.` : `Moved to ${folderName(slug)}.`,
+        endContent: <Button label="Undo" size="sm" variant="ghost" onClick={() => void onUndo(doc)} />,
+      });
+    } catch (err) {
+      toast({ body: message(err, 'The file did not move.'), type: 'error' });
+    }
+  }
+
+  function onDelete(doc: DocumentRow) {
+    props.confirmDelete(doc, async () => {
+      try {
+        await deleteDocument(doc.id);
+        setSelected(null);
+        setRun((current) => (current ? { ...current, filed: current.filed.filter((item) => item.id !== doc.id) } : current));
+        reload();
+        void refreshClients();
+        toast({ body: `Deleted ${doc.filename}.` });
+      } catch (err) {
+        toast({ body: message(err, 'The file was not deleted.'), type: 'error' });
+      }
+    });
+  }
+
+  const savedRule = view.kind === 'saved' ? rules.find((rule) => rule.id === view.ruleId) : undefined;
+  const title = searching
+    ? `Results for “${debounced.trim()}”`
+    : view.kind === 'inbox'
+      ? 'Inbox'
+      : view.kind === 'all'
+        ? 'All folders'
+        : view.kind === 'review'
+          ? 'Needs review'
+          : view.kind === 'folder'
+            ? folderName(view.slug)
+            : savedRule?.name ?? 'Saved search';
+  const description = searching
+    ? 'File names, vendors, and the text inside every file, including the inbox.'
+    : view.kind === 'review'
+      ? 'Low confidence, or the AI was not sure one folder fits. Open each one and confirm or move it.'
+      : view.kind === 'folder'
+        ? folders.find((item) => item.slug === view.slug)?.criteria
+        : view.kind === 'saved'
+          ? 'Every file this rule matches, wherever it is filed.'
+          : view.kind === 'all'
+            ? 'Every sorted file, by folder. Open a folder, or scan the full list below.'
+            : undefined;
+
+  const navProps = {
+    clients: props.clients,
+    client,
+    folders,
+    saved,
+    view: searching ? null : view,
+    counts,
+    reviewCount,
+    bumped,
+    onClient: props.onClient,
+    onView: (next: View) => {
+      setQuery('');
+      onView(next);
+    },
+  };
 
   return (
-    <div className="flex flex-col gap-4">
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <Heading level={2} className="!text-[#141414]">
-            Rules
-          </Heading>
-          <p className="max-w-[62ch] text-[0.875rem] text-[#595959]">
-            A matching rule files the document and Jev is not asked. Higher priority wins.
-            Saved searches use the same pattern.
-          </p>
-        </div>
-        <Button
-          label="Apply rules"
-          variant="primary"
-          className={primary}
-          isLoading={busy === 'Applying rules'}
-          onClick={() => void onApply()}
-        />
-      </div>
-      <ul className="flex flex-col gap-2">
-        {rules.map((rule) => (
-          <li
-            key={rule.id}
-            className="flex items-start justify-between gap-3 rounded-2xl border border-[#f0f0f0] px-4 py-3"
-          >
-            <div className="min-w-0">
-              <p className="font-semibold text-[#141414]">{rule.name}</p>
-              <p className="break-all text-[0.875rem] text-[#595959]">
-                {rule.field} {rule.operator} “{rule.pattern}” → {rule.folderSlug} · priority {rule.priority}
-                {rule.savedSearch ? ' · saved search' : ''}
-                {rule.clientId ? ' · this client' : ' · whole firm'}
-              </p>
-            </div>
-            <div className="shrink-0">
-              <Button label="Delete" variant="ghost" className={ghost} onClick={() => void onDelete(rule.id)} />
-            </div>
-          </li>
-        ))}
-      </ul>
-      <form
-        className="grid gap-3 rounded-2xl border border-[#f0f0f0] p-4 md:grid-cols-2"
-        onSubmit={(event) => {
-          event.preventDefault();
-          void onCreate({
-            name,
-            clientId: scope === 'client' ? client?.id ?? null : null,
-            field,
-            operator,
-            pattern,
-            folderSlug,
-            priority: Number(priority) || 100,
-            savedSearch,
-          });
-          setName('');
-          setPattern('');
-        }}
-      >
-        <TextInput label="Rule name" value={name} onChange={setName} />
-        <TextInput label="Pattern" value={pattern} onChange={setPattern} placeholder="Staples or (?i)w-?2" />
-        <label className="text-[0.875rem] text-[#595959]">
-          Field
-          <select className="mt-1 w-full rounded-xl border border-[#f0f0f0] px-3 py-2" value={field} onChange={(e) => setField(e.target.value)}>
-            <option value="vendor">Vendor</option>
-            <option value="filename">Filename</option>
-            <option value="text">Text</option>
-          </select>
-        </label>
-        <label className="text-[0.875rem] text-[#595959]">
-          Operator
-          <select className="mt-1 w-full rounded-xl border border-[#f0f0f0] px-3 py-2" value={operator} onChange={(e) => setOperator(e.target.value)}>
-            <option value="contains">Contains</option>
-            <option value="matches">Matches pattern</option>
-          </select>
-        </label>
-        <label className="text-[0.875rem] text-[#595959]">
-          Folder
-          <select className="mt-1 w-full rounded-xl border border-[#f0f0f0] px-3 py-2" value={folderSlug} onChange={(e) => setFolderSlug(e.target.value)}>
-            {folders.map((item) => (
-              <option key={item.slug} value={item.slug}>
-                {item.name}
-              </option>
-            ))}
-          </select>
-        </label>
-        <TextInput label="Priority" value={priority} onChange={setPriority} />
-        <label className="flex items-center gap-2 text-[0.875rem] text-[#434343]">
-          <input type="checkbox" checked={savedSearch} onChange={(e) => setSavedSearch(e.target.checked)} />
-          Also a saved search
-        </label>
-        <label className="flex items-center gap-2 text-[0.875rem] text-[#434343]">
-          <input
-            type="checkbox"
-            checked={scope === 'client'}
-            onChange={(e) => setScope(e.target.checked ? 'client' : 'firm')}
+    <section
+      aria-label={`${client.name} documents`}
+      className="relative grid flex-1 grid-cols-1 gap-x-10 gap-y-6 lg:grid-cols-[15rem_minmax(0,1fr)]"
+      onDragEnter={(event) => {
+        if (!event.dataTransfer.types.includes('Files')) return;
+        dragDepth.current += 1;
+        setDragging(true);
+      }}
+      onDragOver={(event) => {
+        if (event.dataTransfer.types.includes('Files')) event.preventDefault();
+      }}
+      onDragLeave={() => {
+        dragDepth.current = Math.max(0, dragDepth.current - 1);
+        if (dragDepth.current === 0) setDragging(false);
+      }}
+      onDrop={(event) => {
+        event.preventDefault();
+        dragDepth.current = 0;
+        setDragging(false);
+        void onUpload([...event.dataTransfer.files]);
+      }}
+    >
+      <Sidebar {...navProps} />
+
+      <VStack gap={6} className="min-w-0">
+        <HStack gap={4} wrap="wrap" vAlign="end" className="justify-between">
+          <VStack gap={0.5}>
+            <Heading level={1}>{client.name}</Heading>
+            <Text color="secondary" display="block">
+              Tax year {client.taxYear}, prepared by {client.preparer}
+            </Text>
+          </VStack>
+          <TextInput
+            label="Search this client's files"
+            isLabelHidden
+            type="search"
+            startIcon="search"
+            placeholder={`Search ${client.name}'s files`}
+            value={query}
+            onChange={setQuery}
+            hasClear
+            width="100%"
+            containerClassName="w-full md:w-96"
           />
-          Only {client?.name ?? 'this client'}
-        </label>
-        <div className="md:col-span-2">
-          <Button label="Save rule" type="submit" variant="primary" className={primary} isDisabled={!name.trim() || !pattern.trim()} />
-        </div>
-      </form>
-    </div>
+        </HStack>
+
+        <CompactNav {...navProps} />
+
+        {listError && (
+          <Banner
+            status="error"
+            title="The files did not load"
+            description={listError}
+            endContent={<Button label="Try again" size="sm" onClick={reload} />}
+            collapsible={false}
+          />
+        )}
+
+        {view.kind === 'inbox' && !searching ? (
+          <Inbox
+            clientName={client.name}
+            waiting={waiting}
+            run={run}
+            hasSamplePile={client.hasSamplePile}
+            aiOn={aiOn}
+            busy={busy}
+            folderName={folderName}
+            onOpen={setSelected}
+            onSort={() => void onSort()}
+            onAdd={() => fileRef.current?.click()}
+            onRestorePile={() => void onRestorePile()}
+            onReview={() => navProps.onView({ kind: 'review' })}
+            onAll={() => navProps.onView({ kind: 'all' })}
+          />
+        ) : (
+          <VStack gap={4}>
+            {inboxCount > 0 && !searching && (
+              <Banner
+                status="info"
+                title={`${plural(inboxCount, 'file')} ${inboxCount === 1 ? 'is' : 'are'} waiting in the inbox`}
+                description="They are not in any folder yet."
+                collapsible={false}
+                endContent={
+                  <HStack gap={2}>
+                    <Button label="Open inbox" size="sm" variant="ghost" onClick={() => navProps.onView({ kind: 'inbox' })} />
+                    <Button label={`Sort ${plural(inboxCount, 'file')}`} size="sm" variant="primary" onClick={() => void onSort()} />
+                  </HStack>
+                }
+              />
+            )}
+            <HStack gap={3} wrap="wrap" vAlign="end" className="justify-between">
+              <VStack gap={1} className="max-w-prose">
+                <Heading level={2}>
+                  {title}
+                  <Text color="secondary" weight="normal" className="ml-2">
+                    {list ? filedDocs.length : ''}
+                  </Text>
+                </Heading>
+                {description && (
+                  <Text color="secondary" display="block">
+                    {description}
+                  </Text>
+                )}
+              </VStack>
+              <Button label="Add files" icon={<Icon icon="upload" />} onClick={() => fileRef.current?.click()} isDisabled={busy} />
+            </HStack>
+            {view.kind === 'all' && !searching && filedDocs.length > 0 && (
+              <>
+                <FolderGrid folders={folders} docs={filedDocs} onOpen={(slug) => navProps.onView({ kind: 'folder', slug })} />
+                <Heading level={3}>Every file</Heading>
+              </>
+            )}
+            <DocumentTable
+              docs={filedDocs}
+              showFolder={view.kind !== 'folder' || searching}
+              folderName={folderName}
+              onOpen={setSelected}
+              empty={
+                <EmptyState
+                  isCompact
+                  title={searching ? 'No file matches that search' : view.kind === 'review' ? 'Nothing needs review' : 'No files here yet'}
+                  description={
+                    searching
+                      ? 'Try a vendor, an amount, or part of the file name.'
+                      : view.kind === 'review'
+                        ? 'Every filed document landed with confidence.'
+                        : inboxCount > 0
+                          ? 'Sort the inbox to fill the folders.'
+                          : 'Drop files on this page to add them to the inbox.'
+                  }
+                />
+              }
+            />
+          </VStack>
+        )}
+      </VStack>
+
+      {dragging && (
+        <VStack
+          hAlign="center"
+          vAlign="center"
+          gap={1}
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 z-10 rounded-xl border-2 border-dashed border-accent bg-surface/90"
+        >
+          <Text weight="semibold" size="xl">
+            Drop to add to {client.name}'s inbox
+          </Text>
+          <Text color="secondary">PDFs, photos, spreadsheets, and text files. Up to 25 at once.</Text>
+        </VStack>
+      )}
+
+      <input
+        ref={fileRef}
+        type="file"
+        multiple
+        className="hidden"
+        aria-hidden="true"
+        tabIndex={-1}
+        onChange={(event) => {
+          if (event.target.files) void onUpload([...event.target.files]);
+          event.target.value = '';
+        }}
+      />
+
+      <DocumentDrawer
+        doc={selected}
+        folders={folders}
+        folderName={folderName}
+        onClose={() => setSelected(null)}
+        onMove={(doc, slug) => void onMove(doc, slug)}
+        onDelete={onDelete}
+      />
+    </section>
   );
 }

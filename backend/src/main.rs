@@ -36,6 +36,24 @@ struct AppState {
     jev: Option<JevClient>,
     data_dir: PathBuf,
     samples_dir: PathBuf,
+    /// The fictional year-end pile, if the samples ship one.
+    pile: Option<PileConfig>,
+}
+
+/// Which client gets the sample pile in its inbox, and where the files are.
+#[derive(Clone, Debug, Deserialize)]
+struct PileConfig {
+    client: String,
+    dir: String,
+}
+
+impl Default for PileConfig {
+    fn default() -> Self {
+        Self {
+            client: "pepoer".into(),
+            dir: "inbox".into(),
+        }
+    }
 }
 
 #[derive(Debug, thiserror::Error)]
@@ -69,11 +87,20 @@ impl IntoResponse for AppError {
 
 #[derive(Debug, sqlx::FromRow)]
 struct ClientRow {
+    code: String,
+    name: String,
+}
+
+#[derive(Debug, sqlx::FromRow)]
+struct ClientSummaryRow {
     id: Uuid,
     code: String,
     name: String,
     preparer: String,
     tax_year: i32,
+    inbox_count: i64,
+    filed_count: i64,
+    review_count: i64,
 }
 
 #[derive(Debug, sqlx::FromRow)]
@@ -101,6 +128,7 @@ struct DocumentRow {
     probabilities: Option<Value>,
     origin: String,
     created_at: DateTime<Utc>,
+    sorted_at: Option<DateTime<Utc>>,
 }
 
 #[derive(Debug, sqlx::FromRow)]
@@ -124,6 +152,11 @@ struct ClientDto {
     name: String,
     preparer: String,
     tax_year: i32,
+    inbox_count: i64,
+    filed_count: i64,
+    review_count: i64,
+    /// The sample pile can be put back in this client's inbox.
+    has_sample_pile: bool,
 }
 
 #[derive(Serialize)]
@@ -150,6 +183,7 @@ struct DocumentDto {
     origin: String,
     excerpt: String,
     created_at: DateTime<Utc>,
+    sorted_at: Option<DateTime<Utc>>,
 }
 
 #[derive(Serialize)]
@@ -181,6 +215,22 @@ struct MoveBody {
     folder_slug: String,
 }
 
+/// A document's earlier filing, sent back by Undo.
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct RestoreBody {
+    folder_slug: String,
+    classifier: String,
+    confidence: f32,
+    needs_review: bool,
+    rule_id: Option<Uuid>,
+    rule_name: Option<String>,
+    detail: Option<String>,
+    model: Option<String>,
+    belongs_noul: Option<f32>,
+    probabilities: Option<Value>,
+}
+
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
 struct NewRuleBody {
@@ -199,6 +249,8 @@ struct Manifest {
     clients: Vec<ManifestClient>,
     library: Vec<ManifestFile>,
     rules: Vec<ManifestRule>,
+    #[serde(default)]
+    pile: Option<PileConfig>,
 }
 
 #[derive(Deserialize)]
@@ -261,14 +313,26 @@ async fn main() {
         .run(&db)
         .await
         .expect("run migrations");
+    let pile = match read_manifest(&samples_dir).await {
+        Ok(manifest) => Some(manifest.pile.unwrap_or_default()),
+        Err(err) => {
+            tracing::warn!(error = %err, "no sample manifest; the inbox starts empty");
+            None
+        }
+    };
     let state = AppState {
         db: db.clone(),
         jev: jev_key.map(|key| JevClient::new(key, jev_model)),
         data_dir,
         samples_dir,
+        pile,
     };
     if let Err(err) = seed_if_empty(&state).await {
         tracing::error!(error = %err, "seed failed");
+        std::process::exit(1);
+    }
+    if let Err(err) = recover_and_bootstrap(&state).await {
+        tracing::error!(error = %err, "could not prepare the inbox");
         std::process::exit(1);
     }
 
@@ -282,14 +346,15 @@ async fn main() {
             "/api/clients/:id/documents",
             get(list_documents).post(upload),
         )
-        .route("/api/clients/:id/pile", get(pile_info))
-        .route("/api/clients/:id/sort-pile", post(sort_pile))
+        .route("/api/clients/:id/sort", post(sort_inbox))
+        .route("/api/clients/:id/sample-pile", post(restore_sample_pile))
         .route("/api/clients/:id/apply-rules", post(apply_rules))
         .route(
             "/api/documents/:id",
             axum::routing::patch(move_document).delete(delete_document),
         )
         .route("/api/documents/:id/file", get(download))
+        .route("/api/documents/:id/decision", axum::routing::put(restore_decision))
         .layer(DefaultBodyLimit::max(40 * 1024 * 1024))
         .layer(CorsLayer::permissive())
         .layer(TraceLayer::new_for_http())
@@ -342,12 +407,26 @@ async fn taxonomy() -> Json<Value> {
 }
 
 async fn list_clients(State(state): State<AppState>) -> Result<Json<Vec<ClientDto>>, AppError> {
-    let rows = sqlx::query_as::<_, ClientRow>(
-        "SELECT id, code, name, preparer, tax_year FROM clients ORDER BY name",
+    let rows = sqlx::query_as::<_, ClientSummaryRow>(
+        r#"
+        SELECT c.id, c.code, c.name, c.preparer, c.tax_year,
+               COUNT(d.id) FILTER (WHERE d.folder_slug = 'inbox') AS inbox_count,
+               COUNT(d.id) FILTER (WHERE d.folder_slug <> 'inbox') AS filed_count,
+               COUNT(d.id) FILTER (WHERE d.folder_slug <> 'inbox' AND d.needs_review) AS review_count
+        FROM clients c
+        LEFT JOIN documents d ON d.client_id = c.id
+        GROUP BY c.id
+        ORDER BY c.name
+        "#,
     )
     .fetch_all(&state.db)
     .await?;
-    Ok(Json(rows.into_iter().map(client_dto).collect()))
+    let pile_client = state.pile.as_ref().map(|p| p.client.as_str());
+    Ok(Json(
+        rows.into_iter()
+            .map(|row| client_dto(row, pile_client))
+            .collect(),
+    ))
 }
 
 async fn list_rules(State(state): State<AppState>) -> Result<Json<Vec<RuleDto>>, AppError> {
@@ -416,7 +495,7 @@ async fn list_documents(
     ensure_client(&state.db, client_id).await?;
     let folder = blank_to_none(query.folder);
     if let Some(slug) = &folder {
-        if !taxonomy::is_folder(slug) {
+        if !taxonomy::is_listable(slug) {
             return Err(AppError::BadRequest("Unknown folder".into()));
         }
     }
@@ -433,7 +512,7 @@ async fn list_documents(
             OR text_content ILIKE $4 ESCAPE '\'
             OR COALESCE(vendor, '') ILIKE $4 ESCAPE '\'
           )
-        ORDER BY created_at DESC
+        ORDER BY COALESCE(sorted_at, created_at) DESC, filename
         LIMIT 500
         "#,
     )
@@ -461,9 +540,11 @@ async fn list_documents(
     };
 
     let counts = folder_counts(&state.db, client_id).await?;
+    let review = review_count(&state.db, client_id).await?;
     Ok(Json(json!({
         "documents": rows.iter().map(document_dto).collect::<Vec<_>>(),
         "counts": counts,
+        "reviewCount": review,
     })))
 }
 
@@ -473,7 +554,6 @@ async fn upload(
     mut multipart: Multipart,
 ) -> Result<Json<Vec<DocumentDto>>, AppError> {
     ensure_client(&state.db, client_id).await?;
-    let rules = load_rules(&state.db).await?;
     let mut stored = Vec::new();
     let mut count = 0usize;
     while let Some(field) = multipart
@@ -503,7 +583,7 @@ async fn upload(
                 "Upload at most 25 files at a time".into(),
             ));
         }
-        let dto = store_classified(&state, client_id, &filename, &bytes, "upload", &rules, true).await?;
+        let dto = store_pending(&state, client_id, &filename, &bytes, "upload").await?;
         stored.push(dto);
     }
     if stored.is_empty() {
@@ -514,54 +594,35 @@ async fn upload(
     Ok(Json(stored))
 }
 
-async fn pile_info(
-    State(state): State<AppState>,
-    Path(client_id): Path<Uuid>,
-) -> Result<Json<Value>, AppError> {
-    let client = ensure_client(&state.db, client_id).await?;
-    let dir = state.samples_dir.join("inbox");
-    let mut files = Vec::new();
-    if client.code == "pepoer" {
-        if let Ok(mut rd) = tokio::fs::read_dir(&dir).await {
-            while let Ok(Some(entry)) = rd.next_entry().await {
-                let name = entry.file_name().to_string_lossy().to_string();
-                if name.starts_with('.') || !entry.file_type().await.map(|t| t.is_file()).unwrap_or(false) {
-                    continue;
-                }
-                let len = entry.metadata().await.map(|m| m.len()).unwrap_or(0);
-                files.push(json!({ "name": name, "bytes": len }));
-            }
-        }
-        files.sort_by(|a, b| a["name"].as_str().cmp(&b["name"].as_str()));
-    }
-    let sorted = sqlx::query_scalar::<_, i64>(
-        "SELECT COUNT(*) FROM documents WHERE client_id = $1 AND origin = 'demo-pile'",
-    )
-    .bind(client_id)
-    .fetch_one(&state.db)
-    .await?;
-    Ok(Json(json!({
-        "files": files,
-        "sortedCount": sorted,
-    })))
-}
-
-async fn sort_pile(
+/// Sort every file waiting in a client's inbox, streaming each one as it is
+/// filed. Rules first, then Jev, then keywords, exactly as before.
+async fn sort_inbox(
     State(state): State<AppState>,
     Path(client_id): Path<Uuid>,
 ) -> Result<Response, AppError> {
     ensure_client(&state.db, client_id).await?;
     let (tx, rx) = tokio::sync::mpsc::channel::<Event>(16);
     tokio::spawn(async move {
-        if let Err(err) = run_pile(&state, client_id, &tx).await {
-            let message = match err {
-                AppError::BadRequest(message) => message,
-                _ => "The pile could not be sorted".into(),
-            };
-            let _ = tx
-                .send(Event::default().event("error").data(message))
+        let worker_state = state.clone();
+        let worker_tx = tx.clone();
+        let worker = tokio::spawn(async move { run_sort(&worker_state, client_id, &worker_tx).await });
+        let message = match worker.await {
+            Ok(Ok(())) => return,
+            Ok(Err(AppError::BadRequest(message))) => message,
+            Ok(Err(_)) => "The inbox could not be sorted. Try again.".to_string(),
+            Err(err) => {
+                // The worker panicked: hand back whatever it had claimed.
+                tracing::error!(error = %err, "sort worker stopped");
+                let _ = sqlx::query(
+                    "UPDATE documents SET classifier = 'pending' WHERE client_id = $1 AND classifier = 'sorting'",
+                )
+                .bind(client_id)
+                .execute(&state.db)
                 .await;
-        }
+                "The sort stopped part way. Files not sorted are still in the inbox.".to_string()
+            }
+        };
+        let _ = tx.send(Event::default().event("error").data(message)).await;
     });
     let stream = ReceiverStream::new(rx).map(Ok::<_, std::convert::Infallible>);
     let mut response = Sse::new(stream)
@@ -578,78 +639,146 @@ async fn sort_pile(
     Ok(response)
 }
 
-async fn run_pile(
+async fn run_sort(
     state: &AppState,
     client_id: Uuid,
     tx: &tokio::sync::mpsc::Sender<Event>,
 ) -> Result<(), AppError> {
-    let client = ensure_client(&state.db, client_id).await?;
-    if client.code != "pepoer" {
-        return Err(AppError::BadRequest(
-            "The sample year-end pile belongs to Pepoer Studio".into(),
-        ));
-    }
-    let old = sqlx::query_as::<_, (Uuid, String)>(
-        "SELECT id, storage_path FROM documents WHERE client_id = $1 AND origin = 'demo-pile'",
+    let waiting = sqlx::query_scalar::<_, Uuid>(
+        "SELECT id FROM documents WHERE client_id = $1 AND classifier = 'pending' ORDER BY filename",
     )
     .bind(client_id)
     .fetch_all(&state.db)
     .await?;
-    for (_, path) in &old {
-        let _ = tokio::fs::remove_file(path).await;
-    }
-    sqlx::query("DELETE FROM documents WHERE client_id = $1 AND origin = 'demo-pile'")
-        .bind(client_id)
-        .execute(&state.db)
-        .await?;
-
-    let dir = state.samples_dir.join("inbox");
-    let mut names = Vec::new();
-    let mut rd = tokio::fs::read_dir(&dir).await.map_err(|_| {
-        AppError::BadRequest("The sample pile is not in the image".into())
-    })?;
-    while let Some(entry) = rd.next_entry().await? {
-        if entry.file_type().await?.is_file() {
-            let name = entry.file_name().to_string_lossy().to_string();
-            if !name.starts_with('.') {
-                names.push(name);
-            }
-        }
-    }
-    names.sort();
-    if names.is_empty() {
-        return Err(AppError::BadRequest("The sample pile is empty".into()));
-    }
     let _ = tx
         .send(
             Event::default()
                 .event("start")
-                .data(json!({ "total": names.len() }).to_string()),
+                .data(json!({ "total": waiting.len() }).to_string()),
         )
         .await;
 
     let rules = load_rules(&state.db).await?;
     let mut filed = 0usize;
-    for name in &names {
-        let bytes = tokio::fs::read(dir.join(name)).await?;
-        let dto = store_classified(state, client_id, name, &bytes, "demo-pile", &rules, true).await?;
+    let mut review = 0usize;
+    for id in waiting {
+        // Claim the file so a second sort running at the same time skips it.
+        let Some(row) = sqlx::query_as::<_, DocumentRow>(
+            "UPDATE documents SET classifier = 'sorting' WHERE id = $1 AND classifier = 'pending' RETURNING *",
+        )
+        .bind(id)
+        .fetch_optional(&state.db)
+        .await?
+        else {
+            continue;
+        };
+        let saved = match classify_waiting(state, client_id, &row, &rules).await {
+            Ok(Some(saved)) => saved,
+            // Someone moved or deleted it while it was being read: theirs wins.
+            Ok(None) => continue,
+            Err(err) => {
+                let _ = sqlx::query("UPDATE documents SET classifier = 'pending' WHERE id = $1")
+                    .bind(id)
+                    .execute(&state.db)
+                    .await;
+                return Err(err);
+            }
+        };
         filed += 1;
+        if saved.needs_review {
+            review += 1;
+        }
         let _ = tx
             .send(
                 Event::default()
                     .event("filed")
-                    .data(serde_json::to_string(&dto).unwrap_or_else(|_| "{}".into())),
+                    .data(serde_json::to_string(&document_dto(&saved)).unwrap_or_else(|_| "{}".into())),
             )
             .await;
     }
     let _ = tx
         .send(
-            Event::default()
-                .event("done")
-                .data(json!({ "count": filed, "jevConfigured": state.jev.is_some() }).to_string()),
+            Event::default().event("done").data(
+                json!({
+                    "count": filed,
+                    "review": review,
+                    "jevConfigured": state.jev.is_some(),
+                })
+                .to_string(),
+            ),
         )
         .await;
     Ok(())
+}
+
+async fn classify_waiting(
+    state: &AppState,
+    client_id: Uuid,
+    row: &DocumentRow,
+    rules: &[Rule],
+) -> Result<Option<DocumentRow>, AppError> {
+    let doc = extract::analyze(&row.filename, &row.text_content);
+    let ruled = rules::first_match(rules, client_id, &doc).is_some();
+    let (ai, note) = if ruled {
+        (None, None)
+    } else {
+        let bytes = tokio::fs::read(&row.storage_path).await.unwrap_or_default();
+        ask_jev(state, &row.filename, &bytes, &doc).await
+    };
+    let decision = decide::decide(&doc, client_id, rules, ai.as_ref(), note.as_deref());
+    tracing::info!(
+        filename = %row.filename,
+        folder = %decision.folder,
+        source = decision.source.as_str(),
+        confidence = decision.confidence,
+        "sorted"
+    );
+    file_document(&state.db, row.id, &decision).await
+}
+
+/// Put the fictional year-end pile back in its client's inbox, so the demo can
+/// be run again without restarting anything. Earlier copies are removed first.
+async fn restore_sample_pile(
+    State(state): State<AppState>,
+    Path(client_id): Path<Uuid>,
+) -> Result<Json<Value>, AppError> {
+    let client = ensure_client(&state.db, client_id).await?;
+    let pile = state
+        .pile
+        .as_ref()
+        .filter(|pile| pile.client == client.code)
+        .ok_or_else(|| AppError::BadRequest(format!("{} has no sample pile", client.name)))?;
+    let old = sqlx::query_scalar::<_, String>(
+        "DELETE FROM documents WHERE client_id = $1 AND origin = 'sample-pile' RETURNING storage_path",
+    )
+    .bind(client_id)
+    .fetch_all(&state.db)
+    .await?;
+    for path in &old {
+        let _ = tokio::fs::remove_file(path).await;
+    }
+    let added = load_pile(&state, client_id, pile).await?;
+    Ok(Json(json!({ "added": added })))
+}
+
+async fn load_pile(state: &AppState, client_id: Uuid, pile: &PileConfig) -> Result<usize, AppError> {
+    let dir = state.samples_dir.join(&pile.dir);
+    let mut names = Vec::new();
+    let mut rd = tokio::fs::read_dir(&dir)
+        .await
+        .map_err(|_| AppError::BadRequest(format!("The sample pile is missing at {}", dir.display())))?;
+    while let Some(entry) = rd.next_entry().await? {
+        let name = entry.file_name().to_string_lossy().to_string();
+        if entry.file_type().await?.is_file() && !name.starts_with('.') {
+            names.push(name);
+        }
+    }
+    names.sort();
+    for name in &names {
+        let bytes = tokio::fs::read(dir.join(name)).await?;
+        store_pending(state, client_id, name, &bytes, "sample-pile").await?;
+    }
+    Ok(names.len())
 }
 
 async fn apply_rules(
@@ -659,7 +788,7 @@ async fn apply_rules(
     ensure_client(&state.db, client_id).await?;
     let rules = load_rules(&state.db).await?;
     let rows = sqlx::query_as::<_, DocumentRow>(
-        "SELECT * FROM documents WHERE client_id = $1 AND classifier <> 'manual' ORDER BY created_at",
+        "SELECT * FROM documents WHERE client_id = $1 AND classifier NOT IN ('manual', 'pending', 'sorting') ORDER BY created_at",
     )
     .bind(client_id)
     .fetch_all(&state.db)
@@ -688,6 +817,32 @@ async fn move_document(
     Path(id): Path<Uuid>,
     Json(body): Json<MoveBody>,
 ) -> Result<Json<DocumentDto>, AppError> {
+    if body.folder_slug == taxonomy::INBOX {
+        // Back to the pile: the next sort decides again.
+        let row = sqlx::query_as::<_, DocumentRow>(
+            r#"
+            UPDATE documents
+            SET folder_slug = 'inbox',
+                classifier = 'pending',
+                confidence = 0,
+                needs_review = false,
+                rule_id = NULL,
+                rule_name = NULL,
+                detail = 'Waiting in the inbox.',
+                model = NULL,
+                belongs_noul = NULL,
+                probabilities = NULL,
+                sorted_at = NULL
+            WHERE id = $1
+            RETURNING *
+            "#,
+        )
+        .bind(id)
+        .fetch_optional(&state.db)
+        .await?
+        .ok_or(AppError::NotFound)?;
+        return Ok(Json(document_dto(&row)));
+    }
     if !taxonomy::is_folder(&body.folder_slug) {
         return Err(AppError::BadRequest("Unknown folder".into()));
     }
@@ -702,13 +857,65 @@ async fn move_document(
             rule_name = NULL,
             detail = 'Moved by a preparer',
             model = NULL,
-            belongs_noul = NULL
+            belongs_noul = NULL,
+            sorted_at = now()
         WHERE id = $2
         RETURNING *
         "#,
     )
     .bind(&body.folder_slug)
     .bind(id)
+    .fetch_optional(&state.db)
+    .await?
+    .ok_or(AppError::NotFound)?;
+    Ok(Json(document_dto(&row)))
+}
+
+/// Undo a move: put a document back exactly as it was filed, review flag and
+/// reason included, rather than marking the way back as another manual move.
+async fn restore_decision(
+    State(state): State<AppState>,
+    Path(id): Path<Uuid>,
+    Json(body): Json<RestoreBody>,
+) -> Result<Json<DocumentDto>, AppError> {
+    let source = decide::Source::parse(&body.classifier)
+        .ok_or_else(|| AppError::BadRequest("Unknown classifier".into()))?;
+    let waiting = body.folder_slug == taxonomy::INBOX;
+    if !taxonomy::is_listable(&body.folder_slug) || waiting != (source == decide::Source::Pending) {
+        return Err(AppError::BadRequest("That folder and classifier do not go together".into()));
+    }
+    if !(0.0..=1.0).contains(&body.confidence) {
+        return Err(AppError::BadRequest("Confidence must be between 0 and 1".into()));
+    }
+    let row = sqlx::query_as::<_, DocumentRow>(
+        r#"
+        UPDATE documents
+        SET folder_slug = $2,
+            classifier = $3,
+            confidence = $4,
+            needs_review = $5,
+            rule_id = $6,
+            rule_name = $7,
+            detail = $8,
+            model = $9,
+            belongs_noul = $10,
+            probabilities = $11,
+            sorted_at = CASE WHEN $2 = 'inbox' THEN NULL ELSE COALESCE(sorted_at, now()) END
+        WHERE id = $1 AND classifier <> 'sorting'
+        RETURNING *
+        "#,
+    )
+    .bind(id)
+    .bind(&body.folder_slug)
+    .bind(source.as_str())
+    .bind(body.confidence)
+    .bind(body.needs_review && !waiting)
+    .bind(body.rule_id)
+    .bind(&body.rule_name)
+    .bind(&body.detail)
+    .bind(&body.model)
+    .bind(body.belongs_noul)
+    .bind(&body.probabilities)
     .fetch_optional(&state.db)
     .await?
     .ok_or(AppError::NotFound)?;
@@ -740,17 +947,27 @@ async fn download(
     .await?
     .ok_or(AppError::NotFound)?;
     let bytes = tokio::fs::read(&row.0).await.map_err(|_| AppError::NotFound)?;
-    Ok((
-        [
-            (header::CONTENT_TYPE, row.1),
-            (
-                header::CONTENT_DISPOSITION,
-                "inline".into(),
-            ),
-        ],
-        bytes,
-    )
-        .into_response())
+    // Only types a browser shows without running anything open in the tab.
+    // Everything else (HTML, SVG, scripts, office files) downloads, and the
+    // sandbox policy stops any script in it if a browser renders it anyway.
+    let inline = ingest::safe_inline(&row.1);
+    let mut response = bytes.into_response();
+    let headers = response.headers_mut();
+    let content_type = if inline { row.1.as_str() } else { "application/octet-stream" };
+    headers.insert(
+        header::CONTENT_TYPE,
+        header::HeaderValue::from_str(content_type)
+            .unwrap_or(header::HeaderValue::from_static("application/octet-stream")),
+    );
+    headers.insert(
+        header::CONTENT_DISPOSITION,
+        header::HeaderValue::from_static(if inline { "inline" } else { "attachment" }),
+    );
+    headers.insert(header::X_CONTENT_TYPE_OPTIONS, header::HeaderValue::from_static("nosniff"));
+    if !inline {
+        headers.insert(header::CONTENT_SECURITY_POLICY, header::HeaderValue::from_static("sandbox"));
+    }
+    Ok(response)
 }
 
 async fn store_classified(
@@ -800,6 +1017,40 @@ async fn store_classified(
     Ok(document_dto(&row))
 }
 
+/// Keep a file in the inbox without sorting it. The text layer is read now so
+/// the pile is searchable before anyone presses Sort.
+async fn store_pending(
+    state: &AppState,
+    client_id: Uuid,
+    filename: &str,
+    bytes: &[u8],
+    origin: &str,
+) -> Result<DocumentDto, AppError> {
+    let text = ingest::text_from_bytes(filename, bytes);
+    let doc = extract::analyze(filename, &text);
+    let decision = decide::pending(&doc);
+    let id = Uuid::new_v4();
+    let path = state.data_dir.join(id.to_string());
+    let mut file = tokio::fs::File::create(&path).await?;
+    file.write_all(bytes).await?;
+    file.flush().await?;
+    let mime = ingest::mime_for(filename, bytes);
+    let row = insert_document(
+        &state.db,
+        id,
+        client_id,
+        filename,
+        &mime,
+        bytes.len() as i64,
+        &path,
+        &text,
+        origin,
+        &decision,
+    )
+    .await?;
+    Ok(document_dto(&row))
+}
+
 async fn ask_jev(
     state: &AppState,
     filename: &str,
@@ -807,7 +1058,7 @@ async fn ask_jev(
     doc: &DocText,
 ) -> (Option<vault_api::decide::AiAnswer>, Option<String>) {
     let Some(jev) = &state.jev else {
-        return (None, Some("Jev is not configured.".into()));
+        return (None, Some("AI sorting is off, so keywords decided.".into()));
     };
     let image = if is_image(filename, bytes) {
         Some(bytes)
@@ -840,12 +1091,13 @@ async fn insert_document(
         INSERT INTO documents (
             id, client_id, folder_slug, filename, mime, byte_size, storage_path, text_content,
             vendor, amount_cents, doc_date, confidence, classifier, rule_id, rule_name, detail,
-            needs_review, belongs_noul, model, probabilities, origin
+            needs_review, belongs_noul, model, probabilities, origin, sorted_at
         )
         VALUES (
             $1, $2, $3, $4, $5, $6, $7, $8,
             $9, $10, $11, $12, $13, $14, $15, $16,
-            $17, $18, $19, $20, $21
+            $17, $18, $19, $20, $21,
+            CASE WHEN $3 = 'inbox' THEN NULL ELSE now() END
         )
         RETURNING *
         "#,
@@ -872,6 +1124,49 @@ async fn insert_document(
     .bind(&decision.probabilities)
     .bind(origin)
     .fetch_one(db)
+    .await?;
+    Ok(row)
+}
+
+/// File a claimed inbox document with everything the decision carries. Returns
+/// None when the claim is gone because the file was moved or deleted meanwhile.
+async fn file_document(db: &PgPool, id: Uuid, decision: &Decision) -> Result<Option<DocumentRow>, AppError> {
+    let row = sqlx::query_as::<_, DocumentRow>(
+        r#"
+        UPDATE documents
+        SET folder_slug = $2,
+            confidence = $3,
+            classifier = $4,
+            rule_id = $5,
+            rule_name = $6,
+            detail = $7,
+            needs_review = $8,
+            vendor = COALESCE($9, vendor),
+            amount_cents = COALESCE($10, amount_cents),
+            doc_date = COALESCE($11, doc_date),
+            belongs_noul = $12,
+            model = $13,
+            probabilities = $14,
+            sorted_at = now()
+        WHERE id = $1 AND classifier = 'sorting'
+        RETURNING *
+        "#,
+    )
+    .bind(id)
+    .bind(&decision.folder)
+    .bind(decision.confidence)
+    .bind(decision.source.as_str())
+    .bind(decision.rule_id)
+    .bind(&decision.rule_name)
+    .bind(&decision.detail)
+    .bind(decision.needs_review)
+    .bind(&decision.vendor)
+    .bind(decision.amount_cents)
+    .bind(decision.doc_date)
+    .bind(decision.belongs_noul)
+    .bind(&decision.model)
+    .bind(&decision.probabilities)
+    .fetch_optional(db)
     .await?;
     Ok(row)
 }
@@ -918,15 +1213,7 @@ async fn seed_if_empty(state: &AppState) -> Result<(), AppError> {
         tracing::info!("clients already present, skipping seed");
         return Ok(());
     }
-    let manifest_path = state.samples_dir.join("manifest.json");
-    let raw = tokio::fs::read_to_string(&manifest_path).await.map_err(|_| {
-        AppError::BadRequest(format!(
-            "Sample manifest missing at {}",
-            manifest_path.display()
-        ))
-    })?;
-    let manifest: Manifest = serde_json::from_str(&raw)
-        .map_err(|err| AppError::BadRequest(format!("Sample manifest is invalid ({err})")))?;
+    let manifest = read_manifest(&state.samples_dir).await?;
 
     let mut ids = std::collections::HashMap::new();
     for client in &manifest.clients {
@@ -982,16 +1269,56 @@ async fn seed_if_empty(state: &AppState) -> Result<(), AppError> {
         })?;
         let filename = clean_filename(&file.file);
         // Seed is deterministic and does not call Jev, so startup does not
-        // depend on the network. The year-end pile button is the live call.
+        // depend on the network. Sorting the inbox is the live call.
         store_classified(state, client_id, &filename, &bytes, "seed", &loaded, false).await?;
     }
     tracing::info!(clients = ids.len(), "seeded demo firm");
     Ok(())
 }
 
+async fn read_manifest(samples_dir: &FsPath) -> Result<Manifest, AppError> {
+    let path = samples_dir.join("manifest.json");
+    let raw = tokio::fs::read_to_string(&path)
+        .await
+        .map_err(|_| AppError::BadRequest(format!("Sample manifest missing at {}", path.display())))?;
+    serde_json::from_str(&raw)
+        .map_err(|err| AppError::BadRequest(format!("Sample manifest is invalid ({err})")))
+}
+
+/// On every boot: hand back any file a crashed sort left claimed, and if the
+/// pile client has no documents at all, put the sample pile in its inbox.
+async fn recover_and_bootstrap(state: &AppState) -> Result<(), AppError> {
+    let stuck = sqlx::query("UPDATE documents SET classifier = 'pending' WHERE classifier = 'sorting'")
+        .execute(&state.db)
+        .await?
+        .rows_affected();
+    if stuck > 0 {
+        tracing::warn!(stuck, "returned interrupted files to the inbox");
+    }
+    let Some(pile) = &state.pile else {
+        return Ok(());
+    };
+    let Some(client_id) = sqlx::query_scalar::<_, Uuid>("SELECT id FROM clients WHERE code = $1")
+        .bind(&pile.client)
+        .fetch_optional(&state.db)
+        .await?
+    else {
+        return Ok(());
+    };
+    let existing = sqlx::query_scalar::<_, i64>("SELECT COUNT(*) FROM documents WHERE client_id = $1")
+        .bind(client_id)
+        .fetch_one(&state.db)
+        .await?;
+    if existing == 0 {
+        let added = load_pile(state, client_id, pile).await?;
+        tracing::info!(client = %pile.client, added, "year-end pile is waiting in the inbox");
+    }
+    Ok(())
+}
+
 async fn ensure_client(db: &PgPool, id: Uuid) -> Result<ClientRow, AppError> {
     sqlx::query_as::<_, ClientRow>(
-        "SELECT id, code, name, preparer, tax_year FROM clients WHERE id = $1",
+        "SELECT code, name FROM clients WHERE id = $1",
     )
     .bind(id)
     .fetch_optional(db)
@@ -1030,12 +1357,22 @@ fn rule_from_row(row: RuleRow) -> Option<Rule> {
     })
 }
 
+async fn review_count(db: &PgPool, client_id: Uuid) -> Result<i64, AppError> {
+    Ok(sqlx::query_scalar::<_, i64>(
+        "SELECT COUNT(*) FROM documents WHERE client_id = $1 AND needs_review AND folder_slug <> 'inbox'",
+    )
+    .bind(client_id)
+    .fetch_one(db)
+    .await?)
+}
+
 async fn folder_counts(db: &PgPool, client_id: Uuid) -> Result<Value, AppError> {
     let rows = sqlx::query("SELECT folder_slug, COUNT(*)::bigint AS n FROM documents WHERE client_id = $1 GROUP BY folder_slug")
         .bind(client_id)
         .fetch_all(db)
         .await?;
     let mut counts = serde_json::Map::new();
+    counts.insert(taxonomy::INBOX.into(), json!(0));
     for folder in FOLDERS {
         counts.insert(folder.slug.into(), json!(0));
     }
@@ -1074,16 +1411,21 @@ fn document_dto(row: &DocumentRow) -> DocumentDto {
         origin: row.origin.clone(),
         excerpt: excerpt(&row.text_content),
         created_at: row.created_at,
+        sorted_at: row.sorted_at,
     }
 }
 
-fn client_dto(row: ClientRow) -> ClientDto {
+fn client_dto(row: ClientSummaryRow, pile_client: Option<&str>) -> ClientDto {
     ClientDto {
+        has_sample_pile: pile_client == Some(row.code.as_str()),
         id: row.id,
         code: row.code,
         name: row.name,
         preparer: row.preparer,
         tax_year: row.tax_year,
+        inbox_count: row.inbox_count,
+        filed_count: row.filed_count,
+        review_count: row.review_count,
     }
 }
 
@@ -1129,5 +1471,31 @@ fn clean_filename(raw: &str) -> String {
         "upload".into()
     } else {
         cleaned
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn shipped_manifest_parses_and_names_a_real_pile() {
+        let samples = FsPath::new(env!("CARGO_MANIFEST_DIR")).join("../samples");
+        let raw = std::fs::read_to_string(samples.join("manifest.json")).expect("manifest");
+        let manifest: Manifest = serde_json::from_str(&raw).expect("manifest parses");
+        let pile = manifest.pile.expect("manifest names the sample pile");
+        assert!(manifest.clients.iter().any(|c| c.code == pile.client));
+        let files = std::fs::read_dir(samples.join(&pile.dir)).expect("pile dir").count();
+        assert!(files >= 5, "the pile should look like a pile, found {files}");
+        for file in &manifest.library {
+            assert!(samples.join(&file.file).is_file(), "missing {}", file.file);
+        }
+    }
+
+    #[test]
+    fn pile_defaults_to_pepoer_inbox() {
+        let pile = PileConfig::default();
+        assert_eq!(pile.client, "pepoer");
+        assert_eq!(pile.dir, "inbox");
     }
 }

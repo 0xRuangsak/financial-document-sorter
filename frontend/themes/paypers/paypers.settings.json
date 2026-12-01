@@ -1,0 +1,45 @@
+{
+  "name": "paypers",
+  "like": "neutral",
+  "mode": "light-only",
+  "settings": [
+    {
+      "thing": "accent",
+      "value": "#444fbf",
+      "source": "dial"
+    },
+    {
+      "thing": "font",
+      "value": "IBM Plex Sans Thai",
+      "source": "dial"
+    },
+    {
+      "thing": "corners",
+      "value": "pill",
+      "source": "dial",
+      "on": "button"
+    },
+    {
+      "thing": "--shadow-low",
+      "value": "0px 0px 16px 0px rgba(101, 136, 220, 0.10)",
+      "source": "token"
+    },
+    {
+      "thing": "--shadow-med",
+      "value": "0px 0px 32px 0px rgba(101, 136, 220, 0.12)",
+      "source": "token"
+    },
+    {
+      "thing": "--shadow-high",
+      "value": "0px 8px 40px 0px rgba(101, 136, 220, 0.18)",
+      "source": "token"
+    },
+    {
+      "thing": "success",
+      "value": "#3f9e22",
+      "source": "dial"
+    }
+  ],
+  "lifted": [],
+  "palette": "dc88a99ebddcd42b5dde71d4356a2696f061f28b08ec805c8b68bbd7759fe799"
+}

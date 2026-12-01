@@ -4,6 +4,11 @@ export interface Client {
   name: string;
   preparer: string;
   taxYear: number;
+  inboxCount: number;
+  filedCount: number;
+  reviewCount: number;
+  /** The fictional year-end pile can be put back in this client's inbox. */
+  hasSamplePile: boolean;
 }
 
 export interface Folder {
@@ -34,6 +39,16 @@ export interface DocumentRow {
   origin: string;
   excerpt: string;
   createdAt: string;
+  sortedAt: string | null;
+}
+
+/** Where unsorted files wait. Not one of the work folders. */
+export const INBOX = 'inbox';
+
+export interface DocumentList {
+  documents: DocumentRow[];
+  counts: Record<string, number>;
+  reviewCount: number;
 }
 
 export interface Rule {
@@ -46,11 +61,6 @@ export interface Rule {
   folderSlug: string;
   priority: number;
   savedSearch: boolean;
-}
-
-export interface PileInfo {
-  files: { name: string; bytes: number }[];
-  sortedCount: number;
 }
 
 async function readError(response: Response): Promise<string> {
@@ -97,13 +107,7 @@ export function getDocuments(
   if (params.rule) search.set('rule', params.rule);
   if (params.review) search.set('review', 'true');
   const qs = search.toString();
-  return api<{ documents: DocumentRow[]; counts: Record<string, number> }>(
-    `/api/clients/${clientId}/documents${qs ? `?${qs}` : ''}`,
-  );
-}
-
-export function getPile(clientId: string) {
-  return api<PileInfo>(`/api/clients/${clientId}/pile`);
+  return api<DocumentList>(`/api/clients/${clientId}/documents${qs ? `?${qs}` : ''}`);
 }
 
 export function uploadFiles(clientId: string, files: File[]) {
@@ -116,6 +120,25 @@ export function moveDocument(id: string, folderSlug: string) {
   return api<DocumentRow>(`/api/documents/${id}`, {
     method: 'PATCH',
     body: JSON.stringify({ folderSlug }),
+  });
+}
+
+/** Undo a move: put the document back exactly as it was filed. */
+export function restoreDocument(doc: DocumentRow) {
+  return api<DocumentRow>(`/api/documents/${doc.id}/decision`, {
+    method: 'PUT',
+    body: JSON.stringify({
+      folderSlug: doc.folderSlug,
+      classifier: doc.classifier,
+      confidence: doc.confidence,
+      needsReview: doc.needsReview,
+      ruleId: doc.ruleId,
+      ruleName: doc.ruleName,
+      detail: doc.detail,
+      model: doc.model,
+      belongsNoul: doc.belongsNoul,
+      probabilities: doc.probabilities,
+    }),
   });
 }
 
@@ -146,11 +169,16 @@ export function applyRules(clientId: string) {
   });
 }
 
-export async function sortPile(
+export function restoreSamplePile(clientId: string) {
+  return api<{ added: number }>(`/api/clients/${clientId}/sample-pile`, { method: 'POST' });
+}
+
+/** Sort everything in a client's inbox. Each filed document arrives as an event. */
+export async function sortInbox(
   clientId: string,
   onEvent: (event: string, data: string) => void,
 ): Promise<void> {
-  const response = await fetch(`/api/clients/${clientId}/sort-pile`, { method: 'POST' });
+  const response = await fetch(`/api/clients/${clientId}/sort`, { method: 'POST' });
   if (!response.ok || !response.body) throw new Error(await readError(response));
   const reader = response.body.getReader();
   const decoder = new TextDecoder();
@@ -178,8 +206,8 @@ export function fileUrl(id: string) {
   return `/api/documents/${id}/file`;
 }
 
-export function formatMoney(cents: number | null, income: boolean) {
-  if (cents == null) return null;
-  const text = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' }).format(cents / 100);
-  return { text, income };
+const money = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' });
+
+export function formatMoney(cents: number | null): string | null {
+  return cents == null ? null : money.format(cents / 100);
 }

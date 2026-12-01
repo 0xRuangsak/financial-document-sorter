@@ -6,48 +6,85 @@ The demo firm is **Northline Ledger**. The three clients are fictional: **Pepoer
 
 ## Run it
 
-On a Mac with Docker Desktop:
+On a Mac with Docker Desktop running:
 
 ```bash
-cp .env.example .env
-# Put the Jev key in .env if you want live classification. The demo still
-# files every sample if the key is missing or the API is down.
 make up
 ```
 
-`make up` is `docker compose up --build`. The app is at <http://localhost:8080>. Postgres, the Rust API, and the web app start together. Migrations run on API boot. The first boot seeds the firm, eight already-sorted files for Harbor and Lumen, and three firm-wide rules. Pepoer Studio starts empty on purpose.
+The first run copies `.env.example` to `.env`, builds the images (a few minutes, for the Rust API), starts Postgres, the API, and the web app, and waits until they answer. Then it prints where to go:
 
-In the app, stay on Pepoer Studio and press **Sort the year-end pile**. Nine files file one by one. Staples goes to Expenses because a rule says so. The W-2 and the payroll register do too. The coffee photo goes to Jev when the key works.
+```
+  Vault is running.
 
-Reset the database and uploaded files:
+  App             http://localhost:8080/
+  Demo start      http://localhost:8080/#/pepoer/inbox   Pepoer Studio's unsorted pile
+  Rules           http://localhost:8080/#/rules
+  Pitch deck      http://localhost:8080/pitch/   arrow keys move, N shows speaker notes
+  API health      http://localhost:8080/api/health
 
-```bash
-docker compose down -v
+  AI sorting      off, so rules and keywords sort (add JEV_API_KEY to .env to turn it on)
 ```
 
-Backend tests, no database and no network:
+The API log follows below the links. **Ctrl+C stops everything and removes the containers, the network, and the database and upload volumes**, then checks that nothing is left. The next `make up` starts from the seeded demo again, with Pepoer's pile unsorted. Built images stay, so the second start takes seconds.
+
+| Command | What it does |
+|---|---|
+| `make up` | Build, start, print the links, follow the API log. Ctrl+C cleans up. |
+| `make down` | Remove a stack started some other way (for example `docker compose up -d`), volumes included. |
+| `make clean` | Everything `make down` removes, plus the images this project built. |
+| `make test` | Backend tests. No database and no network. |
+| `VAULT_PORT=8090 make up` | Use another port when 8080 is taken. |
+
+Put the Jev key in `.env` for live classification. The demo still files every sample when the key is missing or the API is down.
+
+### The demo, in order
+
+1. Open the **Demo start** link. Pepoer Studio's nine files sit in the inbox as a loose pile. They are already searchable; nothing is filed yet.
+2. Press **Sort 9 files**. Each paper leaves the pile as it is filed and the folder counts tick up. Staples goes to Expenses because a rule says so, even though the page is a store receipt. The W-2 and the payroll register go by rule too. The coffee photo goes to Jev when the key works.
+3. The run ends with **Review 2 files** and **Open the folders**, which shows the eight folders and what landed in each. Open one, change its folder (it moves at once), and press **Undo** in the message.
+4. Open **Rules**. Rules read as sentences. Write one, then **Re-run rules** to move files already filed.
+5. **Put the sample pile back** (in the inbox) runs the demo again without a restart.
+
+Harbor Bakehouse and Lumen Clinic boot already sorted, so a search for Sysco is not an empty state.
+
+### Develop without Docker
+
+With Postgres 16 at `postgres://vault:vault@127.0.0.1:5432/vault` (or `DATABASE_URL` set), start the API in one terminal:
 
 ```bash
-make test
+cd backend && SAMPLES_DIR=../samples cargo run
+```
+
+and the web app in another. It is at <http://localhost:5173> and proxies `/api` to port 3000:
+
+```bash
+cd frontend && npm ci && npm run dev
 ```
 
 ## What you can do
 
-- Drop many PDFs and images at once. Other types are stored, named, and filed from the filename. They are not rejected.
-- Folders, per client: Income, Expenses, Payroll, Bank Statements, Tax Forms, Invoices, Receipts, Other.
-- Rules on vendor, filename, or full text (`contains`, or a regular expression via `matches`). Higher priority wins. A hit files the document and Jev is not called.
-- Search across filename, extracted text, and vendor. A rule can also be a saved search.
-- Move a file by hand. That sticks; **Apply rules** will not overwrite a manual move.
-- Confidence is shown. Under 0.72, or a low "does this fit one folder?" score paired with confidence under 0.90, the file is marked Needs review.
+- Drop files anywhere on a client's page, or press **Add files**. Up to 25 at a time, 12 MB each. They land in that client's **inbox** and wait. Text is read on arrival, so the inbox is searchable. Other types are stored and filed from the filename. They are not rejected.
+- **Sort** files everything in the inbox, one at a time, and shows each one as it lands.
+- **All folders** shows the result as folders: each one with its count, its first few files, and how many need review. Open one to see its files.
+- Folders, per client: Income, Expenses, Payroll, Bank Statements, Tax Forms, Invoices, Receipts, Other. Plus **Needs review** for anything filed without confidence.
+- Rules on the vendor, the file name, or the text (`contains`, or a regular expression with `matches the pattern`). Higher priority wins. A hit files the document and Jev is not called. A rule can also sit in the sidebar as a saved search.
+- Search one client's files by name, text, and vendor, inbox included.
+- Open a file to see why it is where it is, in one sentence. Change its folder and it moves at once. Undo puts it back exactly as it was, review flag included. Send it back to the inbox, or delete it after a confirmation.
+- A manual move sticks; **Re-run rules** will not overwrite it.
+- Confidence is shown as Sure, Fairly sure, or Unsure with the percentage. Under 0.72, or a low "does this fit one folder?" score paired with confidence under 0.90, the file is marked Needs review.
+- The address bar follows the page (`#/pepoer/folder/receipts`), so back, reload, and links work.
 
 ## Architecture
 
 ```
-browser :8080  →  nginx (web)
+browser :8080  →  nginx (web)      /pitch/  →  pitch/ (read-only mount)
                     /api  →  Rust / axum :3000  →  Postgres 16
                                       ↘  Jev  POST /v1/systemone
                                       ↘  files on a Docker volume
 ```
+
+A file is in one of two states. **Waiting** (`folder_slug = 'inbox'`, classifier `pending`) after an upload or on first boot. **Filed** after a sort or a manual move. `POST /api/clients/:id/sort` streams each filed document as a server-sent event. A sort claims each file before classifying it, so two sorts at once never file the same document twice, and a crash hands claimed files back to the inbox on the next boot.
 
 Classification, in order:
 
@@ -55,17 +92,20 @@ Classification, in order:
 2. **Jev** (`jev-latest` on `https://api.typesafe.ai/v1/systemone`) when no rule matches and `JEV_API_KEY` is set. One request asks a Choice for the folder, a Noul for whether a single folder fits, and Choices that pick the vendor, the total, and the document date from spans a regex already found. Code copies the chosen span and parses it. Jev does not invent the amount. PNG and JPEG pages are attached with the `TypeSafe-Danger-Zone-Images: true` header, resized into Jev's pixel limits. TypeSafe still marks images as not production-ready.
 3. **Keywords.** If the key is missing, the call fails, or the answer is unusable, phrase matching files the document so the demo still completes.
 
-The seed path does not call Jev, so a cold start does not depend on the network. The pile button does.
+The seed path does not call Jev, so a cold start does not depend on the network. Sorting the inbox does.
 
 Text comes from the PDF text layer, from plain text and CSV, and from a `vault-text` PNG chunk on the generated samples. A photo with none of those is classified from its filename and, when Jev accepts the pixels, from the image.
 
 ## Decisions
 
+- **Inbox first.** The pile exists on screen before anything is filed, and nothing is filed until someone presses Sort. That is the moment the pitch is about, so the app shows it instead of hiding it in a folder on disk. See [docs/ux-review.md](docs/ux-review.md) for the audit behind the redesign.
 - **English only.** The sample documents and the UI are English. Paypers itself is Thai; this pitch is not.
 - **No accounts.** The laptop is the trust boundary. Do not put this on an open network.
 - **Eight folders**, split so an invoice (asks to be paid) is not a receipt (already paid), and Expenses is where a firm rule can send a receipt it does not want left in Receipts. Staples is that example.
-- **Rules beat the model on purpose.** Skipping the API call is the feature, not a shortcut. The detail line says which rule fired.
-- **Astryx for the controls, Paypers for the color.** Buttons, inputs, cards, headings, and badges are Astryx (`@astryxdesign/core` 0.7.17, neutral theme, Tailwind v4 bridge). Color, type, and shadow follow `DESIGN.md` in [paypers-ai/paypers-landing](https://github.com/paypers-ai/paypers-landing): indigo `#444fbf`, link `#303994`, income green `#43a824` only on money in, IBM Plex Sans Thai, blue-tinted shadow, no gray drop shadow, no decorative emoji.
+- **Rules beat the model on purpose.** Skipping the API call is the feature, not a shortcut. Every file says which rule moved it.
+- **Plain words on screen.** The API's classifier names (`rule`, `jev`, `keyword`, `manual`, `pending`) become "Rule", "AI", "Keywords", "You", and "Not sorted yet". Labels live in `frontend/src/labels.ts`.
+- **Astryx for the controls, Paypers for the look.** Components are Astryx (`@astryxdesign/core` 0.7.17). The Paypers look is an Astryx theme made with the theme editor (`frontend/themes/paypers`): indigo `#444fbf` accent, IBM Plex Sans Thai, pill buttons, the blue-tinted shadow, light only, success green from the income green. It follows `DESIGN.md` in [paypers-ai/paypers-landing](https://github.com/paypers-ai/paypers-landing). The app uses theme tokens, not hex values. Change the theme with `npx astryx experimental theme editor set paypers …`.
+- **One piece of motion.** A paper leaving the pile as it is filed. It respects reduced motion.
 - **Demo names** stay inside the Paypers fiction where it exists (Pepoer, Ploy) and use Harbor Bakehouse, Lumen Clinic, and Mira Chen elsewhere. No Acme, no John Doe.
 - **Jev key** lives in gitignored `.env`. `.env.example` has a placeholder. Compose reads `.env`. A placeholder or a blank key turns Jev off.
 - **Postgres** is the only database. Schema is `backend/migrations`, applied by the API on boot.
@@ -76,20 +116,24 @@ Text comes from the PDF text layer, from plain text and CSV, and from a `vault-t
 |---|---|
 | `backend/` | Rust API, classifier, rules, tests |
 | `frontend/` | Vite, React 19, Tailwind v4, Astryx |
-| `samples/` | Generated PDFs and one receipt image. Regenerate with `python3 scripts/generate_samples.py` |
+| `frontend/themes/paypers/` | The Paypers Astryx theme, owned by the theme editor |
+| `samples/` | Generated PDFs and one receipt image. `manifest.json` names the clients, the sorted library, the rules, and which client's inbox gets the pile. Regenerate with `python3 scripts/generate_samples.py` |
+| `scripts/up.sh` | What `make up` runs |
 | `docs/market-research.md` | Competitor notes for the pitch |
-| `pitch/index.html` | The slide deck. Arrow keys move. |
+| `docs/ux-review.md` | The usability audit and what changed |
+| `pitch/index.html` | The slide deck, also served at `/pitch/`. Arrow keys move, N shows notes, F is full screen, print for a PDF. |
 
 ## Tests
 
-`make test` covers rule priority, a rule outranking a confident Jev answer, keyword folders, money and date parsing, filename patterns, client-scoped rules, a broken regular expression, and reading a PDF text layer. It does not call Jev and does not need Postgres.
+`make test` runs 26 tests: rule priority, a rule outranking a confident Jev answer, keyword folders, money and date parsing, filename patterns, client-scoped rules, a broken regular expression, reading a PDF text layer, the inbox state, which file types may open in the browser, and that the shipped sample manifest parses and names a real pile. It does not call Jev and does not need Postgres.
 
 ## Open issues
 
 - No login, no audit log beyond the classifier label, no multi-firm tenancy.
+- Uploaded HTML, SVG, and other types a browser could run download instead of opening; only PDFs, images, and plain text open in the tab.
 - No publish to Xero, QuickBooks, or Google Drive.
 - No true OCR for an arbitrary phone photo beyond what Jev can see, and TypeSafe still calls image input a prototype.
 - Vendor and total extraction only chooses among regex spans (or a vendor already stored). A photo with no text layer can file correctly and still have a blank vendor.
-- Apply rules does not re-ask Jev. It only re-runs rules, and it leaves manual moves alone.
+- Re-run rules does not re-ask Jev. It only re-runs rules, and it leaves manual moves alone.
 - English documents only.
 - The web bundle is one large JavaScript file. Fine for a local pitch, not a public launch.

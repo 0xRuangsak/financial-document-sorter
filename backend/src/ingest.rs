@@ -65,6 +65,17 @@ pub fn png_vault_text(bytes: &[u8]) -> Option<String> {
     None
 }
 
+/// Whether a stored file may open in the browser tab. Only formats that cannot
+/// run script there: PDF, raster images, and plain text. SVG and HTML can, so
+/// they download instead.
+pub fn safe_inline(mime: &str) -> bool {
+    let base = mime.split(';').next().unwrap_or("").trim().to_ascii_lowercase();
+    matches!(
+        base.as_str(),
+        "application/pdf" | "image/png" | "image/jpeg" | "image/gif" | "image/webp" | "text/plain"
+    )
+}
+
 pub fn mime_for(filename: &str, bytes: &[u8]) -> String {
     if bytes.starts_with(b"%PDF") {
         return "application/pdf".into();
@@ -134,6 +145,18 @@ mod tests {
             text.contains("Vendor: Staples"),
             "extracted {text:?}"
         );
+    }
+
+    #[test]
+    fn only_inert_types_open_inline() {
+        assert!(safe_inline("application/pdf"));
+        assert!(safe_inline("image/png"));
+        assert!(safe_inline("text/plain; charset=utf-8"));
+        assert!(!safe_inline("text/html"));
+        assert!(!safe_inline("image/svg+xml"));
+        assert!(!safe_inline("application/javascript"));
+        assert!(!safe_inline(&mime_for("invoice.html", b"<script>")));
+        assert!(!safe_inline(&mime_for("logo.svg", b"<svg onload=x>")));
     }
 
     #[test]
