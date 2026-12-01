@@ -315,12 +315,12 @@
       <div class="wrap">
         <h2>Vault: press Sort, and the pile lands in folders.</h2>
         <figure>
-          <img class="screen" src="screenshots/sorted.png" alt="Vault after one press: Sorted 9 files, 2 need a second look, with a Review 2 files button; eight folder tiles each list their file, and Other shows two files marked to check." width="1896" height="1090" />
-          <figcaption>The prototype, sorting 9 made-up US sample files with rules and keyword matching only (no AI). Each file lands in a folder; the 2 it is least sure of, a note and a spreadsheet, wait for a person to check. This shows how it works, not how accurate it is: the third test in the ask measures that on Thai documents.</figcaption>
+          <img class="screen" src="screenshots/sorted.png" alt="Vault after one press: Sorted 9 files, 3 need a second look, with a Review 3 files button. Eight folder tiles each say what they hold and list their file with its amount; Receipts and Other mark the files to check." width="1920" height="1008" />
+          <figcaption>9 made-up US sample files, sorted by rules and keyword matching only (no AI). 3 wait for a person: a note, a spreadsheet, and a café receipt that could go either way. Accuracy on Thai documents is the third test in the ask.</figcaption>
         </figure>
       </div>
       <aside class="notes">
-        <p>One button sorts the inbox. The office's rules go first, then the AI, then keyword matching. Files Vault is unsure about are flagged, and "Review 2 files" walks through them one at a time: keep it, or move it.</p>
+        <p>One button sorts the inbox. The office's rules go first, then the AI, then keyword matching. Files Vault is unsure about are flagged, and "Review 3 files" walks through them one at a time: keep it, or move it. A shop receipt is always asked about until the office makes a rule, because whether it is a receipt or an expense is the office's habit, not something the words decide.</p>
         <p>The sample files were written for the demo, so 9 of 9 says nothing about real accuracy. The prototype is English with US documents (W-2, Staples); Thai document types do not exist yet.</p>
       </aside>
     </section>
@@ -330,7 +330,7 @@
         <h2>Correct a file once, and Vault remembers.</h2>
         <div class="split">
           <figure>
-            <img src="screenshots/rule-offer.png" alt="File panel after moving a coffee receipt to Expenses: Vault had filed it in Receipts; Always file Bluebottle Coffee in Expenses? with Yes for every client, Only for Pepoer Studio, and No." width="1040" height="760" />
+            <img src="screenshots/rule-offer.png" alt="File panel after moving a coffee receipt to Expenses: Vault had filed it in Receipts, with Put it back. Always file Bluebottle Coffee in Expenses? with Yes, for Pepoer Studio; For every client; and No." width="1040" height="880" />
           </figure>
           <ul class="facts">
             <li>Offices file differently. This one books café receipts as expenses, so a preparer moves one there.</li>
@@ -428,8 +428,8 @@
         <ol class="steps">
           <li><span>Run <code>make up</code> on a laptop with Docker. It prints the links to open.</span></li>
           <li><span>Open Pepoer Studio. Nine sample files wait in the inbox.</span></li>
-          <li><span>Press Sort. Files land in folders; two are flagged.</span></li>
-          <li><span>Press Review. Keep one, move the other; the next one opens by itself.</span></li>
+          <li><span>Press Sort. Files land in folders; three are flagged.</span></li>
+          <li><span>Press Review. Keep the note and the spreadsheet; the next one opens by itself.</span></li>
           <li><span>Move the coffee receipt to Expenses and accept the rule Vault offers.</span></li>
         </ol>
       </div>
