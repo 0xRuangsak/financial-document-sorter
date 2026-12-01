@@ -1,5 +1,8 @@
 # Market research: year-end document sorting
 
+> **Correction, 1 December 2026 (later the same day).** Two claims below did not survive closer research. Sorting client uploads into folders is already a bundled feature in the US (Financial Cents AI File Routing on every plan; SurePrep, GruntWorx, StanfordTax, and TaxCaddy for 1040s), and Canopy's Smart Intake sorts "using global firm rules". So "None of the pages above offer a preparer-written rule" is wrong for Canopy. See [problem-solution-fit.md](problem-solution-fit.md) for the evidence, the Thai market, and the fit verdict. This note is kept as written for the price figures.
+
+
 Checked 1 December 2026 for an internal Paypers pitch. Prices are what the linked pages published that day, in the currency the page used, and they move. This note does not estimate a market size.
 
 Paypers today is the LINE capture product at [paypers.ai](https://paypers.ai/): a freelancer or small business sends a slip in chat, Paypers reads it, and the file lands in the customer's own Google Drive. The public guide lists Free at 0 baht (8 documents a month), Lite at 189 baht a month (30 documents), Pro at 299, and Scale at 1,259 ([feature comparison](https://paypers.ai/guide/features/)). The homepage, the same day, published 32,965+ businesses, 1,611,296+ financial documents read, and 3,222,592+ minutes saved. Those are the site's figures, not a new claim.

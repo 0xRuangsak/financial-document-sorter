@@ -123,9 +123,10 @@ Text comes from the PDF text layer, from plain text and CSV, and from a `vault-t
 | `frontend/themes/paypers/` | The Paypers Astryx theme, owned by the theme editor |
 | `samples/` | Generated PDFs and one receipt image. `manifest.json` names the clients, the sorted library, the rules, and which client's inbox gets the pile. Regenerate with `python3 scripts/generate_samples.py` |
 | `scripts/up.sh` | What `make up` runs |
-| `docs/market-research.md` | Competitor notes for the pitch |
+| `docs/problem-solution-fit.md` | Is the pain real, what firms do today, what already exists, and the fit verdict, with sources and an interview script |
+| `docs/market-research.md` | Earlier competitor and price notes (see the correction at its top) |
 | `docs/ux-review.md` | The usability audit and what changed |
-| `pitch/index.html` | The slide deck, also served at `/pitch/`. Arrow keys move, N shows notes, F is full screen, print for a PDF. |
+| `pitch/index.html` | The slide deck, also served at `/pitch/`: the evidence, the fit verdict, and a four-week test as the ask. Arrow keys move, N shows notes, F is full screen, print for a PDF. |
 
 ## Tests
 
