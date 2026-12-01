@@ -7,6 +7,10 @@
 
 pub const REVIEW_CONFIDENCE: f32 = 0.72;
 
+/// Where a file waits before it is sorted. Not a work folder: nothing is ever
+/// moved *to* the inbox, and rules and the model never answer with it.
+pub const INBOX: &str = "inbox";
+
 pub struct Folder {
     pub slug: &'static str,
     pub name: &'static str,
@@ -60,6 +64,11 @@ pub fn is_folder(slug: &str) -> bool {
     FOLDERS.iter().any(|f| f.slug == slug)
 }
 
+/// A folder a document list can be filtered to: any work folder, or the inbox.
+pub fn is_listable(slug: &str) -> bool {
+    slug == INBOX || is_folder(slug)
+}
+
 pub fn folder_name(slug: &str) -> Option<&'static str> {
     FOLDERS.iter().find(|f| f.slug == slug).map(|f| f.name)
 }
@@ -79,6 +88,14 @@ pub fn needs_review(confidence: f32, belongs_noul: Option<f32>) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn inbox_is_listable_but_not_a_work_folder() {
+        assert!(is_listable(INBOX));
+        assert!(is_listable("receipts"));
+        assert!(!is_folder(INBOX));
+        assert!(!is_listable("downloads"));
+    }
 
     #[test]
     fn review_flags_low_confidence_only() {
