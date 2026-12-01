@@ -217,7 +217,7 @@ function SortSummary({
       </VStack>
       <HStack gap={2}>
         {review > 0 && <Button label={`Review ${plural(review, 'file')}`} variant="primary" onClick={onReview} />}
-        <Button label="See all filed" onClick={onAll} variant={review > 0 ? 'secondary' : 'primary'} />
+        <Button label="Open the folders" onClick={onAll} variant={review > 0 ? 'secondary' : 'primary'} />
       </HStack>
     </HStack>
   );

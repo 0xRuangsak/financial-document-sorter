@@ -85,7 +85,7 @@ export function Sidebar(props: Props) {
             onClick={() => onView({ kind: 'inbox' })}
           />
           <NavItem
-            label="All filed"
+            label="All folders"
             count={filed}
             active={sameView(view, { kind: 'all' })}
             onClick={() => onView({ kind: 'all' })}
@@ -195,7 +195,7 @@ export function CompactNav(props: Props) {
   const current = view ? formatRoute({ tab: 'documents', client: client.code, view }) : '';
   const viewOptions = [
     { value: formatRoute({ tab: 'documents', client: client.code, view: { kind: 'inbox' } }), label: `Inbox (${inbox})` },
-    { value: formatRoute({ tab: 'documents', client: client.code, view: { kind: 'all' } }), label: 'All filed' },
+    { value: formatRoute({ tab: 'documents', client: client.code, view: { kind: 'all' } }), label: 'All folders' },
     {
       value: formatRoute({ tab: 'documents', client: client.code, view: { kind: 'review' } }),
       label: `Needs review (${reviewCount})`,

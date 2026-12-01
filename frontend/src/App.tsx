@@ -33,6 +33,7 @@ import {
 } from './api';
 import { DocumentDrawer } from './DocumentDrawer';
 import { DocumentTable } from './DocumentTable';
+import { FolderGrid } from './FolderGrid';
 import { Inbox, type SortRun } from './Inbox';
 import { plural } from './labels';
 import { useRoute, type View } from './route';
@@ -528,7 +529,7 @@ function DocumentsPage(props: PageProps) {
     : view.kind === 'inbox'
       ? 'Inbox'
       : view.kind === 'all'
-        ? 'All filed documents'
+        ? 'All folders'
         : view.kind === 'review'
           ? 'Needs review'
           : view.kind === 'folder'
@@ -542,7 +543,9 @@ function DocumentsPage(props: PageProps) {
         ? folders.find((item) => item.slug === view.slug)?.criteria
         : view.kind === 'saved'
           ? 'Every file this rule matches, wherever it is filed.'
-          : undefined;
+          : view.kind === 'all'
+            ? 'Every sorted file, by folder. Open a folder, or scan the full list below.'
+            : undefined;
 
   const navProps = {
     clients: props.clients,
@@ -667,6 +670,12 @@ function DocumentsPage(props: PageProps) {
               </VStack>
               <Button label="Add files" icon={<Icon icon="upload" />} onClick={() => fileRef.current?.click()} isDisabled={busy} />
             </HStack>
+            {view.kind === 'all' && !searching && filedDocs.length > 0 && (
+              <>
+                <FolderGrid folders={folders} docs={filedDocs} onOpen={(slug) => navProps.onView({ kind: 'folder', slug })} />
+                <Heading level={3}>Every file</Heading>
+              </>
+            )}
             <DocumentTable
               docs={filedDocs}
               showFolder={view.kind !== 'folder' || searching}

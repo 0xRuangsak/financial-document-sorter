@@ -42,7 +42,7 @@ Put the Jev key in `.env` for live classification. The demo still files every sa
 
 1. Open the **Demo start** link. Pepoer Studio's nine files sit in the inbox as a loose pile. They are already searchable; nothing is filed yet.
 2. Press **Sort 9 files**. Each paper leaves the pile as it is filed and the folder counts tick up. Staples goes to Expenses because a rule says so, even though the page is a store receipt. The W-2 and the payroll register go by rule too. The coffee photo goes to Jev when the key works.
-3. The run ends with **Review 2 files**. Open one, change its folder (it moves at once), and press **Undo** in the message.
+3. The run ends with **Review 2 files** and **Open the folders**, which shows the eight folders and what landed in each. Open one, change its folder (it moves at once), and press **Undo** in the message.
 4. Open **Rules**. Rules read as sentences. Write one, then **Re-run rules** to move files already filed.
 5. **Put the sample pile back** (in the inbox) runs the demo again without a restart.
 
@@ -66,6 +66,7 @@ cd frontend && npm ci && npm run dev
 
 - Drop files anywhere on a client's page, or press **Add files**. Up to 25 at a time, 12 MB each. They land in that client's **inbox** and wait. Text is read on arrival, so the inbox is searchable. Other types are stored and filed from the filename. They are not rejected.
 - **Sort** files everything in the inbox, one at a time, and shows each one as it lands.
+- **All folders** shows the result as folders: each one with its count, its first few files, and how many need review. Open one to see its files.
 - Folders, per client: Income, Expenses, Payroll, Bank Statements, Tax Forms, Invoices, Receipts, Other. Plus **Needs review** for anything filed without confidence.
 - Rules on the vendor, the file name, or the text (`contains`, or a regular expression with `matches the pattern`). Higher priority wins. A hit files the document and Jev is not called. A rule can also sit in the sidebar as a saved search.
 - Search one client's files by name, text, and vendor, inbox included.
