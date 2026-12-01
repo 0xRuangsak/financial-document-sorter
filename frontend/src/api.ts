@@ -9,6 +9,8 @@ export interface Client {
   reviewCount: number;
   /** The fictional year-end pile can be put back in this client's inbox. */
   hasSamplePile: boolean;
+  /** When a file of this client was last sorted or changed. */
+  lastWorked: string | null;
 }
 
 export interface Folder {
@@ -136,7 +138,7 @@ export function getDocuments(
 export interface UploadResult {
   added: DocumentRow[];
   /** Files the client had already sent; not added again. */
-  duplicates: { filename: string; existingFilename: string; folderSlug: string | null }[];
+  duplicates: { filename: string; existingId?: string; existingFilename: string; folderSlug: string | null }[];
   rejected: { filename: string; reason: string }[];
   /** Added, but the same file is already in another client. */
   alsoIn: { id: string; filename: string; clientName: string }[];

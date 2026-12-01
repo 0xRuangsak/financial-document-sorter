@@ -16,6 +16,8 @@ export interface RuleOffer {
   vendor: string;
   folderSlug: string;
   state: 'offer' | 'saving' | 'saved';
+  /** Whether the saved rule covers every client or only this one. */
+  scope?: 'firm' | 'client';
 }
 
 interface Props {
@@ -30,6 +32,8 @@ interface Props {
   onConfirm: (doc: DocumentRow) => void;
   onDelete: (doc: DocumentRow) => void;
   onMakeRule: (scope: 'firm' | 'client') => void;
+  /** Take back the rule just made from this offer. */
+  onUndoRule: () => void;
   onDismissOffer: () => void;
   /** Move a hand-moved file back to where Vault had filed it. */
   onPutBack: (doc: DocumentRow) => void;
@@ -112,11 +116,12 @@ function Body(props: Props & { doc: DocumentRow }) {
           description={waiting ? 'Pick a folder to file this one by hand.' : 'Changing it moves the file right away.'}
           value={waiting ? undefined : doc.folderSlug}
           placeholder="Choose a folder"
-          options={folders.map((item) => ({ value: item.slug, label: item.name, description: item.description }))}
+          options={folders.map((item) => ({ value: item.slug, label: item.name }))}
           onChange={(slug) => {
             if (slug && slug !== doc.folderSlug) onMove(doc, slug);
           }}
           placement="below"
+          presentation="adaptive"
           width="100%"
         />
         {!doc.needsReview && (
@@ -137,10 +142,13 @@ function Body(props: Props & { doc: DocumentRow }) {
       {offer && (
         <VStack gap={3} className="rounded-lg bg-accent-muted/40 p-4" role="group" aria-label="Make a rule">
           {offer.state === 'saved' ? (
-            <Text display="block">
-              <Text weight="semibold">Rule saved.</Text> New {offer.vendor} documents go to {folderName(offer.folderSlug)} by themselves.
-              You can change it under Rules.
-            </Text>
+            <HStack gap={3} wrap="wrap" vAlign="center" className="justify-between">
+              <Text display="block" className="min-w-0 flex-1">
+                <Text weight="semibold">Rule saved.</Text> New {offer.vendor} documents
+                {offer.scope === 'client' ? ` for ${props.clientName}` : ''} go to {folderName(offer.folderSlug)} by themselves.
+              </Text>
+              <Button label="Undo" size="sm" variant="ghost" onClick={props.onUndoRule} />
+            </HStack>
           ) : (
             <>
               <VStack gap={0.5}>
@@ -152,8 +160,8 @@ function Body(props: Props & { doc: DocumentRow }) {
                 </Text>
               </VStack>
               <HStack gap={2} wrap="wrap">
-                <Button label="Yes, for every client" variant="primary" isLoading={offer.state === 'saving'} onClick={() => props.onMakeRule('firm')} />
-                <Button label={`Only for ${props.clientName}`} isDisabled={offer.state === 'saving'} onClick={() => props.onMakeRule('client')} />
+                <Button label={`Yes, for ${props.clientName}`} variant="primary" isLoading={offer.state === 'saving'} onClick={() => props.onMakeRule('client')} />
+                <Button label="For every client" isDisabled={offer.state === 'saving'} onClick={() => props.onMakeRule('firm')} />
                 <Button label="No" variant="ghost" onClick={props.onDismissOffer} />
               </HStack>
             </>

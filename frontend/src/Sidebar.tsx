@@ -135,7 +135,7 @@ export function Sidebar(props: Props) {
       {saved.length > 0 && (
         <VStack gap={1}>
           <Text type="supporting" color="secondary" weight="medium" display="block" className="px-3">
-            Saved searches
+            Files by rule
           </Text>
           <VStack as="ul" gap={0.5}>
             {saved.map((rule) => (
@@ -226,7 +226,7 @@ export function CompactNav(props: Props) {
     ...(saved.length ? [{ type: 'divider' as const }] : []),
     ...saved.map((rule) => ({
       value: formatRoute({ tab: 'documents', client: client.code, view: { kind: 'saved', ruleId: rule.id } }),
-      label: `Saved search: ${rule.name}`,
+      label: `Files by rule: ${rule.name}`,
     })),
   ];
   return (

@@ -61,7 +61,7 @@ export function RulesPage(props: Props) {
         <Heading level={1}>Rules</Heading>
         <Text color="secondary" display="block" className="max-w-prose">
           A rule tells Vault where a kind of document always goes, so the firm's habits win
-          {props.aiOn ? ' over the AI' : ''}. A rule can also sit in the sidebar as a saved search that finds every file
+          {props.aiOn ? ' over the AI' : ''}. A rule can also sit in the sidebar under “Files by rule”, as a list of every file
           it matches.
         </Text>
       </VStack>
@@ -97,7 +97,7 @@ export function RulesPage(props: Props) {
                   )}
                   <HStack gap={1.5} wrap="wrap">
                     <Token size="sm" label={rule.clientId ? `Only ${clientName(rule.clientId)}` : 'All clients'} />
-                    {rule.savedSearch && <Token size="sm" color="blue" label="Saved search" />}
+                    {rule.savedSearch && <Token size="sm" color="blue" label="In the sidebar" />}
                   </HStack>
                 </VStack>
                 <HStack gap={1} className="shrink-0">
@@ -256,8 +256,8 @@ function RuleForm({
               </SegmentedControl>
             </VStack>
             <CheckboxInput
-              label="Show as a saved search"
-              description="Adds it to the sidebar, where one click finds every file it matches."
+              label="Show its files in the sidebar"
+              description="Lists it under “Files by rule”, where one click shows every file it matches."
               value={savedSearch}
               onChange={setSavedSearch}
             />

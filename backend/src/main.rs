@@ -101,6 +101,7 @@ struct ClientSummaryRow {
     inbox_count: i64,
     filed_count: i64,
     review_count: i64,
+    last_worked: Option<DateTime<Utc>>,
 }
 
 #[derive(Debug, sqlx::FromRow)]
@@ -158,6 +159,9 @@ struct ClientDto {
     review_count: i64,
     /// The sample pile can be put back in this client's inbox.
     has_sample_pile: bool,
+    /// When a file of this client was last sorted or changed, so a new
+    /// device can open the client the preparer was working on.
+    last_worked: Option<DateTime<Utc>>,
 }
 
 #[derive(Serialize)]
@@ -419,7 +423,8 @@ async fn list_clients(State(state): State<AppState>) -> Result<Json<Vec<ClientDt
         SELECT c.id, c.code, c.name, c.preparer, c.tax_year,
                COUNT(d.id) FILTER (WHERE d.folder_slug = 'inbox') AS inbox_count,
                COUNT(d.id) FILTER (WHERE d.folder_slug <> 'inbox') AS filed_count,
-               COUNT(d.id) FILTER (WHERE d.folder_slug <> 'inbox' AND d.needs_review) AS review_count
+               COUNT(d.id) FILTER (WHERE d.folder_slug <> 'inbox' AND d.needs_review) AS review_count,
+               MAX(d.sorted_at) AS last_worked
         FROM clients c
         LEFT JOIN documents d ON d.client_id = c.id
         GROUP BY c.id
@@ -636,20 +641,32 @@ async fn upload(
             rejected.push(json!({ "filename": filename, "reason": "it is a program, not a document" }));
             continue;
         }
+        if let Some(kind) = ingest::damaged_kind(&filename, &bytes) {
+            rejected.push(json!({
+                "filename": filename,
+                "reason": format!("it is not a readable {kind}, so it may be damaged. Ask the client for a new copy")
+            }));
+            continue;
+        }
         let hash = ingest::content_hash(&bytes);
         if let Some((_, earlier)) = seen.iter().find(|(h, _)| *h == hash) {
             duplicates.push(json!({ "filename": filename, "existingFilename": earlier, "folderSlug": null }));
             continue;
         }
-        if let Some((existing, folder)) = sqlx::query_as::<_, (String, String)>(
-            "SELECT filename, folder_slug FROM documents WHERE client_id = $1 AND content_sha256 = $2 LIMIT 1",
+        if let Some((existing_id, existing, folder)) = sqlx::query_as::<_, (Uuid, String, String)>(
+            "SELECT id, filename, folder_slug FROM documents WHERE client_id = $1 AND content_sha256 = $2 LIMIT 1",
         )
         .bind(client_id)
         .bind(&hash)
         .fetch_optional(&state.db)
         .await?
         {
-            duplicates.push(json!({ "filename": filename, "existingFilename": existing, "folderSlug": folder }));
+            duplicates.push(json!({
+                "filename": filename,
+                "existingId": existing_id,
+                "existingFilename": existing,
+                "folderSlug": folder
+            }));
             continue;
         }
         // The same file in another client is allowed (two clients can share a
@@ -1309,7 +1326,8 @@ async fn ask_jev(
     doc: &DocText,
 ) -> (Option<vault_api::decide::AiAnswer>, Option<String>) {
     let Some(jev) = &state.jev else {
-        return (None, Some("AI sorting is off, so Vault went by the words in the file.".into()));
+        // AI off is how the firm set Vault up, not something to explain on every file.
+        return (None, None);
     };
     let image = if is_image(filename, bytes) {
         Some(bytes)
@@ -1695,6 +1713,7 @@ fn client_dto(row: ClientSummaryRow, pile_client: Option<&str>) -> ClientDto {
         inbox_count: row.inbox_count,
         filed_count: row.filed_count,
         review_count: row.review_count,
+        last_worked: row.last_worked,
     }
 }
 

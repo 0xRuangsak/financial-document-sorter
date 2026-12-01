@@ -143,11 +143,22 @@ pub fn decide(
     }
 
     let hit = keywords::classify(&doc.filename, &doc.text);
+    let unreadable = doc.text.trim().is_empty();
     let mut detail = match &hit.term {
         Some(term) if term == "filename tax form" => "The file name looks like a tax form.".into(),
+        Some(_) | None if unreadable => "Vault could not read any words in this file, so it went by the file name.".into(),
         Some(term) => format!("The file mentions “{term}”."),
         None => "Nothing in the file clearly points to a folder.".into(),
     };
+    // A shop receipt is proof of payment and a business cost at once. Which
+    // folder it goes in is the firm's habit, not something the words decide,
+    // so Vault asks until a rule settles it for that vendor.
+    let convention = hit.folder == "receipts";
+    if convention {
+        detail = format!(
+            "{detail} A receipt can belong in Receipts or Expenses, depending on how your firm books it, so Vault asks until a rule decides."
+        );
+    }
     if let Some(note) = model_note {
         detail = format!("{detail} {note}");
     }
@@ -160,7 +171,7 @@ pub fn decide(
         vendor: doc.fields.vendor.clone(),
         amount_cents: doc.fields.amount_cents,
         doc_date: doc.fields.doc_date,
-        needs_review: taxonomy::needs_review(hit.confidence, None),
+        needs_review: convention || taxonomy::needs_review(hit.confidence, None),
         belongs_noul: None,
         model: None,
         probabilities: None,
@@ -266,10 +277,20 @@ mod tests {
     }
 
     #[test]
-    fn keyword_receipt_when_jev_is_missing_and_no_rule() {
+    fn keyword_receipt_asks_until_a_rule_decides() {
         let decision = decide(&staples(), Uuid::nil(), &[], None, Some("Jev request failed."));
         assert_eq!(decision.folder, "receipts");
         assert_eq!(decision.source, Source::Keyword);
-        assert!(!decision.needs_review);
+        assert!(decision.needs_review, "Receipts or Expenses is the firm's call");
+        assert!(decision.detail.contains("Receipts or Expenses"));
+        let ruled = decide(&staples(), Uuid::nil(), &[staples_rule()], None, None);
+        assert!(!ruled.needs_review);
+    }
+
+    #[test]
+    fn a_file_without_words_says_so() {
+        let doc = analyze("pepoer-floorplan.xlsx", "");
+        let decision = decide(&doc, Uuid::nil(), &[], None, None);
+        assert!(decision.detail.contains("could not read any words"), "{}", decision.detail);
     }
 }

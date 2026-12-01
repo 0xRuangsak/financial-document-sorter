@@ -99,6 +99,21 @@ fn is_windows_program(bytes: &[u8]) -> bool {
     bytes.get(at..at + 4) == Some(b"PE\0\0".as_slice())
 }
 
+/// "PDF" when a file says it is a PDF (or a PNG or JPEG photo) by its name
+/// but its bytes are not one: a broken download or a renamed file. Better
+/// to ask the client again now than to find out at the close.
+pub fn damaged_kind(filename: &str, bytes: &[u8]) -> Option<&'static str> {
+    let lower = filename.to_ascii_lowercase();
+    let ext = lower.rsplit_once('.').map(|(_, ext)| ext)?;
+    let head = &bytes[..bytes.len().min(1024)];
+    match ext {
+        "pdf" if !head.windows(5).any(|w| w == b"%PDF-") => Some("PDF"),
+        "png" if !bytes.starts_with(b"\x89PNG\r\n\x1a\n") => Some("PNG image"),
+        "jpg" | "jpeg" if !bytes.starts_with(&[0xFF, 0xD8, 0xFF]) => Some("JPEG photo"),
+        _ => None,
+    }
+}
+
 /// Fingerprint of a file's bytes, for spotting a file the client sent twice.
 pub fn content_hash(bytes: &[u8]) -> String {
     use sha2::{Digest, Sha256};
@@ -174,6 +189,16 @@ mod tests {
             text.contains("Vendor: Staples"),
             "extracted {text:?}"
         );
+    }
+
+    #[test]
+    fn a_file_that_is_not_what_its_name_says_is_damaged() {
+        assert_eq!(damaged_kind("invoice.pdf", b"Not really a pdf"), Some("PDF"));
+        assert_eq!(damaged_kind("invoice.pdf", b"\n\n%PDF-1.4 ..."), None);
+        assert_eq!(damaged_kind("photo.JPG", b"GIF89a"), Some("JPEG photo"));
+        assert_eq!(damaged_kind("scan.png", b"\x89PNG\r\n\x1a\nrest"), None);
+        assert_eq!(damaged_kind("notes.txt", b"anything"), None);
+        assert_eq!(damaged_kind("no-extension", b"anything"), None);
     }
 
     #[test]

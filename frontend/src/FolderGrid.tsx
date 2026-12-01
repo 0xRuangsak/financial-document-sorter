@@ -1,7 +1,7 @@
 import { Heading } from '@astryxdesign/core/Heading';
 import { VStack } from '@astryxdesign/core/Layout';
 import { Text } from '@astryxdesign/core/Text';
-import type { DocumentRow, Folder } from './api';
+import { formatMoney, type DocumentRow, type Folder } from './api';
 import { plural } from './labels';
 
 interface Props {
@@ -15,6 +15,13 @@ interface Props {
   /** The file that just landed, so it can slide in. */
   latestId?: string | null;
   maxFiles?: number;
+}
+
+/** What a screen reader hears: what the row shows, then the file's name. */
+function fileLabel(doc: DocumentRow): string {
+  const money = formatMoney(doc.amountCents);
+  const shown = `${doc.vendor ?? doc.filename}${money ? `, ${money}` : ''}${doc.needsReview ? ' (check)' : doc.classifier === 'rule' ? ' (by rule)' : ''}`;
+  return doc.vendor ? `${shown}, file ${doc.filename}` : shown;
 }
 
 /** The result as folders: what is in each one, at a glance, and one click to any file. */
@@ -64,16 +71,23 @@ export function FolderGrid({ folders, docs, onOpenFolder, onOpenDoc, active = nu
                       <button
                         type="button"
                         onClick={() => onOpenDoc(doc)}
-                        className="relative z-10 block w-fit max-w-full min-w-0 rounded-sm text-left outline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-accent"
+                        aria-label={fileLabel(doc)}
+                        className="relative z-10 flex w-fit max-w-full min-w-0 items-baseline gap-1 rounded-sm text-left outline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-accent"
                       >
-                        <Text type="supporting" maxLines={1} hasTruncateTooltip={false} weight={doc.id === latestId ? 'semibold' : undefined}>
-                          {doc.filename}
-                          {doc.needsReview ? (
-                            <Text type="supporting" color="secondary"> (check)</Text>
-                          ) : doc.classifier === 'rule' ? (
-                            <Text type="supporting" color="secondary"> (your rule)</Text>
-                          ) : null}
+                        {/* The name gives way first, so the amount and the mark stay whole. */}
+                        <Text type="supporting" maxLines={1} hasTruncateTooltip={false} className="min-w-0" weight={doc.id === latestId ? 'semibold' : undefined}>
+                          {doc.vendor ?? doc.filename}
                         </Text>
+                        {formatMoney(doc.amountCents) && (
+                          <Text type="supporting" color="secondary" hasTabularNumbers className="shrink-0">
+                            {formatMoney(doc.amountCents)}
+                          </Text>
+                        )}
+                        {(doc.needsReview || doc.classifier === 'rule') && (
+                          <Text type="supporting" color="secondary" className="shrink-0">
+                            {doc.needsReview ? '(check)' : '(by rule)'}
+                          </Text>
+                        )}
                       </button>
                     </li>
                   ))}

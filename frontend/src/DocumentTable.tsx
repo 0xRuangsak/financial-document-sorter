@@ -6,7 +6,7 @@ import { Text } from '@astryxdesign/core/Text';
 import { Token } from '@astryxdesign/core/Token';
 import type { ReactNode } from 'react';
 import { formatMoney, type DocumentRow } from './api';
-import { sortedBy } from './labels';
+import { sortedBy, timeAgo } from './labels';
 
 interface Props {
   docs: DocumentRow[];
@@ -15,12 +15,14 @@ interface Props {
   onOpen: (doc: DocumentRow) => void;
   /** Set in Needs review: a one-click Keep on each flagged row. */
   onKeep?: (doc: DocumentRow) => void;
+  /** Set in Your changes: each row says what changed and can be put back. */
+  onPutBack?: (doc: DocumentRow) => void;
   empty: ReactNode;
 }
 
 type Row = DocumentRow & Record<string, unknown>;
 
-export function DocumentTable({ docs, showFolder, folderName, onOpen, onKeep, empty }: Props) {
+export function DocumentTable({ docs, showFolder, folderName, onOpen, onKeep, onPutBack, empty }: Props) {
   const wide = useMediaQuery('(min-width: 768px)');
   const columns: TableColumn<Row>[] = [
     {
@@ -53,6 +55,17 @@ export function DocumentTable({ docs, showFolder, folderName, onOpen, onKeep, em
         </button>
         {onKeep && doc.needsReview && (
           <Button label={`Keep in ${folderName(doc.folderSlug)}`} size="sm" onClick={() => onKeep(doc)} />
+        )}
+        {onPutBack && (
+          <Text type="supporting" color="secondary" display="block">
+            {doc.previous && doc.previous.folderSlug !== doc.folderSlug
+              ? `Moved from ${folderName(doc.previous.folderSlug)} to ${folderName(doc.folderSlug)}`
+              : `Checked and kept in ${folderName(doc.folderSlug)}`}
+            {doc.sortedAt ? `, ${timeAgo(doc.sortedAt)}` : ''}
+          </Text>
+        )}
+        {onPutBack && doc.previous && doc.previous.folderSlug !== doc.folderSlug && (
+          <Button label={`Put back in ${folderName(doc.previous.folderSlug)}`} size="sm" onClick={() => onPutBack(doc)} />
         )}
         </VStack>
       ),

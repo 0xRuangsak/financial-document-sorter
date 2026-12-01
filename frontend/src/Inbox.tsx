@@ -100,6 +100,7 @@ export function Inbox(props: Props) {
           review={review}
           onReview={props.onReview}
           onAll={props.onAll}
+          onAdd={props.onAdd}
         />
       )}
 
@@ -111,7 +112,7 @@ export function Inbox(props: Props) {
             <HStack gap={2} wrap="wrap" className="justify-center">
               <Button label="Add files" icon={<Icon icon="upload" />} variant="primary" onClick={props.onAdd} />
               {props.hasSamplePile && (
-                <Button label="Reset the demo pile" onClick={props.onRestorePile} isDisabled={props.busy} />
+                <Button label="Reset the demo pile" variant="ghost" onClick={props.onRestorePile} isDisabled={props.busy} />
               )}
             </HStack>
           }
@@ -125,12 +126,7 @@ export function Inbox(props: Props) {
               ? 'All caught up. Every file is in a folder and checked.'
               : 'Nothing is waiting in the inbox.'}
           </Text>
-          <HStack gap={2} wrap="wrap">
-            <Button label="Add files" icon={<Icon icon="upload" />} onClick={props.onAdd} isDisabled={props.busy} />
-            {props.hasSamplePile && (
-              <Button label="Reset the demo pile" variant="ghost" onClick={props.onRestorePile} isDisabled={props.busy} />
-            )}
-          </HStack>
+          <Button label="Add files" icon={<Icon icon="upload" />} onClick={props.onAdd} isDisabled={props.busy} />
         </HStack>
       )}
 
@@ -150,7 +146,7 @@ export function Inbox(props: Props) {
             onOpenFolder={props.onOpenFolder}
             onOpenDoc={props.onOpen}
           />
-          {finished && props.hasSamplePile && waiting.length === 0 && (
+          {props.hasSamplePile && waiting.length === 0 && !sorting && (
             <HStack>
               <Button label="Reset the demo pile" variant="ghost" size="sm" onClick={props.onRestorePile} isDisabled={props.busy} />
             </HStack>
@@ -211,11 +207,13 @@ function SortSummary({
   review,
   onReview,
   onAll,
+  onAdd,
 }: {
   count: number;
   review: number;
   onReview: () => void;
   onAll: () => void;
+  onAdd: () => void;
 }) {
   return (
     <HStack
@@ -235,9 +233,10 @@ function SortSummary({
             : `${plural(review, 'file')} ${review === 1 ? 'needs' : 'need'} a second look before you rely on ${review === 1 ? 'it' : 'them'}.`}
         </Text>
       </VStack>
-      <HStack gap={2}>
+      <HStack gap={2} wrap="wrap">
         {review > 0 && <Button label={`Review ${plural(review, 'file')}`} variant="primary" onClick={onReview} />}
         <Button label="See every file" onClick={onAll} variant={review > 0 ? 'secondary' : 'primary'} />
+        <Button label="Add files" icon={<Icon icon="upload" />} variant="ghost" onClick={onAdd} />
       </HStack>
     </HStack>
   );

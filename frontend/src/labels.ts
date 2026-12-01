@@ -90,6 +90,16 @@ export function fileKind(doc: Pick<DocumentRow, 'filename' | 'mime'>): string {
   return 'FILE';
 }
 
+/** "just now", "4 min ago", "2 h ago", or the date. */
+export function timeAgo(iso: string, now = Date.now()): string {
+  const seconds = Math.max(0, (now - new Date(iso).getTime()) / 1000);
+  if (Number.isNaN(seconds)) return '';
+  if (seconds < 60) return 'just now';
+  if (seconds < 3600) return `${Math.floor(seconds / 60)} min ago`;
+  if (seconds < 86400) return `${Math.floor(seconds / 3600)} h ago`;
+  return new Date(iso).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+}
+
 export function formatDate(iso: string | null): string | null {
   if (!iso) return null;
   const date = new Date(`${iso}T00:00:00`);

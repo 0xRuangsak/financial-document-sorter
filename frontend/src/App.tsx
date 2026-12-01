@@ -41,7 +41,7 @@ import { DocumentTable } from './DocumentTable';
 import { FolderGrid } from './FolderGrid';
 import { Inbox, type SortRun } from './Inbox';
 import { plural } from './labels';
-import { useRoute, type View } from './route';
+import { formatRoute, parseRoute, useRoute, type View } from './route';
 import { RulesPage, type NewRule } from './RulesPage';
 import { CompactNav, Sidebar } from './Sidebar';
 
@@ -53,30 +53,39 @@ function defaultView(client: Client): View {
   return client.inboxCount > 0 || client.filedCount === 0 ? { kind: 'inbox' } : { kind: 'all' };
 }
 
-const LAST_CLIENT = 'vault:last-client';
+const LAST_PAGE = 'vault:last-page';
 
-function rememberClient(code: string) {
+function rememberPage(hash: string) {
   try {
-    window.localStorage.setItem(LAST_CLIENT, code);
+    window.localStorage.setItem(LAST_PAGE, hash);
   } catch {
     // Private windows can refuse storage; the next visit just picks a client.
   }
 }
 
-/** Where a visit starts: the client used last, else one with work waiting. */
-function landingClient(clients: Client[]): Client {
-  let last: string | null = null;
+function lastPage(): string | null {
   try {
-    last = window.localStorage.getItem(LAST_CLIENT);
+    return window.localStorage.getItem(LAST_PAGE);
   } catch {
-    last = null;
+    return null;
   }
-  return (
-    clients.find((item) => item.code === last) ??
-    clients.find((item) => item.inboxCount > 0) ??
-    clients.find((item) => item.reviewCount > 0) ??
-    clients[0]
-  );
+}
+
+/**
+ * Where a visit without a link starts: the page used last on this device;
+ * else a client with files waiting; else the client worked on most recently,
+ * which also covers a new device.
+ */
+function landingRoute(clients: Client[]): { client: Client; view: View } {
+  const last = lastPage();
+  if (last) {
+    const route = parseRoute(last);
+    const known = clients.find((item) => item.code === route.client);
+    if (known && route.tab === 'documents') return { client: known, view: route.view ?? defaultView(known) };
+  }
+  const recent = [...clients].sort((a, b) => (b.lastWorked ?? '').localeCompare(a.lastWorked ?? ''))[0];
+  const pick = clients.find((item) => item.inboxCount > 0) ?? recent ?? clients[0];
+  return { client: pick, view: defaultView(pick) };
 }
 
 export function App() {
@@ -129,16 +138,16 @@ export function App() {
   const [arriving, setArriving] = useState<DocumentRow | null>(null);
 
   useEffect(() => {
-    if (client) rememberClient(client.code);
-  }, [client]);
+    if (client && route.tab === 'documents' && route.view) rememberPage(formatRoute(route));
+  }, [client, route]);
 
   // Land on a real client and view. A client with files waiting opens on its inbox.
   useEffect(() => {
     if (!clients.length) return;
     if (!client) {
-      const pick = landingClient(clients);
+      const landing = landingRoute(clients);
       navigate(
-        { tab: route.tab, client: pick.code, view: route.tab === 'documents' ? defaultView(pick) : null },
+        { tab: route.tab, client: landing.client.code, view: route.tab === 'documents' ? landing.view : null },
         { replace: true },
       );
     } else if (route.tab === 'documents' && !route.view) {
@@ -225,7 +234,7 @@ export function App() {
         }
       />
       {confirm.element}
-      <VStack as="main" gap={6} className="mx-auto w-full max-w-screen-2xl flex-1 px-4 py-6 md:px-8 lg:py-8">
+      <VStack as="main" gap={6} className="mx-auto w-full max-w-screen-2xl flex-1 px-4 pt-6 pb-28 md:px-8 lg:py-8">
         {loadError && (
           <Banner
             status="error"
@@ -423,7 +432,9 @@ function DocumentsPage(props: PageProps) {
   const [selected, setSelected] = useState<DocumentRow | null>(() => props.arriving);
   /** Rule offers the preparer turned down, and ones being saved or saved. */
   const [dismissed, setDismissed] = useState<Set<string>>(() => new Set());
-  const [ruleStates, setRuleStates] = useState<Record<string, 'saving' | 'saved'>>({});
+  const [ruleStates, setRuleStates] = useState<
+    Record<string, { state: 'saving' | 'saved'; ruleId?: string; scope: 'firm' | 'client' }>
+  >({});
   /** Files handled in this pass through Needs review. */
   const handled = useRef(new Set<string>());
   const openFirstReview = useRef(false);
@@ -556,7 +567,8 @@ function DocumentsPage(props: PageProps) {
     if (!doc || doc.classifier !== 'manual' || !doc.previous || doc.folderSlug === INBOX) return null;
     const vendor = doc.vendor?.trim();
     if (!vendor || dismissed.has(doc.id)) return null;
-    const state = ruleStates[doc.id];
+    const made = ruleStates[doc.id];
+    const state = made?.state;
     const covered = rules.some(
       (rule) =>
         rule.field === 'vendor' &&
@@ -565,7 +577,7 @@ function DocumentsPage(props: PageProps) {
         vendor.toLowerCase().includes(rule.pattern.toLowerCase()),
     );
     if (covered && state !== 'saved') return null;
-    return { docId: doc.id, vendor, folderSlug: doc.folderSlug, state: state ?? 'offer' };
+    return { docId: doc.id, vendor, folderSlug: doc.folderSlug, state: state ?? 'offer', scope: made?.scope };
   }
   const offer = offerFor(selected);
 
@@ -702,18 +714,15 @@ function DocumentsPage(props: PageProps) {
       reload();
       void refreshClients();
       const lines: string[] = [];
-      if (result.added.length) lines.push(`Added ${plural(result.added.length, 'file')} to ${client.name}'s inbox.`);
+      if (result.added.length) lines.push(`Added ${plural(result.added.length, 'file')}.`);
       for (const dup of result.duplicates) {
-        lines.push(
-          `${dup.filename} is already here${dup.folderSlug ? ` (in ${folderName(dup.folderSlug)})` : ''}, so it was not added twice.`,
-        );
+        lines.push(`${dup.filename} is already here${dup.folderSlug ? `, in ${folderName(dup.folderSlug)}` : ''}.`);
       }
       for (const bad of result.rejected) lines.push(`${bad.filename} was not added: ${bad.reason}.`);
-      for (const copy of result.alsoIn) {
-        lines.push(`${copy.filename} is also in ${copy.clientName}'s files. If it was meant for ${copy.clientName}, delete it here.`);
-      }
+      for (const copy of result.alsoIn) lines.push(`${copy.filename} is also in ${copy.clientName}.`);
       const problems = result.duplicates.length + result.rejected.length + result.alsoIn.length;
       const wrongClient = result.alsoIn.length === 1 ? result.added.find((doc) => doc.id === result.alsoIn[0].id) : undefined;
+      const existing = result.duplicates.length === 1 ? result.duplicates[0].existingId : undefined;
       toast({
         body: lines.join(' '),
         type: result.added.length === 0 && result.rejected.length > 0 ? 'error' : 'info',
@@ -721,12 +730,25 @@ function DocumentsPage(props: PageProps) {
         uniqueID: 'upload',
         endContent: wrongClient ? (
           <Button label="Delete it here" size="sm" variant="ghost" onClick={() => onDelete(wrongClient)} />
+        ) : existing ? (
+          <Button label="Open it" size="sm" variant="ghost" onClick={() => void openById(existing)} />
         ) : undefined,
       });
     } catch (err) {
       toast({ body: message(err, 'The files were not added.'), type: 'error' });
     } finally {
       setBusy(false);
+    }
+  }
+
+  /** Open a file this list may not hold, such as the copy an upload matched. */
+  async function openById(id: string) {
+    try {
+      const all = await getDocuments(client.id, {});
+      const doc = all.documents.find((item) => item.id === id);
+      if (doc) setSelected(doc);
+    } catch (err) {
+      toast({ body: message(err, 'The file did not open.'), type: 'error' });
     }
   }
 
@@ -848,9 +870,9 @@ function DocumentsPage(props: PageProps) {
   async function onMakeRule(scope: 'firm' | 'client') {
     if (!offer) return;
     const { vendor, folderSlug, docId } = offer;
-    setRuleStates((current) => ({ ...current, [docId]: 'saving' }));
+    setRuleStates((current) => ({ ...current, [docId]: { state: 'saving', scope } }));
     try {
-      await createRule({
+      const rule = await createRule({
         name: `${vendor.slice(0, 50)} goes to ${folderName(folderSlug)}`,
         clientId: scope === 'client' ? client.id : null,
         field: 'vendor',
@@ -861,7 +883,7 @@ function DocumentsPage(props: PageProps) {
         savedSearch: false,
       });
       await props.onRulesChanged();
-      setRuleStates((current) => ({ ...current, [docId]: 'saved' }));
+      setRuleStates((current) => ({ ...current, [docId]: { state: 'saved', ruleId: rule.id, scope } }));
     } catch (err) {
       setRuleStates((current) => {
         const next = { ...current };
@@ -869,6 +891,23 @@ function DocumentsPage(props: PageProps) {
         return next;
       });
       toast({ body: message(err, 'The rule was not saved.'), type: 'error' });
+    }
+  }
+
+  async function onUndoRule() {
+    const made = offer ? ruleStates[offer.docId] : undefined;
+    if (!offer || !made?.ruleId) return;
+    try {
+      await deleteRule(made.ruleId);
+      await props.onRulesChanged();
+      setRuleStates((current) => {
+        const next = { ...current };
+        delete next[offer.docId];
+        return next;
+      });
+      toast({ body: 'The rule is gone. Nothing it filed has moved.', uniqueID: 'file-action' });
+    } catch (err) {
+      toast({ body: message(err, 'The rule was not removed.'), type: 'error' });
     }
   }
 
@@ -895,7 +934,7 @@ function DocumentsPage(props: PageProps) {
     review: 'Needs review',
     changed: 'Your changes',
     folder: view.kind === 'folder' ? folderName(view.slug) : '',
-    saved: savedRule?.name ?? 'Saved search',
+    saved: savedRule?.name ?? 'Files by rule',
   };
   const descriptions: Record<View['kind'], string | undefined> = {
     inbox: undefined,
@@ -1083,6 +1122,7 @@ function DocumentsPage(props: PageProps) {
               folderName={folderName}
               onOpen={setSelected}
               onKeep={reviewing ? (doc) => void onConfirm(doc) : undefined}
+              onPutBack={view.kind === 'changed' && !searching ? (doc) => void onPutBack(doc) : undefined}
               empty={
                 <EmptyState
                   isCompact
@@ -1193,6 +1233,7 @@ function DocumentsPage(props: PageProps) {
         reviewLeft={reviewLeft}
         offer={offer}
         onMakeRule={(scope) => void onMakeRule(scope)}
+        onUndoRule={() => void onUndoRule()}
         onDismissOffer={() => selected && setDismissed((current) => new Set(current).add(selected.id))}
         onPutBack={(doc) => void onPutBack(doc)}
         clientName={client.name}

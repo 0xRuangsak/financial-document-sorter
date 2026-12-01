@@ -65,7 +65,7 @@ The old deck put two or three paragraphs on most of its 12 slides and a four-col
 
 ## Checked, and what is left
 
-- `cargo test`: 28 pass. `tsc` and `vite build` pass. `npx astryx doctor --built frontend`: no failures. It still warns about Tailwind classes, which this project uses on purpose for layout, with token-backed values only.
+- `cargo test`: 30 pass. `tsc` and `vite build` pass. `npx astryx doctor --built frontend`: no failures. It still warns about Tailwind classes, which this project uses on purpose for layout, with token-backed values only.
 - `make up` was run against the real compose file: every printed link answers, a sort streams through nginx, and Ctrl+C (also pressed twice and three times) leaves no container, volume, or network behind.
 - A second, independent review of the diff found seven bugs (among them Undo clearing the review flag, a sent-back file vanishing from the pile, `make up` exiting 0 after a failure, and uploads served inline on the app's origin). All are fixed and covered by the browser checks or a test.
 - The second pass is covered by its own browser script (13 checks: the guided review, confirm, the rule offer, the next step, All caught up), and the earlier scripts still pass.
