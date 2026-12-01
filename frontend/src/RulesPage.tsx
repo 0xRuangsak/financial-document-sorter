@@ -223,7 +223,7 @@ function RuleForm({
             <Selector label="Match when it" value={operator} options={operatorOptions} onChange={(v) => v && setOperator(v)} width="100%" />
             <TextInput
               label={operator === 'matches' ? 'Pattern' : 'Words'}
-              placeholder={operator === 'matches' ? '(?i)w-?2' : 'Staples'}
+              placeholder={operator === 'matches' ? 'For example (?i)w-?2' : 'For example, Staples'}
               value={pattern}
               onChange={setPattern}
               status={tried && !trimmed ? { type: 'error', message: 'Type what the rule should look for.' } : undefined}
@@ -241,7 +241,7 @@ function RuleForm({
             <TextInput
               label="Name"
               isOptional
-              placeholder={autoName || 'Staples goes to Expenses'}
+              placeholder={autoName || 'For example, Staples goes to Expenses'}
               description="Shown next to every file this rule sorts."
               value={name}
               onChange={setName}

@@ -24,7 +24,7 @@ interface Props {
   doc: DocumentRow | null;
   folders: Folder[];
   folderName: (slug: string) => string;
-  /** Files still flagged, when the drawer is walking through Needs review. */
+  /** Files still flagged, when the drawer is walking through To check. */
   reviewLeft: number | null;
   offer: RuleOffer | null;
   onClose: () => void;
@@ -41,6 +41,11 @@ interface Props {
   aiOn: boolean | null;
   /** Go to the next flagged file; set while a walkthrough has more to show. */
   onNext: (() => void) | null;
+  /** Leave this flagged file for later; set during a pass through To check. */
+  onSkip: (() => void) | null;
+  /** What the last keep or move did, said here so no toast covers the panel. */
+  notice: { body: string } | null;
+  onUndoNotice: (() => void) | null;
 }
 
 export function DocumentDrawer(props: Props) {
@@ -62,7 +67,7 @@ export function DocumentDrawer(props: Props) {
 }
 
 function Body(props: Props & { doc: DocumentRow }) {
-  const { doc, folders, folderName, onMove, onDelete, onClose, onConfirm, reviewLeft, onNext, aiOn } = props;
+  const { doc, folders, folderName, onMove, onDelete, onClose, onConfirm, reviewLeft, onNext, aiOn, notice } = props;
   const offer = props.offer?.docId === doc.id ? props.offer : null;
   const waiting = isWaiting(doc);
   const folder = waiting ? 'the inbox' : folderName(doc.folderSlug);
@@ -74,11 +79,19 @@ function Body(props: Props & { doc: DocumentRow }) {
 
   return (
     <VStack gap={5} className="pb-24 md:pb-0">
+      {notice && (
+        <HStack gap={3} wrap="wrap" vAlign="center" className="justify-between rounded-lg bg-success-muted/40 px-3 py-2" role="status">
+          <Text type="supporting" className="min-w-0 flex-1">
+            {notice.body}
+          </Text>
+          {props.onUndoNotice && <Button label="Undo" size="sm" variant="ghost" onClick={props.onUndoNotice} />}
+        </HStack>
+      )}
       <HStack gap={3} vAlign="start" className="justify-between">
         <VStack gap={2} className="min-w-0">
           {reviewLeft != null && reviewLeft > 0 && (
             <Text type="supporting" color="secondary" display="block">
-              Reviewing: {reviewLeft === 1 ? 'last file' : `${reviewLeft} files left`}
+              Checking: {reviewLeft === 1 ? 'last file' : `${reviewLeft} files left`}
             </Text>
           )}
           <Heading level={2} wordBreak="break-all">
@@ -87,7 +100,7 @@ function Body(props: Props & { doc: DocumentRow }) {
           {(waiting || doc.needsReview) && (
             <HStack gap={2}>
               {waiting && <Token label="Not sorted yet" color="blue" size="sm" />}
-              {doc.needsReview && <Token label="Needs review" color="yellow" size="sm" />}
+              {doc.needsReview && <Token label="To check" color="yellow" size="sm" />}
             </HStack>
           )}
         </VStack>
@@ -104,8 +117,9 @@ function Body(props: Props & { doc: DocumentRow }) {
               {reason(doc, folder)} If that is right, keep it. If not, pick the right folder below.
             </Text>
           </VStack>
-          <HStack>
+          <HStack gap={2} wrap="wrap">
             <Button label={`Yes, keep it in ${folder}`} variant="primary" onClick={() => onConfirm(doc)} />
+            {props.onSkip && <Button label="Skip for now" variant="ghost" onClick={props.onSkip} />}
           </HStack>
         </VStack>
       )}
@@ -156,12 +170,13 @@ function Body(props: Props & { doc: DocumentRow }) {
                   Always file {offer.vendor} in {folderName(offer.folderSlug)}?
                 </Text>
                 <Text color="secondary" display="block">
-                  Vault will file new {offer.vendor} documents there by itself{aiOn ? ', before the AI looks' : ''}. You can change it later under Rules.
+                  Vault will file new {offer.vendor} documents there by itself{aiOn ? ', before the AI looks' : ''}. Pick “every client” only if
+                  your firm files {offer.vendor} this way for everyone. You can change it later under Rules.
                 </Text>
               </VStack>
               <HStack gap={2} wrap="wrap">
                 <Button label={`Yes, for ${props.clientName}`} variant="primary" isLoading={offer.state === 'saving'} onClick={() => props.onMakeRule('client')} />
-                <Button label="For every client" isDisabled={offer.state === 'saving'} onClick={() => props.onMakeRule('firm')} />
+                <Button label="Yes, for every client" isDisabled={offer.state === 'saving'} onClick={() => props.onMakeRule('firm')} />
                 <Button label="No" variant="ghost" onClick={props.onDismissOffer} />
               </HStack>
             </>
@@ -171,19 +186,19 @@ function Body(props: Props & { doc: DocumentRow }) {
 
       {onNext && (
         <HStack>
-          <Button label="Next file to review" variant={offer ? 'secondary' : 'primary'} onClick={onNext} />
+          <Button label="Next file to check" variant={offer ? 'secondary' : 'primary'} onClick={onNext} />
         </HStack>
       )}
 
       <dl className="grid grid-cols-2 gap-x-6 gap-y-3 rounded-lg bg-muted/60 p-4">
         <Fact term="Vendor">{doc.vendor ?? 'Not found'}</Fact>
         <Fact term="Amount">
-          <Text hasTabularNumbers className={doc.folderSlug === 'income' && money ? 'text-success' : ''}>
-            {money ?? 'Not found'}
-          </Text>
+          <Text hasTabularNumbers>{money ?? 'Not found'}</Text>
         </Fact>
         <Fact term="Date">{date ?? 'Not found'}</Fact>
-        <Fact term="Confidence">{waiting ? 'Not sorted yet' : `${sureness(doc.confidence)}, ${percent(doc.confidence)}`}</Fact>
+        <Fact term="Confidence">
+          {waiting ? 'Not sorted yet' : doc.classifier === 'manual' ? 'Set by you' : `${sureness(doc.confidence)}, ${percent(doc.confidence)}`}
+        </Fact>
       </dl>
 
       {guesses.length > 0 && (

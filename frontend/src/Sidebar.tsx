@@ -27,7 +27,7 @@ interface Props {
 /** One line under a client's name that says where its work stands. */
 export function clientStatus(client: Client): string {
   if (client.inboxCount > 0) return `${plural(client.inboxCount, 'file')} to sort`;
-  if (client.reviewCount > 0) return `${plural(client.reviewCount, 'file')} to review`;
+  if (client.reviewCount > 0) return `${plural(client.reviewCount, 'file')} to check`;
   if (client.filedCount > 0) return `${plural(client.filedCount, 'file')} filed`;
   return 'No files yet';
 }
@@ -99,14 +99,14 @@ export function Sidebar(props: Props) {
             onClick={() => onView({ kind: 'all' })}
           />
           <NavItem
-            label="Needs review"
+            label="To check"
             count={reviewCount}
             emphasis={reviewCount > 0 ? 'warning' : undefined}
             active={sameView(view, { kind: 'review' })}
             onClick={() => onView({ kind: 'review' })}
           />
           <NavItem
-            label="Your changes"
+            label="History"
             count={changedCount}
             active={sameView(view, { kind: 'changed' })}
             onClick={() => onView({ kind: 'changed' })}
@@ -212,11 +212,11 @@ export function CompactNav(props: Props) {
     { value: formatRoute({ tab: 'documents', client: client.code, view: { kind: 'all' } }), label: 'All folders' },
     {
       value: formatRoute({ tab: 'documents', client: client.code, view: { kind: 'review' } }),
-      label: `Needs review (${reviewCount})`,
+      label: `To check (${reviewCount})`,
     },
     {
       value: formatRoute({ tab: 'documents', client: client.code, view: { kind: 'changed' } }),
-      label: `Your changes (${changedCount})`,
+      label: `History (${changedCount})`,
     },
     { type: 'divider' as const },
     ...folders.map((folder) => ({

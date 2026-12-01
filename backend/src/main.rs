@@ -641,6 +641,13 @@ async fn upload(
             rejected.push(json!({ "filename": filename, "reason": "it is a program, not a document" }));
             continue;
         }
+        if ingest::is_archive(&filename, &bytes) {
+            rejected.push(json!({
+                "filename": filename,
+                "reason": "it is a compressed folder. Unzip it and add the files inside"
+            }));
+            continue;
+        }
         if let Some(kind) = ingest::damaged_kind(&filename, &bytes) {
             rejected.push(json!({
                 "filename": filename,

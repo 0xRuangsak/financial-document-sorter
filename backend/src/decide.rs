@@ -146,7 +146,8 @@ pub fn decide(
     let unreadable = doc.text.trim().is_empty();
     let mut detail = match &hit.term {
         Some(term) if term == "filename tax form" => "The file name looks like a tax form.".into(),
-        Some(_) | None if unreadable => "Vault could not read any words in this file, so it went by the file name.".into(),
+        Some(_) if unreadable => "Vault could not read any words in this file; its name points to this folder.".into(),
+        None if unreadable => "Vault could not read any words in this file, and its name does not point to a folder.".into(),
         Some(term) => format!("The file mentions “{term}”."),
         None => "Nothing in the file clearly points to a folder.".into(),
     };
@@ -292,5 +293,6 @@ mod tests {
         let doc = analyze("pepoer-floorplan.xlsx", "");
         let decision = decide(&doc, Uuid::nil(), &[], None, None);
         assert!(decision.detail.contains("could not read any words"), "{}", decision.detail);
+        assert!(decision.detail.contains("does not point"), "{}", decision.detail);
     }
 }

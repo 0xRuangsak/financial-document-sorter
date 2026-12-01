@@ -17,11 +17,14 @@ interface Props {
   maxFiles?: number;
 }
 
-/** What a screen reader hears: what the row shows, then the file's name. */
+/** "Bluebottle Coffee, $14.25, to check": who, how much, and any mark. */
+function fileDetails(doc: DocumentRow): string {
+  const parts = [doc.vendor, formatMoney(doc.amountCents), doc.needsReview ? 'to check' : doc.classifier === 'rule' ? 'by rule' : null];
+  return parts.filter(Boolean).join(', ') || 'No vendor or amount found';
+}
+
 function fileLabel(doc: DocumentRow): string {
-  const money = formatMoney(doc.amountCents);
-  const shown = `${doc.vendor ?? doc.filename}${money ? `, ${money}` : ''}${doc.needsReview ? ' (check)' : doc.classifier === 'rule' ? ' (by rule)' : ''}`;
-  return doc.vendor ? `${shown}, file ${doc.filename}` : shown;
+  return `${doc.filename}, ${fileDetails(doc)}`;
 }
 
 /** The result as folders: what is in each one, at a glance, and one click to any file. */
@@ -72,22 +75,15 @@ export function FolderGrid({ folders, docs, onOpenFolder, onOpenDoc, active = nu
                         type="button"
                         onClick={() => onOpenDoc(doc)}
                         aria-label={fileLabel(doc)}
-                        className="relative z-10 flex w-fit max-w-full min-w-0 items-baseline gap-1 rounded-sm text-left outline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-accent"
+                        className="relative z-10 block w-fit max-w-full min-w-0 rounded-sm py-0.5 text-left outline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-accent"
                       >
-                        {/* The name gives way first, so the amount and the mark stay whole. */}
-                        <Text type="supporting" maxLines={1} hasTruncateTooltip={false} className="min-w-0" weight={doc.id === latestId ? 'semibold' : undefined}>
-                          {doc.vendor ?? doc.filename}
+                        {/* The file name, as everywhere else; who and how much under it. */}
+                        <Text type="supporting" maxLines={1} hasTruncateTooltip={false} weight={doc.id === latestId ? 'semibold' : 'medium'}>
+                          {doc.filename}
                         </Text>
-                        {formatMoney(doc.amountCents) && (
-                          <Text type="supporting" color="secondary" hasTabularNumbers className="shrink-0">
-                            {formatMoney(doc.amountCents)}
-                          </Text>
-                        )}
-                        {(doc.needsReview || doc.classifier === 'rule') && (
-                          <Text type="supporting" color="secondary" className="shrink-0">
-                            {doc.needsReview ? '(check)' : '(by rule)'}
-                          </Text>
-                        )}
+                        <Text type="supporting" color="secondary" maxLines={1} hasTruncateTooltip={false} hasTabularNumbers>
+                          {fileDetails(doc)}
+                        </Text>
                       </button>
                     </li>
                   ))}

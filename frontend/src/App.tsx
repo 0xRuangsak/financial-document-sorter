@@ -293,10 +293,10 @@ export function App() {
                   },
                 })
               }
-              confirmDelete={(doc, run) =>
+              confirmDelete={(doc, run, note) =>
                 confirm.show({
-                  title: `Delete ${doc.filename}?`,
-                  description: 'The file is removed from Vault for good. The client still has their copy.',
+                  title: `Delete ${client.name}'s copy of ${doc.filename}?`,
+                  description: note ?? 'The file is removed from Vault for good. The client still has their own copy.',
                   actionLabel: 'Delete file',
                   onAction: async () => {
                     await run();
@@ -371,7 +371,7 @@ interface PageProps {
   query: string;
   setQuery: (query: string) => void;
   confirmAction: (options: { title: string; description: string; actionLabel: string; onAction: () => Promise<void> }) => void;
-  confirmDelete: (doc: DocumentRow, run: () => Promise<void>) => void;
+  confirmDelete: (doc: DocumentRow, run: () => Promise<void>, note?: string) => void;
 }
 
 const STAGGER_MS = 260;
@@ -430,6 +430,65 @@ function DocumentsPage(props: PageProps) {
   const [listError, setListError] = useState<string | null>(null);
   const [version, setVersion] = useState(0);
   const [selected, setSelected] = useState<DocumentRow | null>(() => props.arriving);
+  /** What the last keep or move did, shown inside the open file panel. */
+  const [notice, setNotice] = useState<{ body: string; before?: DocumentRow } | null>(null);
+  /** Dismiss functions for messages that only make sense on this client's page. */
+  const clientToasts = useRef<(() => void)[]>([]);
+  useEffect(
+    () => () => {
+      for (const dismiss of clientToasts.current) dismiss();
+    },
+    [],
+  );
+  /** The panel added a history entry, so Back closes it. */
+  const drawerEntry = useRef(false);
+  /** History is mentioned once, the first time something changes. */
+  const historyHinted = useRef(false);
+
+  // Opening the file panel adds a step to the browser history, so Back (or a
+  // phone's back gesture) closes the panel instead of leaving the page.
+  useEffect(() => {
+    if (selected && !drawerEntry.current) {
+      window.history.pushState({ vaultFile: true }, '', window.location.href);
+      drawerEntry.current = true;
+    } else if (!selected && drawerEntry.current) {
+      drawerEntry.current = false;
+      if (window.history.state?.vaultFile) window.history.back();
+    }
+  }, [selected]);
+  useEffect(() => {
+    const onPop = () => {
+      if (drawerEntry.current && !window.history.state?.vaultFile) {
+        drawerEntry.current = false;
+        closePanelRef.current();
+      }
+    };
+    window.addEventListener('popstate', onPop);
+    return () => window.removeEventListener('popstate', onPop);
+  }, []);
+
+  /** Close the file panel. A change it was reporting keeps its Undo, as a toast. */
+  function closePanel() {
+    if (notice?.before) {
+      const before = notice.before;
+      toast({
+        body: notice.body,
+        endContent: <Button label="Undo" size="sm" variant="ghost" onClick={() => void onUndo(before)} />,
+        uniqueID: 'file-action',
+        autoHideDuration: 10000,
+      });
+    }
+    setNotice(null);
+    setSelected(null);
+  }
+  const closePanelRef = useRef(closePanel);
+  closePanelRef.current = closePanel;
+
+  /** Open a file the preparer picked: any note about another file goes. */
+  function openFile(doc: DocumentRow) {
+    setNotice(null);
+    setSelected(doc);
+  }
   /** Rule offers the preparer turned down, and ones being saved or saved. */
   const [dismissed, setDismissed] = useState<Set<string>>(() => new Set());
   const [ruleStates, setRuleStates] = useState<
@@ -597,20 +656,40 @@ function DocumentsPage(props: PageProps) {
   /** Move on to the next flagged file. True when that was the last one. */
   function advance(doneId: string): boolean {
     handled.current.add(doneId);
-    const next = flagged.find((doc) => !handled.current.has(doc.id));
+    // The next file after this one in the list, wrapping round to the top.
+    const at = flagged.findIndex((doc) => doc.id === doneId);
+    const ordered = at >= 0 ? [...flagged.slice(at + 1), ...flagged.slice(0, at)] : flagged;
+    const next = ordered.find((doc) => !handled.current.has(doc.id));
     setSelected(next ?? null);
     return next == null;
   }
 
-  /** The toast after a keep or move: what happened, with Undo on it. */
-  function changeToast(body: string, before: DocumentRow) {
+  /**
+   * Say what a keep or move did, with Undo: inside the file panel when it
+   * stays open (so nothing covers its buttons), else as a toast.
+   */
+  function reportChange(body: string, before: DocumentRow, panelOpen: boolean) {
     lastChange.current = before;
+    const text = historyHinted.current ? body : `${body} You can also undo it later from History.`;
+    historyHinted.current = true;
+    if (panelOpen) {
+      setNotice({ body: text, before });
+      return;
+    }
+    setNotice(null);
     toast({
-      body,
+      body: text,
       endContent: <Button label="Undo" size="sm" variant="ghost" onClick={() => void onUndo(before)} />,
       uniqueID: 'file-action',
       autoHideDuration: 10000,
     });
+  }
+
+  /** Leave a flagged file for later and go on to the next one. */
+  function onSkip(doc: DocumentRow) {
+    setNotice(null);
+    const last = advance(doc.id);
+    if (last) toast({ body: `${doc.filename} is still to check. Find it under To check.`, uniqueID: 'file-action' });
   }
 
   function bump(slug: string) {
@@ -710,30 +789,37 @@ function DocumentsPage(props: PageProps) {
       const result = await uploadFiles(client.id, files);
       setRun(null);
       setQuery('');
-      onView({ kind: 'inbox' });
+      if (result.added.length > 0) onView({ kind: 'inbox' });
       reload();
       void refreshClients();
       const lines: string[] = [];
       if (result.added.length) lines.push(`Added ${plural(result.added.length, 'file')}.`);
       for (const dup of result.duplicates) {
-        lines.push(`${dup.filename} is already here${dup.folderSlug ? `, in ${folderName(dup.folderSlug)}` : ''}.`);
+        lines.push(`${dup.filename} is already in ${client.name}'s files${dup.folderSlug ? `, in ${folderName(dup.folderSlug)}` : ''}.`);
       }
       for (const bad of result.rejected) lines.push(`${bad.filename} was not added: ${bad.reason}.`);
-      for (const copy of result.alsoIn) lines.push(`${copy.filename} is also in ${copy.clientName}.`);
+      for (const copy of result.alsoIn) {
+        lines.push(
+          result.alsoIn.length === 1
+            ? `${copy.filename} is also in ${copy.clientName}. If it belongs there, remove the copy just added to ${client.name}.`
+            : `${copy.filename} is also in ${copy.clientName}.`,
+        );
+      }
       const problems = result.duplicates.length + result.rejected.length + result.alsoIn.length;
       const wrongClient = result.alsoIn.length === 1 ? result.added.find((doc) => doc.id === result.alsoIn[0].id) : undefined;
       const existing = result.duplicates.length === 1 ? result.duplicates[0].existingId : undefined;
-      toast({
+      // A message about this client's files closes when the preparer moves to another client.
+      clientToasts.current.push(toast({
         body: lines.join(' '),
         type: result.added.length === 0 && result.rejected.length > 0 ? 'error' : 'info',
         isAutoHide: problems === 0,
         uniqueID: 'upload',
         endContent: wrongClient ? (
-          <Button label="Delete it here" size="sm" variant="ghost" onClick={() => onDelete(wrongClient)} />
+          <Button label="Remove" size="sm" variant="ghost" onClick={() => onDelete(wrongClient, `${result.alsoIn[0].clientName}'s copy stays where it is.`)} />
         ) : existing ? (
           <Button label="Open it" size="sm" variant="ghost" onClick={() => void openById(existing)} />
         ) : undefined,
-      });
+      }));
     } catch (err) {
       toast({ body: message(err, 'The files were not added.'), type: 'error' });
     } finally {
@@ -746,7 +832,7 @@ function DocumentsPage(props: PageProps) {
     try {
       const all = await getDocuments(client.id, {});
       const doc = all.documents.find((item) => item.id === id);
-      if (doc) setSelected(doc);
+      if (doc) openFile(doc);
     } catch (err) {
       toast({ body: message(err, 'The file did not open.'), type: 'error' });
     }
@@ -803,9 +889,8 @@ function DocumentsPage(props: PageProps) {
       track(back);
       reload();
       void refreshClients();
-      toast({
+      setNotice({
         body: back.folderSlug === INBOX ? `${back.filename} is back in the inbox.` : `${back.filename} is back in ${folderName(back.folderSlug)}.`,
-        uniqueID: 'file-action',
       });
     } catch (err) {
       toast({ body: message(err, 'Undo did not work. The file stays where you moved it.'), type: 'error' });
@@ -824,12 +909,8 @@ function DocumentsPage(props: PageProps) {
       const inDrawer = selected?.id === doc.id;
       const finished = reviewing && inDrawer ? advance(doc.id) : reviewing && reviewCount <= 1;
       if (!reviewing && inDrawer) setSelected(kept);
-      changeToast(
-        finished
-          ? `Kept ${doc.filename} in ${folderName(doc.folderSlug)}. That was the last file to review.`
-          : `Kept ${doc.filename} in ${folderName(doc.folderSlug)}.`,
-        doc,
-      );
+      const what = `Kept ${doc.filename} in ${folderName(doc.folderSlug)}.`;
+      reportChange(finished ? `${what} That was the last file to check.` : what, doc, inDrawer && !finished);
     } catch (err) {
       toast({ body: message(err, 'The file was not updated.'), type: 'error' });
     }
@@ -843,10 +924,11 @@ function DocumentsPage(props: PageProps) {
       void refreshClients();
       // A correction worth remembering keeps the drawer open on its offer.
       const offering = offerFor(moved) != null;
+      const inDrawer = selected?.id === doc.id;
       const finished = reviewing && doc.needsReview && !offering ? advance(doc.id) : false;
-      if (!(reviewing && doc.needsReview && !offering)) setSelected(moved);
+      if (!(reviewing && doc.needsReview && !offering) && inDrawer) setSelected(moved);
       const what = slug === INBOX ? `Sent ${doc.filename} back to the inbox.` : `Moved ${doc.filename} to ${folderName(slug)}.`;
-      changeToast(finished ? `${what} That was the last file to review.` : what, doc);
+      reportChange(finished ? `${what} That was the last file to check.` : what, doc, inDrawer && !finished);
     } catch (err) {
       toast({ body: message(err, 'The file did not move.'), type: 'error' });
     }
@@ -857,11 +939,14 @@ function DocumentsPage(props: PageProps) {
     if (!doc.previous) return;
     try {
       const back = await restoreDecision(doc.id, doc.previous);
-      setSelected(back);
+      const inDrawer = selected?.id === doc.id;
+      if (inDrawer) setSelected(back);
       track(back);
       reload();
       void refreshClients();
-      toast({ body: `${back.filename} is back in ${folderName(back.folderSlug)}.`, uniqueID: 'file-action' });
+      const body = `${back.filename} is back in ${folderName(back.folderSlug)}.`;
+      if (inDrawer) setNotice({ body });
+      else toast({ body, uniqueID: 'file-action' });
     } catch (err) {
       toast({ body: message(err, 'The file was not moved back.'), type: 'error' });
     }
@@ -911,7 +996,7 @@ function DocumentsPage(props: PageProps) {
     }
   }
 
-  function onDelete(doc: DocumentRow) {
+  function onDelete(doc: DocumentRow, note?: string) {
     props.confirmDelete(doc, async () => {
       try {
         await deleteDocument(doc.id);
@@ -923,7 +1008,7 @@ function DocumentsPage(props: PageProps) {
       } catch (err) {
         toast({ body: message(err, 'The file was not deleted.'), type: 'error' });
       }
-    });
+    }, note);
   }
 
   const savedRule = view.kind === 'saved' ? rules.find((rule) => rule.id === view.ruleId) : undefined;
@@ -931,8 +1016,8 @@ function DocumentsPage(props: PageProps) {
   const titles: Record<View['kind'], string> = {
     inbox: 'Inbox',
     all: 'All folders',
-    review: 'Needs review',
-    changed: 'Your changes',
+    review: 'To check',
+    changed: 'History',
     folder: view.kind === 'folder' ? folderName(view.slug) : '',
     saved: savedRule?.name ?? 'Files by rule',
   };
@@ -973,10 +1058,10 @@ function DocumentsPage(props: PageProps) {
       nextStep = (
         <Banner
           status="warning"
-          title={`Next: check the ${plural(reviewCount, 'file')} Vault was unsure about`}
-          description="Keep each one where it is, or move it. One click each."
+          title={`Next: ${plural(reviewCount, 'file')} to check`}
+          description="Vault was not sure where these go. Keep each one, or move it. One click each."
           collapsible={false}
-          endContent={<Button label={`Review ${plural(reviewCount, 'file')}`} size="sm" variant="primary" onClick={startReview} />}
+          endContent={<Button label={`Check ${plural(reviewCount, 'file')}`} size="sm" variant="primary" onClick={startReview} />}
         />
       );
     }
@@ -1069,7 +1154,7 @@ function DocumentsPage(props: PageProps) {
             aiOn={aiOn}
             busy={busy}
             folderName={folderName}
-            onOpen={setSelected}
+            onOpen={openFile}
             onSort={() => void onSort()}
             onAdd={() => fileRef.current?.click()}
             onRestorePile={() => void onRestorePile()}
@@ -1100,7 +1185,7 @@ function DocumentsPage(props: PageProps) {
                 )}
               </VStack>
               {reviewing && flagged.length > 0 ? (
-                <Button label="Review one by one" variant="primary" onClick={startReview} />
+                <Button label="Check one by one" variant="primary" onClick={startReview} />
               ) : (
                 <Button label="Add files" icon={<Icon icon="upload" />} onClick={() => fileRef.current?.click()} isDisabled={busy} />
               )}
@@ -1111,7 +1196,7 @@ function DocumentsPage(props: PageProps) {
                   folders={folders}
                   docs={filedDocs}
                   onOpenFolder={(slug) => navProps.onView({ kind: 'folder', slug })}
-                  onOpenDoc={setSelected}
+                  onOpenDoc={openFile}
                 />
                 <Heading level={3}>Every file</Heading>
               </>
@@ -1120,7 +1205,7 @@ function DocumentsPage(props: PageProps) {
               docs={filedDocs}
               showFolder={view.kind !== 'folder' || searching}
               folderName={folderName}
-              onOpen={setSelected}
+              onOpen={openFile}
               onKeep={reviewing ? (doc) => void onConfirm(doc) : undefined}
               onPutBack={view.kind === 'changed' && !searching ? (doc) => void onPutBack(doc) : undefined}
               empty={
@@ -1130,9 +1215,9 @@ function DocumentsPage(props: PageProps) {
                     searching
                       ? `No match in ${client.name}`
                       : view.kind === 'review'
-                        ? 'Nothing needs review'
+                        ? 'Nothing to check'
                         : view.kind === 'changed'
-                          ? 'No changes yet'
+                          ? 'Nothing changed yet'
                           : 'No files here yet'
                   }
                   description={
@@ -1226,10 +1311,13 @@ function DocumentsPage(props: PageProps) {
         doc={selected}
         folders={folders}
         folderName={folderName}
-        onClose={() => setSelected(null)}
+        onClose={closePanel}
+        notice={notice}
+        onUndoNotice={notice?.before ? () => void onUndo(notice.before as DocumentRow) : null}
+        onSkip={reviewLeft != null && selected ? () => onSkip(selected) : null}
         onMove={(doc, slug) => void onMove(doc, slug)}
         onConfirm={(doc) => void onConfirm(doc)}
-        onDelete={onDelete}
+        onDelete={(doc) => onDelete(doc)}
         reviewLeft={reviewLeft}
         offer={offer}
         onMakeRule={(scope) => void onMakeRule(scope)}

@@ -99,6 +99,16 @@ fn is_windows_program(bytes: &[u8]) -> bool {
     bytes.get(at..at + 4) == Some(b"PE\0\0".as_slice())
 }
 
+/// An archive holds other files; Vault files documents one by one, so the
+/// person adding it is asked to unpack it first.
+pub fn is_archive(filename: &str, bytes: &[u8]) -> bool {
+    let lower = filename.to_ascii_lowercase();
+    let by_name = lower
+        .rsplit_once('.')
+        .is_some_and(|(_, ext)| matches!(ext, "zip" | "rar" | "7z" | "tar" | "gz" | "tgz"));
+    by_name || bytes.starts_with(b"Rar!") || bytes.starts_with(&[0x37, 0x7A, 0xBC, 0xAF])
+}
+
 /// "PDF" when a file says it is a PDF (or a PNG or JPEG photo) by its name
 /// but its bytes are not one: a broken download or a renamed file. Better
 /// to ask the client again now than to find out at the close.
@@ -199,6 +209,15 @@ mod tests {
         assert_eq!(damaged_kind("scan.png", b"\x89PNG\r\n\x1a\nrest"), None);
         assert_eq!(damaged_kind("notes.txt", b"anything"), None);
         assert_eq!(damaged_kind("no-extension", b"anything"), None);
+    }
+
+    #[test]
+    fn archives_are_asked_to_be_unpacked() {
+        assert!(is_archive("statements.zip", b"PK\x03\x04"));
+        assert!(is_archive("year.RAR", b"anything"));
+        assert!(!is_archive("statement.pdf", b"%PDF-1.4"));
+        // An .xlsx is a zip inside, but it is a document.
+        assert!(!is_archive("floorplan.xlsx", b"PK\x03\x04"));
     }
 
     #[test]

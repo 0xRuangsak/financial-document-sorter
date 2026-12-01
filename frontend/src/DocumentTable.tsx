@@ -13,7 +13,7 @@ interface Props {
   showFolder: boolean;
   folderName: (slug: string) => string;
   onOpen: (doc: DocumentRow) => void;
-  /** Set in Needs review: a one-click Keep on each flagged row. */
+  /** Set in To check: a one-click Keep on each flagged row. */
   onKeep?: (doc: DocumentRow) => void;
   /** Set in Your changes: each row says what changed and can be put back. */
   onPutBack?: (doc: DocumentRow) => void;
@@ -44,7 +44,7 @@ export function DocumentTable({ docs, showFolder, folderName, onOpen, onKeep, on
               {doc.vendor || doc.excerpt || 'No text found in this file'}
             </Text>
             {doc.needsReview && (
-              <Token label="Needs review" size="sm" color="yellow" />
+              <Token label="To check" size="sm" color="yellow" />
             )}
             {!wide && showFolder && (
               <Text type="supporting" color="secondary">
@@ -88,8 +88,8 @@ export function DocumentTable({ docs, showFolder, folderName, onOpen, onKeep, on
       const money = formatMoney(doc.amountCents);
       if (!money) return <Text color="disabled">None found</Text>;
       return (
-        <Text hasTabularNumbers weight="medium" className={doc.folderSlug === 'income' ? 'text-success' : ''}>
-          {doc.folderSlug === 'income' ? `+${money}` : money}
+        <Text hasTabularNumbers weight="medium">
+          {money}
         </Text>
       );
     },

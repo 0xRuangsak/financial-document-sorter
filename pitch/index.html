@@ -314,12 +314,12 @@
       <div class="wrap">
         <h2>The prototype: press Sort, and the pile lands in folders.</h2>
         <figure>
-          <img class="screen" src="screenshots/sorted.png" alt="Vault after one press: Sorted 9 files, 3 need a second look, with a Review 3 files button. Eight folder tiles each say what they hold and list their file with its amount; Receipts and Other mark the files to check." width="1920" height="1008" />
+          <img class="screen" src="screenshots/sorted.png" alt="Vault after one press: Sorted 9 files, 3 to check, with a Check 3 files button. Eight folder tiles each say what they hold and list each file with its vendor and amount; Receipts and Other mark the files to check." width="1920" height="1152" />
           <figcaption>Vault goes by the office's rules first, then the AI when it is on, then the words in each file. Here the AI is off, on 9 made-up US files; 3 wait for a person.</figcaption>
         </figure>
       </div>
       <aside class="notes">
-        <p>One button sorts the inbox. The office's rules go first, then the AI, then keyword matching. Files Vault is unsure about are flagged, and "Review 3 files" walks through them one at a time: keep it, or move it. A shop receipt is always asked about until the office makes a rule, because whether it is a receipt or an expense is the office's habit, not something the words decide.</p>
+        <p>One button sorts the inbox. The office's rules go first, then the AI, then keyword matching. Files Vault is unsure about are flagged, and "Check 3 files" walks through them one at a time: keep it, or move it. A shop receipt is always asked about until the office makes a rule, because whether it is a receipt or an expense is the office's habit, not something the words decide.</p>
         <p>Every file landed in a sensible folder, but the sample files were written for the demo, so that says nothing about real accuracy. The prototype is English with US documents (W-2, Staples) because it was built before the research pointed at Thailand; Thai document types do not exist yet. "Pepoer Studio" is the made-up client.</p>
       </aside>
     </section>
@@ -329,7 +329,7 @@
         <h2>Correct a file once, and Vault remembers.</h2>
         <div class="split">
           <figure>
-            <img src="screenshots/rule-offer.png" alt="File panel after moving a coffee receipt to Expenses: Vault had filed it in Receipts, with Put it back. Always file Bluebottle Coffee in Expenses? with Yes, for Pepoer Studio; For every client; and No." width="1040" height="880" />
+            <img src="screenshots/rule-offer.png" alt="File panel after moving a coffee receipt to Expenses: Vault had filed it in Receipts, with Put it back. Always file Bluebottle Coffee in Expenses? with Yes, for Pepoer Studio; Yes, for every client; and No." width="1040" height="1072" />
           </figure>
           <ul class="facts">
             <li>Offices file differently. This one books café receipts as expenses, so a preparer moves one there.</li>
@@ -458,7 +458,7 @@
         <ul class="facts">
           <li>The AI picks a folder and says how sure it is; it never invents an amount.</li>
           <li>Without the AI, rules and keywords still sort every file.</li>
-          <li>28 automated tests and about 95 browser checks.</li>
+          <li>31 automated tests and about 140 browser checks.</li>
         </ul>
       </div>
       <aside class="notes">

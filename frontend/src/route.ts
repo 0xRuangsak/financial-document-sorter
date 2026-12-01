@@ -64,7 +64,13 @@ export function sameView(a: View | null, b: View | null): boolean {
 export function useRoute(): [Route, (next: Route, options?: { replace?: boolean }) => void] {
   const [route, setRoute] = useState(() => parseRoute(window.location.hash));
   useEffect(() => {
-    const onPop = () => setRoute(parseRoute(window.location.hash));
+    // Closing the file panel steps back in history without changing the
+    // page; keep the same route object so nothing reloads.
+    const onPop = () =>
+      setRoute((prev) => {
+        const next = parseRoute(window.location.hash);
+        return formatRoute(next) === formatRoute(prev) ? prev : next;
+      });
     window.addEventListener('popstate', onPop);
     return () => window.removeEventListener('popstate', onPop);
   }, []);

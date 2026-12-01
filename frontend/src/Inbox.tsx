@@ -230,11 +230,11 @@ function SortSummary({
         <Text color="secondary" display="block">
           {review === 0
             ? 'All caught up: every file is in a folder and checked.'
-            : `${plural(review, 'file')} ${review === 1 ? 'needs' : 'need'} a second look before you rely on ${review === 1 ? 'it' : 'them'}.`}
+            : `${plural(review, 'file')} to check before you rely on ${review === 1 ? 'it' : 'them'}.`}
         </Text>
       </VStack>
       <HStack gap={2} wrap="wrap">
-        {review > 0 && <Button label={`Review ${plural(review, 'file')}`} variant="primary" onClick={onReview} />}
+        {review > 0 && <Button label={`Check ${plural(review, 'file')}`} variant="primary" onClick={onReview} />}
         <Button label="See every file" onClick={onAll} variant={review > 0 ? 'secondary' : 'primary'} />
         <Button label="Add files" icon={<Icon icon="upload" />} variant="ghost" onClick={onAdd} />
       </HStack>
