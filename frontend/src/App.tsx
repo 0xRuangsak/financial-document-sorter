@@ -294,6 +294,8 @@ const STAGGER_MS = 260;
 /** A sort in progress: the pile and counts as they were when it started. */
 type Run = SortRun & {
   snapshot: DocumentRow[];
+  /** What was already in the folders when the sort began, newest first. */
+  baseFiled: DocumentRow[];
   baseCounts: Record<string, number>;
   baseReview: number;
 };
@@ -345,7 +347,7 @@ function DocumentsPage(props: PageProps) {
       searching
         ? { q: debounced.trim() }
         : view.kind === 'inbox'
-          ? { folder: INBOX }
+          ? {}
           : view.kind === 'folder'
             ? { folder: view.slug }
             : view.kind === 'review'
@@ -401,6 +403,9 @@ function DocumentsPage(props: PageProps) {
         ? run.snapshot.filter((doc) => !run.filed.some((item) => item.id === doc.id))
         : docs.filter((doc) => doc.folderSlug === INBOX);
   const filedDocs = view.kind === 'all' && !searching ? docs.filter((doc) => doc.folderSlug !== INBOX) : docs;
+  // On the inbox screen the folders sit under the pile and fill as the sort plays.
+  const deskDocs =
+    run && running ? [...run.filed, ...run.baseFiled] : view.kind === 'inbox' ? docs.filter((doc) => doc.folderSlug !== INBOX) : [];
 
   const filedCount = Object.entries(counts).reduce((sum, [slug, n]) => (slug === INBOX ? sum : sum + n), 0);
   const reviewing = view.kind === 'review' && !searching;
@@ -461,6 +466,7 @@ function DocumentsPage(props: PageProps) {
     sortingRef.current = false;
     setRun((current) => (current ? { ...current, running: false } : current));
     setBusy(false);
+    setBumped(null);
     void refreshClients();
     if (error) toast({ body: error, type: 'error' });
   }
@@ -497,9 +503,9 @@ function DocumentsPage(props: PageProps) {
     if (busy) return;
     setBusy(true);
     setQuery('');
-    let inbox: DocumentList;
+    let all: DocumentList;
     try {
-      inbox = await getDocuments(client.id, { folder: INBOX });
+      all = await getDocuments(client.id, {});
     } catch (err) {
       setBusy(false);
       toast({ body: message(err, 'The inbox did not load, so nothing was sorted.'), type: 'error' });
@@ -507,11 +513,13 @@ function DocumentsPage(props: PageProps) {
     }
     // Show the pile first, then file it, so the room sees each paper leave.
     sortingRef.current = true;
+    const pile = all.documents.filter((doc) => doc.folderSlug === INBOX);
     setRun({
-      total: inbox.documents.length,
-      snapshot: inbox.documents,
-      baseCounts: inbox.counts,
-      baseReview: inbox.reviewCount,
+      total: pile.length,
+      snapshot: pile,
+      baseFiled: all.documents.filter((doc) => doc.folderSlug !== INBOX),
+      baseCounts: all.counts,
+      baseReview: all.reviewCount,
       filed: [],
       leaving: [],
       running: true,
@@ -827,6 +835,11 @@ function DocumentsPage(props: PageProps) {
             onSort={() => void onSort()}
             onAdd={() => fileRef.current?.click()}
             onRestorePile={() => void onRestorePile()}
+            folders={folders}
+            filedDocs={deskDocs}
+            active={bumped}
+            latestId={run?.filed[0]?.id ?? null}
+            onOpenFolder={(slug) => navProps.onView({ kind: 'folder', slug })}
             filedCount={filedCount}
             reviewCount={reviewCount}
             onReview={startReview}
@@ -856,7 +869,12 @@ function DocumentsPage(props: PageProps) {
             </HStack>
             {view.kind === 'all' && !searching && filedDocs.length > 0 && (
               <>
-                <FolderGrid folders={folders} docs={filedDocs} onOpen={(slug) => navProps.onView({ kind: 'folder', slug })} />
+                <FolderGrid
+                  folders={folders}
+                  docs={filedDocs}
+                  onOpenFolder={(slug) => navProps.onView({ kind: 'folder', slug })}
+                  onOpenDoc={setSelected}
+                />
                 <Heading level={3}>Every file</Heading>
               </>
             )}
