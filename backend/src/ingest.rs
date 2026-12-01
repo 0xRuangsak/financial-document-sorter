@@ -24,7 +24,9 @@ pub fn text_from_bytes(filename: &str, bytes: &[u8]) -> String {
 /// An .xlsx is a zip of XML parts; only the shared strings and the sheets
 /// are read, and nothing is evaluated.
 pub fn xlsx_text(bytes: &[u8]) -> Option<String> {
-    let parts = zip_entries(bytes)?;
+    let parts = zip_entries(bytes, |name| {
+        name == "xl/sharedStrings.xml" || (name.starts_with("xl/worksheets/sheet") && name.ends_with(".xml"))
+    })?;
     let shared: Vec<String> = parts
         .iter()
         .find(|(name, _)| name == "xl/sharedStrings.xml")
@@ -56,6 +58,9 @@ pub fn xlsx_text(bytes: &[u8]) -> Option<String> {
             if !cells.is_empty() {
                 out.push_str(&cells.join("\t"));
                 out.push('\n');
+            }
+            if out.len() >= TEXT_LIMIT {
+                return Some(out);
             }
         }
     }
@@ -89,9 +94,17 @@ fn unescape(s: &str) -> String {
     s.replace("&lt;", "<").replace("&gt;", ">").replace("&quot;", "\"").replace("&apos;", "'").replace("&amp;", "&")
 }
 
-/// The XML parts of a zip file, by name. Stored and deflated entries only;
-/// anything else (or a damaged archive) gives None.
-fn zip_entries(bytes: &[u8]) -> Option<Vec<(String, String)>> {
+/// Text kept from any one file; more is never searched or shown.
+const TEXT_LIMIT: usize = 80_000;
+/// Most a workbook may inflate to, across all its parts. A small hostile
+/// zip can otherwise point many entries at one compressed stream.
+const INFLATE_BUDGET: u64 = 16_000_000;
+
+/// The parts of a zip file whose names `wanted` accepts, by name. Stored and
+/// deflated entries only; anything else (or a damaged archive) gives None.
+/// Each local header is read once, and all parts together inflate to at most
+/// INFLATE_BUDGET bytes.
+fn zip_entries(bytes: &[u8], wanted: impl Fn(&str) -> bool) -> Option<Vec<(String, String)>> {
     use std::io::Read;
     let u16_at = |at: usize| -> Option<usize> { Some(u16::from_le_bytes(bytes.get(at..at + 2)?.try_into().ok()?) as usize) };
     let u32_at = |at: usize| -> Option<usize> { Some(u32::from_le_bytes(bytes.get(at..at + 4)?.try_into().ok()?) as usize) };
@@ -101,6 +114,8 @@ fn zip_entries(bytes: &[u8]) -> Option<Vec<(String, String)>> {
     let count = u16_at(eocd + 10)?;
     let mut at = u32_at(eocd + 16)?;
     let mut parts = Vec::new();
+    let mut seen = Vec::new();
+    let mut budget = INFLATE_BUDGET;
     for _ in 0..count.min(500) {
         if !bytes.get(at..)?.starts_with(b"PK\x01\x02") {
             return None;
@@ -112,23 +127,28 @@ fn zip_entries(bytes: &[u8]) -> Option<Vec<(String, String)>> {
         let extra_len = u16_at(at + 30)?;
         let comment_len = u16_at(at + 32)?;
         let local = u32_at(at + 42)?;
-        let name = String::from_utf8_lossy(bytes.get(at + 46..at + 46 + name_len)?).into_owned();
-        at += 46 + name_len + extra_len + comment_len;
-        if !name.ends_with(".xml") || size > 8_000_000 {
+        let name = String::from_utf8_lossy(bytes.get(at + 46..at.checked_add(46 + name_len)?)?).into_owned();
+        at = at.checked_add(46 + name_len + extra_len + comment_len)?;
+        if !wanted(&name) || size as u64 > budget || seen.contains(&local) {
             continue;
         }
-        let data_at = local + 30 + u16_at(local + 26)? + u16_at(local + 28)?;
-        let raw = bytes.get(data_at..data_at + compressed)?;
+        seen.push(local);
+        let data_at = local.checked_add(30)?.checked_add(u16_at(local + 26)?)?.checked_add(u16_at(local + 28)?)?;
+        let raw = bytes.get(data_at..data_at.checked_add(compressed)?)?;
         let xml = match method {
             0 => String::from_utf8_lossy(raw).into_owned(),
             8 => {
-                let mut out = String::new();
-                flate2::read::DeflateDecoder::new(raw).take(8_000_000).read_to_string(&mut out).ok()?;
-                out
+                let mut out = Vec::new();
+                flate2::read::DeflateDecoder::new(raw).take(budget).read_to_end(&mut out).ok()?;
+                String::from_utf8_lossy(&out).into_owned()
             }
             _ => continue,
         };
+        budget = budget.saturating_sub(xml.len() as u64);
         parts.push((name, xml));
+        if budget == 0 {
+            break;
+        }
     }
     Some(parts)
 }

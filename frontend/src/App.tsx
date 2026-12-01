@@ -468,6 +468,8 @@ function DocumentsPage(props: PageProps) {
       drawerEntry.current = false;
       if (window.history.state?.vaultFile) window.history.back();
     }
+    // A note about a change belongs to the panel it was shown in.
+    if (!selected) setNotice(null);
   }, [selected]);
   useEffect(() => {
     const onPop = () => {
@@ -643,6 +645,7 @@ function DocumentsPage(props: PageProps) {
     const state = made?.state;
     const covered = rules.some(
       (rule) =>
+        (!rule.clientId || rule.clientId === client.id) &&
         rule.field === 'vendor' &&
         rule.operator === 'contains' &&
         rule.folderSlug === doc.folderSlug &&
@@ -1024,6 +1027,8 @@ function DocumentsPage(props: PageProps) {
     props.confirmDelete(doc, async () => {
       try {
         await deleteDocument(doc.id);
+        if (lastChange.current?.id === doc.id) lastChange.current = null;
+        setNotice(null);
         setSelected(null);
         setRun((current) => (current ? { ...current, filed: current.filed.filter((item) => item.id !== doc.id) } : current));
         reload();

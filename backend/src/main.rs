@@ -1054,6 +1054,15 @@ async fn document_text(State(state): State<AppState>, Path(id): Path<Uuid>) -> R
     Ok(([(header::CONTENT_TYPE, "text/plain; charset=utf-8")], text).into_response())
 }
 
+/// Read a file's words on a blocking thread: PDF and spreadsheet parsing is
+/// CPU work and must not hold up the requests sharing the async threads.
+async fn read_text(filename: &str, bytes: &[u8]) -> String {
+    let (name, data) = (filename.to_string(), bytes.to_vec());
+    tokio::task::spawn_blocking(move || ingest::text_from_bytes(&name, &data))
+        .await
+        .unwrap_or_default()
+}
+
 async fn apply_rules(
     State(state): State<AppState>,
     Path(client_id): Path<Uuid>,
@@ -1075,7 +1084,10 @@ async fn apply_rules(
         let Some(rule) = rules::first_match(&rules, client_id, &doc) else {
             continue;
         };
-        if row.folder_slug == rule.folder_slug && (row.classifier != "rule" || row.rule_id == Some(rule.id)) {
+        // Nothing would change: same folder, and either a person decided it,
+        // this rule already did, or nothing is waiting to be checked.
+        let same = row.folder_slug == rule.folder_slug;
+        if same && (row.classifier == "manual" || (row.classifier == "rule" && row.rule_id == Some(rule.id)) || !row.needs_review) {
             continue;
         }
         if row.classifier == "manual" && row.detail.as_deref() != Some("Confirmed by a preparer") {
@@ -1192,7 +1204,8 @@ async fn restore_decision(
             model = $9,
             belongs_noul = $10,
             probabilities = $11,
-            previous = NULL,
+            -- Back to a hand move: that move's own "Vault had filed it in" still holds.
+            previous = CASE WHEN $3 = 'manual' THEN previous ELSE NULL END,
             sorted_at = CASE WHEN $2 = 'inbox' THEN NULL ELSE COALESCE(sorted_at, now()) END
         WHERE id = $1 AND classifier <> 'sorting'
         RETURNING *
@@ -1272,7 +1285,7 @@ async fn store_classified(
     rules: &[Rule],
     allow_jev: bool,
 ) -> Result<DocumentDto, AppError> {
-    let text = ingest::text_from_bytes(filename, bytes);
+    let text = read_text(filename, bytes).await;
     let doc = extract::analyze(filename, &text);
     let ruled = rules::first_match(rules, client_id, &doc).is_some();
     let (ai, note) = if allow_jev && !ruled {
@@ -1320,7 +1333,7 @@ async fn store_pending(
     bytes: &[u8],
     origin: &str,
 ) -> Result<DocumentDto, AppError> {
-    let text = ingest::text_from_bytes(filename, bytes);
+    let text = read_text(filename, bytes).await;
     let doc = extract::analyze(filename, &text);
     let decision = decide::pending(&doc);
     let id = Uuid::new_v4();
