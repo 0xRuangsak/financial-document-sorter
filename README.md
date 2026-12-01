@@ -2,7 +2,7 @@
 
 Vault sorts a client's year-end documents into the folders a preparer actually works from, then lets that preparer search the same pile. It is a Paypers pitch slice for an accounting firm, not a second ledger and not a practice-management suite.
 
-The demo firm is **Northline Ledger**. The three clients are fictional: **Pepoer Studio** (Ploy), **Harbor Bakehouse**, and **Lumen Clinic**. Nothing in the sample files is a real person or a real business.
+The demo firm is **Northline Ledger**. The three clients are fictional: **Paypers Studio** (Ploy), **Harbor Bakehouse**, and **Lumen Clinic**. Nothing in the sample files is a real person or a real business.
 
 ## Run it
 
@@ -15,9 +15,9 @@ cp .env.example .env
 make up
 ```
 
-`make up` is `docker compose up --build`. The app is at <http://localhost:8080>. Postgres, the Rust API, and the web app start together. Migrations run on API boot. The first boot seeds the firm, eight already-sorted files for Harbor and Lumen, and three firm-wide rules. Pepoer Studio starts empty on purpose.
+`make up` is `docker compose up --build`. The app is at <http://localhost:8080>. Postgres, the Rust API, and the web app start together. Migrations run on API boot. The first boot seeds the firm, eight already-sorted files for Harbor and Lumen, and three firm-wide rules. Paypers Studio starts empty on purpose.
 
-In the app, stay on Pepoer Studio and press **Sort the year-end pile**. Nine files file one by one. Staples goes to Expenses because a rule says so. The W-2 and the payroll register do too. The coffee photo goes to Jev when the key works.
+In the app, stay on Paypers Studio and press **Sort the year-end pile**. Nine files file one by one. Staples goes to Expenses because a rule says so. The W-2 and the payroll register do too. The coffee photo goes to Jev when the key works.
 
 Reset the database and uploaded files:
 
@@ -66,7 +66,7 @@ Text comes from the PDF text layer, from plain text and CSV, and from a `vault-t
 - **Eight folders**, split so an invoice (asks to be paid) is not a receipt (already paid), and Expenses is where a firm rule can send a receipt it does not want left in Receipts. Staples is that example.
 - **Rules beat the model on purpose.** Skipping the API call is the feature, not a shortcut. The detail line says which rule fired.
 - **Astryx for the controls, Paypers for the color.** Buttons, inputs, cards, headings, and badges are Astryx (`@astryxdesign/core` 0.7.17, neutral theme, Tailwind v4 bridge). Color, type, and shadow follow `DESIGN.md` in [paypers-ai/paypers-landing](https://github.com/paypers-ai/paypers-landing): indigo `#444fbf`, link `#303994`, income green `#43a824` only on money in, IBM Plex Sans Thai, blue-tinted shadow, no gray drop shadow, no decorative emoji.
-- **Demo names** stay inside the Paypers fiction where it exists (Pepoer, Ploy) and use Harbor Bakehouse, Lumen Clinic, and Mira Chen elsewhere. No Acme, no John Doe.
+- **Demo names** use Paypers Studio (Ploy) for the year-end pile, plus Harbor Bakehouse, Lumen Clinic, and Mira Chen. No Acme, no John Doe.
 - **Jev key** lives in gitignored `.env`. `.env.example` has a placeholder. Compose reads `.env`. A placeholder or a blank key turns Jev off.
 - **Postgres** is the only database. Schema is `backend/migrations`, applied by the API on boot.
 

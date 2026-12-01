@@ -146,8 +146,8 @@ DOCS = {
         "Total: $2,110.33",
         "Date: 2025-11-30",
     ],
-    "inbox/pepoer-retainer-deposit.pdf": [
-        "Pepoer Studio",
+    "inbox/paypers-retainer-deposit.pdf": [
+        "Paypers Studio",
         "Payment received",
         "Payer: Northwind Gallery",
         "Retainer received for brand work",
@@ -168,7 +168,7 @@ DOCS = {
         "Paid by Visa ending 4242",
     ],
     "inbox/first-national-checking-dec.pdf": [
-        "Pepoer Studio",
+        "Paypers Studio",
         "First National Bank",
         "Bank statement",
         "Checking account 7781",
@@ -178,7 +178,7 @@ DOCS = {
         "Date: 2025-12-31",
     ],
     "inbox/payroll-register-nov.pdf": [
-        "Pepoer Studio",
+        "Paypers Studio",
         "Payroll register",
         "Pay period: November 1-30, 2025",
         "Employee: Ploy",
@@ -188,7 +188,7 @@ DOCS = {
     ],
     "inbox/issued-invoice-1044.pdf": [
         "INVOICE",
-        "Pepoer Studio",
+        "Paypers Studio",
         "Invoice 1044",
         "Bill to: Harbor Bakehouse",
         "Brand illustrations",
@@ -199,7 +199,7 @@ DOCS = {
     "inbox/form-w2-2025.pdf": [
         "Form W-2 Wage and Tax Statement",
         "Tax year 2025",
-        "Employer: Pepoer Studio",
+        "Employer: Paypers Studio",
         "Employee: Ploy",
         "Wages: $57,600.00",
         "Federal income tax withheld: $6,200.00",
@@ -234,7 +234,7 @@ def main() -> None:
         encoding="utf-8",
     )
     # Not a spreadsheet. The app should file it without refusing the upload.
-    (ROOT / "inbox" / "pepoer-floorplan.xlsx").write_bytes(
+    (ROOT / "inbox" / "paypers-floorplan.xlsx").write_bytes(
         b"PK\x03\x04demo floor plan export, not a financial workbook"
     )
     print(f"wrote samples under {ROOT}")

@@ -1,8 +1,8 @@
 {
   "clients": [
     {
-      "code": "pepoer",
-      "name": "Pepoer Studio",
+      "code": "paypers",
+      "name": "Paypers Studio",
       "preparer": "Ploy",
       "taxYear": 2025
     },

@@ -521,7 +521,7 @@ async fn pile_info(
     let client = ensure_client(&state.db, client_id).await?;
     let dir = state.samples_dir.join("inbox");
     let mut files = Vec::new();
-    if client.code == "pepoer" {
+    if client.code == "paypers" {
         if let Ok(mut rd) = tokio::fs::read_dir(&dir).await {
             while let Ok(Some(entry)) = rd.next_entry().await {
                 let name = entry.file_name().to_string_lossy().to_string();
@@ -584,9 +584,9 @@ async fn run_pile(
     tx: &tokio::sync::mpsc::Sender<Event>,
 ) -> Result<(), AppError> {
     let client = ensure_client(&state.db, client_id).await?;
-    if client.code != "pepoer" {
+    if client.code != "paypers" {
         return Err(AppError::BadRequest(
-            "The sample year-end pile belongs to Pepoer Studio".into(),
+            "The sample year-end pile belongs to Paypers Studio".into(),
         ));
     }
     let old = sqlx::query_as::<_, (Uuid, String)>(

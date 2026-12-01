@@ -81,8 +81,8 @@ export function App() {
         setFolders(taxonomy.folders);
         setClients(loadedClients);
         setRules(loadedRules);
-        const pepoer = loadedClients.find((item) => item.code === 'pepoer') ?? loadedClients[0];
-        if (pepoer) setClientId(pepoer.id);
+        const paypers = loadedClients.find((item) => item.code === 'paypers') ?? loadedClients[0];
+        if (paypers) setClientId(paypers.id);
       } catch (err) {
         setError(err instanceof Error ? err.message : 'Could not reach Vault');
       }
@@ -207,7 +207,7 @@ export function App() {
               onClick={() => fileRef.current?.click()}
               isDisabled={busy != null}
             />
-            {client?.code === 'pepoer' && (
+            {client?.code === 'paypers' && (
               <Button
                 label={busy === 'Sorting the pile' ? 'Sorting' : 'Sort the year-end pile'}
                 variant="primary"
@@ -413,7 +413,7 @@ export function App() {
                     {client?.name ?? 'Vault'}
                   </Heading>
                   <p className="text-[0.875rem] text-[#595959]">
-                    {client?.code === 'pepoer'
+                    {client?.code === 'paypers'
                       ? `Year-end pile holds ${pileCount} files. Sort them into these folders.`
                       : 'Already sorted for this client. Search or open a folder.'}
                   </p>
@@ -432,7 +432,7 @@ export function App() {
                 <div className="rounded-[14px] border border-[#d9def7] bg-[#444fbf]/5 px-5 py-8">
                   <p className="font-semibold text-[#141414]">Nothing in this view yet.</p>
                   <p className="mt-1 max-w-[62ch] text-[#434343]">
-                    Drop PDFs and images here, or sort the Pepoer Studio pile. Rules run first.
+                    Drop PDFs and images here, or sort the Paypers Studio pile. Rules run first.
                     Jev classifies what the rules do not claim. Keywords file the document if Jev
                     cannot be reached.
                   </p>
