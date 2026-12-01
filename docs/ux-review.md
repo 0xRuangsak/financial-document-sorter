@@ -38,6 +38,7 @@ The old deck put two or three paragraphs on most of its 12 slides and a four-col
 
 ## Checked, and what is left
 
-- `cargo test`: 25 pass. `tsc` and `vite build` pass. `npx astryx doctor --built frontend`: no failures. It still warns about Tailwind classes, which this project uses on purpose for layout, with token-backed values only.
+- `cargo test`: 26 pass. `tsc` and `vite build` pass. `npx astryx doctor --built frontend`: no failures. It still warns about Tailwind classes, which this project uses on purpose for layout, with token-backed values only.
 - `make up` was run against the real compose file: every printed link answers, a sort streams through nginx, and Ctrl+C (also pressed twice and three times) leaves no container, volume, or network behind.
-- Open: Undo after a move puts the file back but labels it "moved by you". The PDF preview depends on the browser's built-in viewer. The JavaScript bundle is still one large file.
+- A second, independent review of the diff found seven bugs (among them Undo clearing the review flag, a sent-back file vanishing from the pile, `make up` exiting 0 after a failure, and uploads served inline on the app's origin). All are fixed and covered by the browser checks or a test.
+- Open: the PDF preview depends on the browser's built-in viewer. The JavaScript bundle is still one large file.

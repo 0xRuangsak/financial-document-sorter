@@ -215,6 +215,22 @@ struct MoveBody {
     folder_slug: String,
 }
 
+/// A document's earlier filing, sent back by Undo.
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct RestoreBody {
+    folder_slug: String,
+    classifier: String,
+    confidence: f32,
+    needs_review: bool,
+    rule_id: Option<Uuid>,
+    rule_name: Option<String>,
+    detail: Option<String>,
+    model: Option<String>,
+    belongs_noul: Option<f32>,
+    probabilities: Option<Value>,
+}
+
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
 struct NewRuleBody {
@@ -338,6 +354,7 @@ async fn main() {
             axum::routing::patch(move_document).delete(delete_document),
         )
         .route("/api/documents/:id/file", get(download))
+        .route("/api/documents/:id/decision", axum::routing::put(restore_decision))
         .layer(DefaultBodyLimit::max(40 * 1024 * 1024))
         .layer(CorsLayer::permissive())
         .layer(TraceLayer::new_for_http())
@@ -586,15 +603,26 @@ async fn sort_inbox(
     ensure_client(&state.db, client_id).await?;
     let (tx, rx) = tokio::sync::mpsc::channel::<Event>(16);
     tokio::spawn(async move {
-        if let Err(err) = run_sort(&state, client_id, &tx).await {
-            let message = match err {
-                AppError::BadRequest(message) => message,
-                _ => "The inbox could not be sorted. Try again.".into(),
-            };
-            let _ = tx
-                .send(Event::default().event("error").data(message))
+        let worker_state = state.clone();
+        let worker_tx = tx.clone();
+        let worker = tokio::spawn(async move { run_sort(&worker_state, client_id, &worker_tx).await });
+        let message = match worker.await {
+            Ok(Ok(())) => return,
+            Ok(Err(AppError::BadRequest(message))) => message,
+            Ok(Err(_)) => "The inbox could not be sorted. Try again.".to_string(),
+            Err(err) => {
+                // The worker panicked: hand back whatever it had claimed.
+                tracing::error!(error = %err, "sort worker stopped");
+                let _ = sqlx::query(
+                    "UPDATE documents SET classifier = 'pending' WHERE client_id = $1 AND classifier = 'sorting'",
+                )
+                .bind(client_id)
+                .execute(&state.db)
                 .await;
-        }
+                "The sort stopped part way. Files not sorted are still in the inbox.".to_string()
+            }
+        };
+        let _ = tx.send(Event::default().event("error").data(message)).await;
     });
     let stream = ReceiverStream::new(rx).map(Ok::<_, std::convert::Infallible>);
     let mut response = Sse::new(stream)
@@ -645,7 +673,9 @@ async fn run_sort(
             continue;
         };
         let saved = match classify_waiting(state, client_id, &row, &rules).await {
-            Ok(saved) => saved,
+            Ok(Some(saved)) => saved,
+            // Someone moved or deleted it while it was being read: theirs wins.
+            Ok(None) => continue,
             Err(err) => {
                 let _ = sqlx::query("UPDATE documents SET classifier = 'pending' WHERE id = $1")
                     .bind(id)
@@ -686,7 +716,7 @@ async fn classify_waiting(
     client_id: Uuid,
     row: &DocumentRow,
     rules: &[Rule],
-) -> Result<DocumentRow, AppError> {
+) -> Result<Option<DocumentRow>, AppError> {
     let doc = extract::analyze(&row.filename, &row.text_content);
     let ruled = rules::first_match(rules, client_id, &doc).is_some();
     let (ai, note) = if ruled {
@@ -841,6 +871,57 @@ async fn move_document(
     Ok(Json(document_dto(&row)))
 }
 
+/// Undo a move: put a document back exactly as it was filed, review flag and
+/// reason included, rather than marking the way back as another manual move.
+async fn restore_decision(
+    State(state): State<AppState>,
+    Path(id): Path<Uuid>,
+    Json(body): Json<RestoreBody>,
+) -> Result<Json<DocumentDto>, AppError> {
+    let source = decide::Source::parse(&body.classifier)
+        .ok_or_else(|| AppError::BadRequest("Unknown classifier".into()))?;
+    let waiting = body.folder_slug == taxonomy::INBOX;
+    if !taxonomy::is_listable(&body.folder_slug) || waiting != (source == decide::Source::Pending) {
+        return Err(AppError::BadRequest("That folder and classifier do not go together".into()));
+    }
+    if !(0.0..=1.0).contains(&body.confidence) {
+        return Err(AppError::BadRequest("Confidence must be between 0 and 1".into()));
+    }
+    let row = sqlx::query_as::<_, DocumentRow>(
+        r#"
+        UPDATE documents
+        SET folder_slug = $2,
+            classifier = $3,
+            confidence = $4,
+            needs_review = $5,
+            rule_id = $6,
+            rule_name = $7,
+            detail = $8,
+            model = $9,
+            belongs_noul = $10,
+            probabilities = $11,
+            sorted_at = CASE WHEN $2 = 'inbox' THEN NULL ELSE COALESCE(sorted_at, now()) END
+        WHERE id = $1 AND classifier <> 'sorting'
+        RETURNING *
+        "#,
+    )
+    .bind(id)
+    .bind(&body.folder_slug)
+    .bind(source.as_str())
+    .bind(body.confidence)
+    .bind(body.needs_review && !waiting)
+    .bind(body.rule_id)
+    .bind(&body.rule_name)
+    .bind(&body.detail)
+    .bind(&body.model)
+    .bind(body.belongs_noul)
+    .bind(&body.probabilities)
+    .fetch_optional(&state.db)
+    .await?
+    .ok_or(AppError::NotFound)?;
+    Ok(Json(document_dto(&row)))
+}
+
 async fn delete_document(
     State(state): State<AppState>,
     Path(id): Path<Uuid>,
@@ -866,17 +947,27 @@ async fn download(
     .await?
     .ok_or(AppError::NotFound)?;
     let bytes = tokio::fs::read(&row.0).await.map_err(|_| AppError::NotFound)?;
-    Ok((
-        [
-            (header::CONTENT_TYPE, row.1),
-            (
-                header::CONTENT_DISPOSITION,
-                "inline".into(),
-            ),
-        ],
-        bytes,
-    )
-        .into_response())
+    // Only types a browser shows without running anything open in the tab.
+    // Everything else (HTML, SVG, scripts, office files) downloads, and the
+    // sandbox policy stops any script in it if a browser renders it anyway.
+    let inline = ingest::safe_inline(&row.1);
+    let mut response = bytes.into_response();
+    let headers = response.headers_mut();
+    let content_type = if inline { row.1.as_str() } else { "application/octet-stream" };
+    headers.insert(
+        header::CONTENT_TYPE,
+        header::HeaderValue::from_str(content_type)
+            .unwrap_or(header::HeaderValue::from_static("application/octet-stream")),
+    );
+    headers.insert(
+        header::CONTENT_DISPOSITION,
+        header::HeaderValue::from_static(if inline { "inline" } else { "attachment" }),
+    );
+    headers.insert(header::X_CONTENT_TYPE_OPTIONS, header::HeaderValue::from_static("nosniff"));
+    if !inline {
+        headers.insert(header::CONTENT_SECURITY_POLICY, header::HeaderValue::from_static("sandbox"));
+    }
+    Ok(response)
 }
 
 async fn store_classified(
@@ -1037,8 +1128,9 @@ async fn insert_document(
     Ok(row)
 }
 
-/// File a claimed inbox document with everything the decision carries.
-async fn file_document(db: &PgPool, id: Uuid, decision: &Decision) -> Result<DocumentRow, AppError> {
+/// File a claimed inbox document with everything the decision carries. Returns
+/// None when the claim is gone because the file was moved or deleted meanwhile.
+async fn file_document(db: &PgPool, id: Uuid, decision: &Decision) -> Result<Option<DocumentRow>, AppError> {
     let row = sqlx::query_as::<_, DocumentRow>(
         r#"
         UPDATE documents
@@ -1056,7 +1148,7 @@ async fn file_document(db: &PgPool, id: Uuid, decision: &Decision) -> Result<Doc
             model = $13,
             probabilities = $14,
             sorted_at = now()
-        WHERE id = $1
+        WHERE id = $1 AND classifier = 'sorting'
         RETURNING *
         "#,
     )
@@ -1075,8 +1167,7 @@ async fn file_document(db: &PgPool, id: Uuid, decision: &Decision) -> Result<Doc
     .bind(&decision.model)
     .bind(&decision.probabilities)
     .fetch_optional(db)
-    .await?
-    .ok_or(AppError::NotFound)?;
+    .await?;
     Ok(row)
 }
 

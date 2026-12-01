@@ -21,8 +21,17 @@ export interface Route {
   view: View | null;
 }
 
+/** A hand-typed or cut-off link must not stop the page from loading. */
+function decode(part: string): string {
+  try {
+    return decodeURIComponent(part);
+  } catch {
+    return part;
+  }
+}
+
 export function parseRoute(hash: string): Route {
-  const parts = hash.replace(/^#\/?/, '').split('/').filter(Boolean).map(decodeURIComponent);
+  const parts = hash.replace(/^#\/?/, '').split('/').filter(Boolean).map(decode);
   if (parts[0] === 'rules') return { tab: 'rules', client: parts[1] ?? null, view: null };
   const [client = null, kind, arg] = parts;
   let view: View | null = null;

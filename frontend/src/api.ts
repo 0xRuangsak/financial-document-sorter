@@ -123,6 +123,25 @@ export function moveDocument(id: string, folderSlug: string) {
   });
 }
 
+/** Undo a move: put the document back exactly as it was filed. */
+export function restoreDocument(doc: DocumentRow) {
+  return api<DocumentRow>(`/api/documents/${doc.id}/decision`, {
+    method: 'PUT',
+    body: JSON.stringify({
+      folderSlug: doc.folderSlug,
+      classifier: doc.classifier,
+      confidence: doc.confidence,
+      needsReview: doc.needsReview,
+      ruleId: doc.ruleId,
+      ruleName: doc.ruleName,
+      detail: doc.detail,
+      model: doc.model,
+      belongsNoul: doc.belongsNoul,
+      probabilities: doc.probabilities,
+    }),
+  });
+}
+
 export function deleteDocument(id: string) {
   return api<void>(`/api/documents/${id}`, { method: 'DELETE' });
 }

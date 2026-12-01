@@ -70,7 +70,7 @@ cd frontend && npm ci && npm run dev
 - Folders, per client: Income, Expenses, Payroll, Bank Statements, Tax Forms, Invoices, Receipts, Other. Plus **Needs review** for anything filed without confidence.
 - Rules on the vendor, the file name, or the text (`contains`, or a regular expression with `matches the pattern`). Higher priority wins. A hit files the document and Jev is not called. A rule can also sit in the sidebar as a saved search.
 - Search one client's files by name, text, and vendor, inbox included.
-- Open a file to see why it is where it is, in one sentence. Change its folder and it moves at once, with Undo. Send it back to the inbox, or delete it after a confirmation.
+- Open a file to see why it is where it is, in one sentence. Change its folder and it moves at once. Undo puts it back exactly as it was, review flag included. Send it back to the inbox, or delete it after a confirmation.
 - A manual move sticks; **Re-run rules** will not overwrite it.
 - Confidence is shown as Sure, Fairly sure, or Unsure with the percentage. Under 0.72, or a low "does this fit one folder?" score paired with confidence under 0.90, the file is marked Needs review.
 - The address bar follows the page (`#/pepoer/folder/receipts`), so back, reload, and links work.
@@ -125,15 +125,15 @@ Text comes from the PDF text layer, from plain text and CSV, and from a `vault-t
 
 ## Tests
 
-`make test` runs 25 tests: rule priority, a rule outranking a confident Jev answer, keyword folders, money and date parsing, filename patterns, client-scoped rules, a broken regular expression, reading a PDF text layer, the inbox state, and that the shipped sample manifest parses and names a real pile. It does not call Jev and does not need Postgres.
+`make test` runs 26 tests: rule priority, a rule outranking a confident Jev answer, keyword folders, money and date parsing, filename patterns, client-scoped rules, a broken regular expression, reading a PDF text layer, the inbox state, which file types may open in the browser, and that the shipped sample manifest parses and names a real pile. It does not call Jev and does not need Postgres.
 
 ## Open issues
 
 - No login, no audit log beyond the classifier label, no multi-firm tenancy.
+- Uploaded HTML, SVG, and other types a browser could run download instead of opening; only PDFs, images, and plain text open in the tab.
 - No publish to Xero, QuickBooks, or Google Drive.
 - No true OCR for an arbitrary phone photo beyond what Jev can see, and TypeSafe still calls image input a prototype.
 - Vendor and total extraction only chooses among regex spans (or a vendor already stored). A photo with no text layer can file correctly and still have a blank vendor.
 - Re-run rules does not re-ask Jev. It only re-runs rules, and it leaves manual moves alone.
-- Undo after a move moves the file back and marks it as moved by you; the original classifier label is not restored.
 - English documents only.
 - The web bundle is one large JavaScript file. Fine for a local pitch, not a public launch.

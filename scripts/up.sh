@@ -64,7 +64,9 @@ cleanup() {
   done
   if [ "$left" = 0 ]; then
     echo "${BOLD}Clean.${RESET} Nothing from this run is left. Run ${BOLD}make up${RESET} to start fresh."
-    exit 0
+    # Ctrl+C is how you stop Vault, so it counts as success. A failure keeps its code.
+    if [ "$status" = 130 ]; then status=0; fi
+    exit "$status"
   fi
   echo "Some of Vault is still there (${left} containers, volumes, or networks). Run ${BOLD}make down${RESET} to finish." >&2
   exit 1
@@ -125,4 +127,12 @@ cat <<EOF
   ${DIM}API log follows.${RESET}
 EOF
 
-docker compose logs --follow --tail 0 --no-log-prefix api
+docker compose logs --follow --tail 0 --no-log-prefix api || true
+# The log stream ends on Ctrl+C or when the API stops by itself. Compose
+# handles Ctrl+C itself, so this shell may never see the signal; whether the
+# API is still running tells the two apart.
+if docker compose ps --status running --quiet api 2>/dev/null | grep -q .; then
+  exit 130
+fi
+echo "The API stopped on its own. Its last log lines are above." >&2
+exit 1

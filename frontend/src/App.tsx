@@ -22,6 +22,7 @@ import {
   getRules,
   getTaxonomy,
   moveDocument,
+  restoreDocument,
   restoreSamplePile,
   sortInbox,
   uploadFiles,
@@ -288,6 +289,21 @@ interface PageProps {
 
 const STAGGER_MS = 260;
 
+/** A sort in progress: the pile and counts as they were when it started. */
+type Run = SortRun & {
+  snapshot: DocumentRow[];
+  baseCounts: Record<string, number>;
+  baseReview: number;
+};
+
+/** Folder counts as of the files the run has shown so far. */
+function tally(run: Run): Record<string, number> {
+  const counts = { ...run.baseCounts };
+  counts[INBOX] = Math.max(0, (counts[INBOX] ?? 0) - run.filed.length);
+  for (const doc of run.filed) counts[doc.folderSlug] = (counts[doc.folderSlug] ?? 0) + 1;
+  return counts;
+}
+
 function DocumentsPage(props: PageProps) {
   const { client, folders, rules, view, aiOn, folderName, onView, refreshClients } = props;
   const toast = useToast();
@@ -297,7 +313,7 @@ function DocumentsPage(props: PageProps) {
   const [listError, setListError] = useState<string | null>(null);
   const [version, setVersion] = useState(0);
   const [selected, setSelected] = useState<DocumentRow | null>(null);
-  const [run, setRun] = useState<SortRun | null>(null);
+  const [run, setRun] = useState<Run | null>(null);
   const [busy, setBusy] = useState(false);
   const [dragging, setDragging] = useState(false);
   const [bumped, setBumped] = useState<string | null>(null);
@@ -311,25 +327,31 @@ function DocumentsPage(props: PageProps) {
   const searching = debounced.trim().length > 0;
   const reload = () => setVersion((v) => v + 1);
 
+  const params = useMemo(
+    () =>
+      searching
+        ? { q: debounced.trim() }
+        : view.kind === 'inbox'
+          ? { folder: INBOX }
+          : view.kind === 'folder'
+            ? { folder: view.slug }
+            : view.kind === 'review'
+              ? { review: true }
+              : view.kind === 'saved'
+                ? { rule: view.ruleId }
+                : {},
+    [view, debounced, searching],
+  );
+  const paramsRef = useRef(params);
+  paramsRef.current = params;
+
   useEffect(() => {
     const handle = window.setTimeout(() => setDebounced(query), 200);
     return () => window.clearTimeout(handle);
   }, [query]);
 
   useEffect(() => {
-    if (sortingRef.current) return;
     let cancelled = false;
-    const params = searching
-      ? { q: debounced.trim() }
-      : view.kind === 'inbox'
-        ? { folder: INBOX }
-        : view.kind === 'folder'
-          ? { folder: view.slug }
-          : view.kind === 'review'
-            ? { review: true }
-            : view.kind === 'saved'
-              ? { rule: view.ruleId }
-              : {};
     getDocuments(client.id, params)
       .then((result) => {
         if (cancelled) return;
@@ -342,7 +364,7 @@ function DocumentsPage(props: PageProps) {
     return () => {
       cancelled = true;
     };
-  }, [client.id, view, debounced, searching, version]);
+  }, [client.id, params, version]);
 
   useEffect(
     () => () => {
@@ -351,11 +373,20 @@ function DocumentsPage(props: PageProps) {
     [],
   );
 
-  const counts = list?.counts ?? {};
-  const reviewCount = list?.reviewCount ?? client.reviewCount;
+  // While a sort plays, the pile and the counts come from the run itself, so
+  // they move one file at a time whatever the server has already finished.
+  const running = run?.running ?? false;
+  const counts = run && running ? tally(run) : list?.counts ?? {};
+  const reviewCount =
+    run && running ? run.baseReview + run.filed.filter((doc) => doc.needsReview).length : list?.reviewCount ?? client.reviewCount;
   const inboxCount = counts[INBOX] ?? client.inboxCount;
   const docs = list?.documents ?? [];
-  const waiting = view.kind === 'inbox' && !searching ? docs.filter((doc) => doc.folderSlug === INBOX && !run?.filed.some((f) => f.id === doc.id)) : [];
+  const waiting =
+    view.kind !== 'inbox' || searching
+      ? []
+      : run && running
+        ? run.snapshot.filter((doc) => !run.filed.some((item) => item.id === doc.id))
+        : docs.filter((doc) => doc.folderSlug === INBOX);
   const filedDocs = view.kind === 'all' && !searching ? docs.filter((doc) => doc.folderSlug !== INBOX) : docs;
 
   function bump(slug: string) {
@@ -363,47 +394,36 @@ function DocumentsPage(props: PageProps) {
     window.requestAnimationFrame(() => setBumped(slug));
   }
 
+  async function finishSort(error?: string) {
+    try {
+      // Load the real state before the run lets go of the pile, so nothing flickers back.
+      setList(await getDocuments(client.id, paramsRef.current));
+    } catch {
+      reload();
+    }
+    sortingRef.current = false;
+    setRun((current) => (current ? { ...current, running: false } : current));
+    setBusy(false);
+    void refreshClients();
+    if (error) toast({ body: error, type: 'error' });
+  }
+
   function applyEvent(event: string, data: string) {
     if (event === 'filed') {
       const doc = JSON.parse(data) as DocumentRow;
-      setRun((current) =>
-        current ? { ...current, leaving: [...current.leaving, doc.id] } : current,
-      );
+      setRun((current) => (current ? { ...current, leaving: [...current.leaving, doc.id] } : current));
       window.setTimeout(() => {
         setRun((current) =>
           current
             ? { ...current, leaving: current.leaving.filter((id) => id !== doc.id), filed: [doc, ...current.filed] }
             : current,
         );
-        setList((current) =>
-          current
-            ? {
-                ...current,
-                counts: {
-                  ...current.counts,
-                  [INBOX]: Math.max(0, (current.counts[INBOX] ?? 1) - 1),
-                  [doc.folderSlug]: (current.counts[doc.folderSlug] ?? 0) + 1,
-                },
-                reviewCount: current.reviewCount + (doc.needsReview ? 1 : 0),
-              }
-            : current,
-        );
         bump(doc.folderSlug);
       }, 300);
     } else if (event === 'done') {
-      window.setTimeout(() => {
-        sortingRef.current = false;
-        setRun((current) => (current ? { ...current, running: false } : current));
-        setBusy(false);
-        void refreshClients();
-        reload();
-      }, 320);
+      window.setTimeout(() => void finishSort(), 320);
     } else if (event === 'error') {
-      sortingRef.current = false;
-      setRun((current) => (current ? { ...current, running: false } : current));
-      setBusy(false);
-      toast({ body: data, type: 'error' });
-      reload();
+      window.setTimeout(() => void finishSort(data), 320);
     }
   }
 
@@ -420,25 +440,39 @@ function DocumentsPage(props: PageProps) {
     if (busy) return;
     setBusy(true);
     setQuery('');
+    let inbox: DocumentList;
     try {
-      // Show the pile first, then file it, so the room sees it leave.
-      const inbox = await getDocuments(client.id, { folder: INBOX });
-      sortingRef.current = true;
-      setList(inbox);
-      setRun({ total: inbox.documents.length, filed: [], leaving: [], running: true });
-      if (view.kind !== 'inbox') onView({ kind: 'inbox' });
-      queueRef.current = [];
-      if (!timerRef.current) timerRef.current = window.setInterval(drain, STAGGER_MS);
+      inbox = await getDocuments(client.id, { folder: INBOX });
+    } catch (err) {
+      setBusy(false);
+      toast({ body: message(err, 'The inbox did not load, so nothing was sorted.'), type: 'error' });
+      return;
+    }
+    // Show the pile first, then file it, so the room sees each paper leave.
+    sortingRef.current = true;
+    setRun({
+      total: inbox.documents.length,
+      snapshot: inbox.documents,
+      baseCounts: inbox.counts,
+      baseReview: inbox.reviewCount,
+      filed: [],
+      leaving: [],
+      running: true,
+    });
+    if (view.kind !== 'inbox') onView({ kind: 'inbox' });
+    queueRef.current = [];
+    if (!timerRef.current) timerRef.current = window.setInterval(drain, STAGGER_MS);
+    let ended = false;
+    const stopped = 'The sort stopped before it finished. Files not sorted yet are still in the inbox.';
+    try {
       await sortInbox(client.id, (event, data) => {
         if (event === 'start') return;
+        if (event === 'done' || event === 'error') ended = true;
         queueRef.current.push({ event, data });
       });
+      if (!ended) queueRef.current.push({ event: 'error', data: stopped });
     } catch (err) {
-      sortingRef.current = false;
-      setBusy(false);
-      setRun((current) => (current ? { ...current, running: false } : current));
-      toast({ body: message(err, 'The inbox was not sorted.'), type: 'error' });
-      reload();
+      if (!ended) queueRef.current.push({ event: 'error', data: message(err, stopped) });
     }
   }
 
@@ -477,31 +511,44 @@ function DocumentsPage(props: PageProps) {
     }
   }
 
+  /** Keep the "Just sorted" list in step with a file that moved. */
+  function track(doc: DocumentRow) {
+    setRun((current) =>
+      current
+        ? {
+            ...current,
+            filed:
+              doc.folderSlug === INBOX
+                ? current.filed.filter((item) => item.id !== doc.id)
+                : current.filed.map((item) => (item.id === doc.id ? doc : item)),
+          }
+        : current,
+    );
+  }
+
+  async function onUndo(previous: DocumentRow) {
+    try {
+      const back = await restoreDocument(previous);
+      setSelected((current) => (current?.id === back.id ? back : current));
+      track(back);
+      reload();
+      void refreshClients();
+      toast({ body: back.folderSlug === INBOX ? `${back.filename} is back in the inbox.` : `${back.filename} is back in ${folderName(back.folderSlug)}.` });
+    } catch (err) {
+      toast({ body: message(err, 'Undo did not work. The file stays where you moved it.'), type: 'error' });
+    }
+  }
+
   async function onMove(doc: DocumentRow, slug: string) {
     try {
       const moved = await moveDocument(doc.id, slug);
       setSelected(moved);
-      setRun((current) =>
-        current ? { ...current, filed: current.filed.map((item) => (item.id === moved.id ? moved : item)) } : current,
-      );
+      track(moved);
       reload();
       void refreshClients();
-      const from = doc.folderSlug;
       toast({
         body: slug === INBOX ? `Sent ${doc.filename} back to the inbox.` : `Moved to ${folderName(slug)}.`,
-        endContent: (
-          <Button
-            label="Undo"
-            size="sm"
-            variant="ghost"
-            onClick={async () => {
-              const back = await moveDocument(doc.id, from);
-              setSelected((current) => (current?.id === back.id ? back : current));
-              reload();
-              void refreshClients();
-            }}
-          />
-        ),
+        endContent: <Button label="Undo" size="sm" variant="ghost" onClick={() => void onUndo(doc)} />,
       });
     } catch (err) {
       toast({ body: message(err, 'The file did not move.'), type: 'error' });
