@@ -67,6 +67,10 @@ export interface DocumentList {
   documents: DocumentRow[];
   counts: Record<string, number>;
   reviewCount: number;
+  /** Files a preparer moved or checked by hand. */
+  changedCount: number;
+  /** No file matched every word exactly, so these forgive a typo. */
+  closeMatches: boolean;
 }
 
 export interface Rule {
@@ -117,13 +121,14 @@ export function getRules() {
 
 export function getDocuments(
   clientId: string,
-  params: { q?: string; folder?: string; rule?: string; review?: boolean },
+  params: { q?: string; folder?: string; rule?: string; review?: boolean; changed?: boolean },
 ) {
   const search = new URLSearchParams();
   if (params.q) search.set('q', params.q);
   if (params.folder) search.set('folder', params.folder);
   if (params.rule) search.set('rule', params.rule);
   if (params.review) search.set('review', 'true');
+  if (params.changed) search.set('changed', 'true');
   const qs = search.toString();
   return api<DocumentList>(`/api/clients/${clientId}/documents${qs ? `?${qs}` : ''}`);
 }
@@ -133,6 +138,8 @@ export interface UploadResult {
   /** Files the client had already sent; not added again. */
   duplicates: { filename: string; existingFilename: string; folderSlug: string | null }[];
   rejected: { filename: string; reason: string }[];
+  /** Added, but the same file is already in another client. */
+  alsoIn: { id: string; filename: string; clientName: string }[];
 }
 
 export function uploadFiles(clientId: string, files: File[]) {
@@ -143,7 +150,7 @@ export function uploadFiles(clientId: string, files: File[]) {
 
 /** Search every client's files. */
 export function searchFirm(q: string) {
-  return api<{ documents: DocumentRow[] }>(`/api/search?q=${encodeURIComponent(q)}`);
+  return api<{ documents: DocumentRow[]; closeMatches: boolean }>(`/api/search?q=${encodeURIComponent(q)}`);
 }
 
 export function moveDocument(id: string, folderSlug: string) {

@@ -210,6 +210,8 @@ struct DocQuery {
     folder: Option<String>,
     rule: Option<Uuid>,
     review: Option<bool>,
+    /// Only files a preparer moved or checked by hand, newest first.
+    changed: Option<bool>,
 }
 
 #[derive(Deserialize)]
@@ -549,29 +551,14 @@ async fn list_documents(
             return Err(AppError::BadRequest("Unknown folder".into()));
         }
     }
-    let like = query.q.as_deref().map(str::trim).filter(|q| !q.is_empty()).map(like_pattern);
-    let rows = sqlx::query_as::<_, DocumentRow>(
-        r#"
-        SELECT * FROM documents
-        WHERE client_id = $1
-          AND ($2::text IS NULL OR folder_slug = $2)
-          AND ($3::bool IS NULL OR needs_review = $3)
-          AND (
-            $4::text IS NULL
-            OR filename ILIKE $4 ESCAPE '\'
-            OR text_content ILIKE $4 ESCAPE '\'
-            OR COALESCE(vendor, '') ILIKE $4 ESCAPE '\'
-          )
-        ORDER BY COALESCE(sorted_at, created_at) DESC, filename
-        LIMIT 500
-        "#,
-    )
-    .bind(client_id)
-    .bind(&folder)
-    .bind(query.review)
-    .bind(&like)
-    .fetch_all(&state.db)
-    .await?;
+    let terms = SearchTerms::parse(query.q.as_deref());
+    let filter = Filter {
+        client_id: Some(client_id),
+        folder: folder.as_deref(),
+        review: query.review,
+        changed: query.changed,
+    };
+    let (rows, fuzzy) = search_documents(&state.db, &filter, &terms, 500).await?;
 
     let rows = if let Some(rule_id) = query.rule {
         let rules = load_rules(&state.db).await?;
@@ -591,10 +578,16 @@ async fn list_documents(
 
     let counts = folder_counts(&state.db, client_id).await?;
     let review = review_count(&state.db, client_id).await?;
+    let changed = sqlx::query_scalar::<_, i64>("SELECT COUNT(*) FROM documents WHERE client_id = $1 AND classifier = 'manual'")
+        .bind(client_id)
+        .fetch_one(&state.db)
+        .await?;
     Ok(Json(json!({
         "documents": rows.iter().map(document_dto).collect::<Vec<_>>(),
         "counts": counts,
         "reviewCount": review,
+        "changedCount": changed,
+        "closeMatches": fuzzy,
     })))
 }
 
@@ -610,6 +603,7 @@ async fn upload(
     let mut added = Vec::new();
     let mut duplicates = Vec::new();
     let mut rejected = Vec::new();
+    let mut also_in = Vec::new();
     let mut seen: Vec<(String, String)> = Vec::new();
     let mut count = 0usize;
     while let Some(field) = multipart
@@ -638,6 +632,10 @@ async fn upload(
             rejected.push(json!({ "filename": filename, "reason": "the file is larger than 12 MB" }));
             continue;
         }
+        if ingest::is_program(&filename, &bytes) {
+            rejected.push(json!({ "filename": filename, "reason": "it is a program, not a document" }));
+            continue;
+        }
         let hash = ingest::content_hash(&bytes);
         if let Some((_, earlier)) = seen.iter().find(|(h, _)| *h == hash) {
             duplicates.push(json!({ "filename": filename, "existingFilename": earlier, "folderSlug": null }));
@@ -654,7 +652,20 @@ async fn upload(
             duplicates.push(json!({ "filename": filename, "existingFilename": existing, "folderSlug": folder }));
             continue;
         }
+        // The same file in another client is allowed (two clients can share a
+        // statement) but it is often the wrong client, so say where it is.
+        let elsewhere = sqlx::query_scalar::<_, String>(
+            "SELECT c.name FROM documents d JOIN clients c ON c.id = d.client_id
+             WHERE d.content_sha256 = $1 AND d.client_id <> $2 LIMIT 1",
+        )
+        .bind(&hash)
+        .bind(client_id)
+        .fetch_optional(&state.db)
+        .await?;
         let dto = store_pending(&state, client_id, &filename, &bytes, "upload").await?;
+        if let Some(client_name) = elsewhere {
+            also_in.push(json!({ "id": dto.id, "filename": filename, "clientName": client_name }));
+        }
         seen.push((hash, filename));
         added.push(dto);
     }
@@ -665,6 +676,7 @@ async fn upload(
         "added": added,
         "duplicates": duplicates,
         "rejected": rejected,
+        "alsoIn": also_in,
     })))
 }
 
@@ -679,23 +691,144 @@ async fn search_firm(
     State(state): State<AppState>,
     Query(query): Query<SearchQuery>,
 ) -> Result<Json<Value>, AppError> {
-    let Some(like) = query.q.as_deref().map(str::trim).filter(|q| !q.is_empty()).map(like_pattern) else {
-        return Ok(Json(json!({ "documents": [] })));
-    };
+    let terms = SearchTerms::parse(query.q.as_deref());
+    if terms.is_empty() {
+        return Ok(Json(json!({ "documents": [], "closeMatches": false })));
+    }
+    let filter = Filter { client_id: None, folder: None, review: None, changed: None };
+    let (rows, fuzzy) = search_documents(&state.db, &filter, &terms, 100).await?;
+    Ok(Json(json!({
+        "documents": rows.iter().map(document_dto).collect::<Vec<_>>(),
+        "closeMatches": fuzzy,
+    })))
+}
+
+/// What a person typed in the search box, one entry per word. Every word has
+/// to match somewhere (file name, text, vendor or folder name), so "sysco
+/// invoice" finds harbor-sysco-invoice.pdf.
+struct SearchTerms {
+    words: Vec<String>,
+    /// The word again where a typo may be forgiven, else "" (never similar).
+    /// Numbers stay exact: a mistyped invoice number must not find another.
+    loose: Vec<String>,
+    patterns: Vec<String>,
+    /// Folder slugs whose name contains the word, comma-joined per word.
+    folders: Vec<String>,
+}
+
+impl SearchTerms {
+    fn parse(q: Option<&str>) -> Self {
+        let mut words: Vec<String> = Vec::new();
+        for word in q.unwrap_or("").split_whitespace().map(str::to_lowercase) {
+            if !words.contains(&word) && words.len() < 8 {
+                words.push(word);
+            }
+        }
+        let patterns = words.iter().map(|w| like_pattern(w)).collect();
+        let loose = words
+            .iter()
+            .map(|w| {
+                let letters = w.chars().filter(|c| c.is_alphabetic()).count();
+                if letters >= 4 && letters * 2 > w.chars().count() {
+                    w.clone()
+                } else {
+                    String::new()
+                }
+            })
+            .collect();
+        let folders = words
+            .iter()
+            .map(|w| {
+                if w.chars().count() < 3 {
+                    return String::new();
+                }
+                taxonomy::FOLDERS
+                    .iter()
+                    .filter(|f| f.name.to_lowercase().contains(w.as_str()))
+                    .map(|f| f.slug)
+                    .collect::<Vec<_>>()
+                    .join(",")
+            })
+            .collect();
+        SearchTerms { words, loose, patterns, folders }
+    }
+
+    fn is_empty(&self) -> bool {
+        self.words.is_empty()
+    }
+}
+
+/// Which files a list shows, before the search words narrow it.
+struct Filter<'a> {
+    client_id: Option<Uuid>,
+    folder: Option<&'a str>,
+    review: Option<bool>,
+    changed: Option<bool>,
+}
+
+/// Exact word-by-word search first. Only when that finds nothing, try again
+/// forgiving typos, and say so: the second value is true for close matches.
+async fn search_documents(
+    db: &PgPool,
+    filter: &Filter<'_>,
+    terms: &SearchTerms,
+    limit: i64,
+) -> Result<(Vec<DocumentRow>, bool), AppError> {
+    let exact = search_query(db, filter, terms, false, limit).await?;
+    if !exact.is_empty() || terms.is_empty() {
+        return Ok((exact, false));
+    }
+    let close = search_query(db, filter, terms, true, limit).await?;
+    let fuzzy = !close.is_empty();
+    Ok((close, fuzzy))
+}
+
+async fn search_query(
+    db: &PgPool,
+    filter: &Filter<'_>,
+    terms: &SearchTerms,
+    fuzzy: bool,
+    limit: i64,
+) -> Result<Vec<DocumentRow>, AppError> {
     let rows = sqlx::query_as::<_, DocumentRow>(
         r#"
-        SELECT * FROM documents
-        WHERE filename ILIKE $1 ESCAPE '\'
-           OR text_content ILIKE $1 ESCAPE '\'
-           OR COALESCE(vendor, '') ILIKE $1 ESCAPE '\'
-        ORDER BY COALESCE(sorted_at, created_at) DESC, filename
-        LIMIT 100
+        SELECT * FROM documents d
+        WHERE ($1::uuid IS NULL OR d.client_id = $1)
+          AND ($2::text IS NULL OR d.folder_slug = $2)
+          AND ($3::bool IS NULL OR d.needs_review = $3)
+          AND ($9::bool IS NULL OR (d.classifier = 'manual') = $9)
+          AND NOT EXISTS (
+            SELECT 1 FROM unnest($4::text[], $5::text[], $6::text[]) AS t(word, pat, folders)
+            WHERE NOT (
+              d.filename ILIKE t.pat ESCAPE '\'
+              OR d.text_content ILIKE t.pat ESCAPE '\'
+              OR COALESCE(d.vendor, '') ILIKE t.pat ESCAPE '\'
+              OR d.folder_slug = ANY(string_to_array(t.folders, ','))
+              OR ($7 AND word_similarity(t.word, lower(d.filename || ' ' || COALESCE(d.vendor, ''))) >= 0.3)
+            )
+          )
+        ORDER BY
+          CASE WHEN $7 THEN -(
+            SELECT COALESCE(sum(word_similarity(t.word, lower(d.filename || ' ' || COALESCE(d.vendor, '')))), 0)
+            FROM unnest($4::text[]) AS t(word)
+          ) ELSE 0 END,
+          COALESCE(d.sorted_at, d.created_at) DESC,
+          d.filename
+        LIMIT $8
         "#,
     )
-    .bind(&like)
-    .fetch_all(&state.db)
+    .bind(filter.client_id)
+    .bind(filter.folder)
+    .bind(filter.review)
+    .bind(&terms.loose)
+    .bind(&terms.patterns)
+    .bind(&terms.folders)
+    .bind(fuzzy)
+    .bind(limit)
+    .bind(filter.changed)
+    .fetch_all(db)
     .await?;
-    Ok(Json(json!({ "documents": rows.iter().map(document_dto).collect::<Vec<_>>() })))
+    Ok(rows)
 }
 
 /// Sort every file waiting in a client's inbox, streaming each one as it is
@@ -1176,7 +1309,7 @@ async fn ask_jev(
     doc: &DocText,
 ) -> (Option<vault_api::decide::AiAnswer>, Option<String>) {
     let Some(jev) = &state.jev else {
-        return (None, Some("AI sorting is off, so keywords decided.".into()));
+        return (None, Some("AI sorting is off, so Vault went by the words in the file.".into()));
     };
     let image = if is_image(filename, bytes) {
         Some(bytes)
@@ -1187,7 +1320,7 @@ async fn ask_jev(
         Ok(answer) => (Some(answer), None),
         Err(err) => {
             tracing::warn!(%filename, error = %err, "jev unavailable, using keywords");
-            (None, Some(err.to_string()))
+            (None, Some("The AI could not be reached, so Vault went by the words in the file.".into()))
         }
     }
 }

@@ -8,7 +8,7 @@ export function sortedBy(doc: DocumentRow): string {
     case 'jev':
       return 'AI';
     case 'keyword':
-      return 'Keywords';
+      return 'Words in the file';
     case 'manual':
       return 'You';
     case 'pending':
@@ -19,17 +19,31 @@ export function sortedBy(doc: DocumentRow): string {
   }
 }
 
+/** "going by the words in the file": how Vault made a choice, for a sentence. */
+export function howChosen(classifier: string): string {
+  switch (classifier) {
+    case 'rule':
+      return 'because of your rule';
+    case 'jev':
+      return 'on the AI’s reading';
+    case 'keyword':
+      return 'going by the words in the file';
+    default:
+      return 'by hand';
+  }
+}
+
 /** One sentence a preparer can read to see why a file is where it is. */
 export function reason(doc: DocumentRow, folder: string): string {
   switch (doc.classifier) {
     case 'rule':
-      return `The rule “${doc.ruleName ?? 'unnamed'}” matched, so it went to ${folder} without asking the AI.`;
+      return `Your rule “${doc.ruleName ?? 'unnamed'}” sent it to ${folder}.`;
     case 'jev': {
       const source = doc.detail.includes('image') ? 'the photo' : 'the text';
       return `The AI read ${source} and chose ${folder}.`;
     }
     case 'keyword':
-      return doc.detail || `Keywords put it in ${folder}.`;
+      return doc.detail || `The words in the file point to ${folder}.`;
     case 'manual':
       return doc.detail.startsWith('Confirmed') ? `You checked it and kept it in ${folder}.` : `You moved it to ${folder}.`;
     default:

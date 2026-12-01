@@ -86,9 +86,14 @@ export function RulesPage(props: Props) {
                     {ruleSentence(rule, folderName(rule.folderSlug))}
                   </Text>
                   {rule.operator === 'matches' && (
-                    <Text type="supporting" color="secondary" display="block" wordBreak="break-all">
-                      Pattern: {rule.pattern}
-                    </Text>
+                    <details className="text-sm text-secondary">
+                      <summary className="w-fit cursor-pointer rounded-sm outline-offset-2 focus-visible:outline-2 focus-visible:outline-accent">
+                        Show pattern
+                      </summary>
+                      <Text type="supporting" color="secondary" display="block" wordBreak="break-all" className="mt-1 font-mono">
+                        {rule.pattern}
+                      </Text>
+                    </details>
                   )}
                   <HStack gap={1.5} wrap="wrap">
                     <Token size="sm" label={rule.clientId ? `Only ${clientName(rule.clientId)}` : 'All clients'} />

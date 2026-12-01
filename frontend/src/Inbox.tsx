@@ -62,7 +62,7 @@ export function Inbox(props: Props) {
           <Heading level={2}>Inbox</Heading>
           <Text color="secondary" display="block">
             {sorting
-              ? `Sorting ${props.clientName}'s files. Rules go first${aiOn ? ', then the AI' : ''}, then keywords.`
+              ? `Sorting ${props.clientName}'s files. Your rules go first, then ${aiOn ? 'the AI reads each file' : 'Vault reads the words in each file'}.`
               : waiting.length > 0
                 ? `${plural(waiting.length, 'file')} waiting. Nothing is filed until you sort.`
                 : 'New files wait here until you sort them.'}

@@ -8,7 +8,7 @@ import { Text } from '@astryxdesign/core/Text';
 import { Token } from '@astryxdesign/core/Token';
 import { useEffect, useState, type ReactNode } from 'react';
 import { INBOX, fileUrl, formatMoney, type DocumentRow, type Folder } from './api';
-import { formatDate, isWaiting, percent, reason, sortedBy, sureness } from './labels';
+import { formatDate, howChosen, isWaiting, percent, reason, sureness } from './labels';
 
 /** "Always file this vendor here?" offered after a hand move. */
 export interface RuleOffer {
@@ -69,7 +69,7 @@ function Body(props: Props & { doc: DocumentRow }) {
     .slice(0, 3);
 
   return (
-    <VStack gap={5}>
+    <VStack gap={5} className="pb-24 md:pb-0">
       <HStack gap={3} vAlign="start" className="justify-between">
         <VStack gap={2} className="min-w-0">
           {reviewLeft != null && reviewLeft > 0 && (
@@ -116,6 +116,7 @@ function Body(props: Props & { doc: DocumentRow }) {
           onChange={(slug) => {
             if (slug && slug !== doc.folderSlug) onMove(doc, slug);
           }}
+          placement="below"
           width="100%"
         />
         {!doc.needsReview && (
@@ -126,7 +127,7 @@ function Body(props: Props & { doc: DocumentRow }) {
         {doc.previous && doc.previous.folderSlug !== doc.folderSlug && (
           <HStack gap={3} wrap="wrap" vAlign="center" className="justify-between rounded-lg border border-border px-3 py-2">
             <Text type="supporting" color="secondary">
-              Vault had filed it in {folderName(doc.previous.folderSlug)} ({sortedBy({ ...doc, classifier: doc.previous.classifier }).toLowerCase()}).
+              Vault had filed it in {folderName(doc.previous.folderSlug)}, {howChosen(doc.previous.classifier)}.
             </Text>
             <Button label={`Put it back in ${folderName(doc.previous.folderSlug)}`} size="sm" variant="ghost" onClick={() => props.onPutBack(doc)} />
           </HStack>

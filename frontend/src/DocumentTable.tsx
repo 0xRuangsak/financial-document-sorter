@@ -1,3 +1,4 @@
+import { Button } from '@astryxdesign/core/Button';
 import { useMediaQuery } from '@astryxdesign/core/hooks';
 import { VStack } from '@astryxdesign/core/Layout';
 import { Table, pixel, proportional, type TableColumn } from '@astryxdesign/core/Table';
@@ -12,12 +13,14 @@ interface Props {
   showFolder: boolean;
   folderName: (slug: string) => string;
   onOpen: (doc: DocumentRow) => void;
+  /** Set in Needs review: a one-click Keep on each flagged row. */
+  onKeep?: (doc: DocumentRow) => void;
   empty: ReactNode;
 }
 
 type Row = DocumentRow & Record<string, unknown>;
 
-export function DocumentTable({ docs, showFolder, folderName, onOpen, empty }: Props) {
+export function DocumentTable({ docs, showFolder, folderName, onOpen, onKeep, empty }: Props) {
   const wide = useMediaQuery('(min-width: 768px)');
   const columns: TableColumn<Row>[] = [
     {
@@ -25,6 +28,7 @@ export function DocumentTable({ docs, showFolder, folderName, onOpen, empty }: P
       header: 'File',
       width: proportional(3, { minWidth: 180 }),
       renderCell: (doc) => (
+        <VStack gap={2} hAlign="start" className="min-w-0">
         <button
           type="button"
           onClick={() => onOpen(doc)}
@@ -47,6 +51,10 @@ export function DocumentTable({ docs, showFolder, folderName, onOpen, empty }: P
             )}
           </VStack>
         </button>
+        {onKeep && doc.needsReview && (
+          <Button label={`Keep in ${folderName(doc.folderSlug)}`} size="sm" onClick={() => onKeep(doc)} />
+        )}
+        </VStack>
       ),
     },
   ];

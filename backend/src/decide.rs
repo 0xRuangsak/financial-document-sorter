@@ -144,8 +144,9 @@ pub fn decide(
 
     let hit = keywords::classify(&doc.filename, &doc.text);
     let mut detail = match &hit.term {
-        Some(term) => format!("Matched the phrase \"{term}\"."),
-        None => "No folder phrase matched.".into(),
+        Some(term) if term == "filename tax form" => "The file name looks like a tax form.".into(),
+        Some(term) => format!("The file mentions “{term}”."),
+        None => "Nothing in the file clearly points to a folder.".into(),
     };
     if let Some(note) = model_note {
         detail = format!("{detail} {note}");

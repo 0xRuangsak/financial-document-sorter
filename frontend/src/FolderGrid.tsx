@@ -42,7 +42,7 @@ export function FolderGrid({ folders, docs, onOpenFolder, onOpenDoc, active = nu
                 aria-label={`Open ${folder.name}`}
                 className={`rounded-sm text-left outline-offset-2 after:absolute after:inset-0 after:rounded-lg hover:text-accent focus-visible:outline-2 focus-visible:outline-accent ${empty ? 'opacity-60' : ''}`}
               >
-                <Heading level={3} maxLines={1}>
+                <Heading level={3} maxLines={2}>
                   {folder.name}
                 </Heading>
                 <Text type="supporting" color="secondary" display="block">
@@ -53,6 +53,9 @@ export function FolderGrid({ folders, docs, onOpenFolder, onOpenDoc, active = nu
                     </Text>
                   )}
                 </Text>
+                <Text type="supporting" color="secondary" display="block" maxLines={2} hasTruncateTooltip={false} className="mt-1">
+                  {folder.description}
+                </Text>
               </button>
               {!empty && (
                 <VStack as="ul" gap={0.5} aria-label={`Files in ${folder.name}`}>
@@ -61,10 +64,15 @@ export function FolderGrid({ folders, docs, onOpenFolder, onOpenDoc, active = nu
                       <button
                         type="button"
                         onClick={() => onOpenDoc(doc)}
-                        className="relative z-10 block w-full min-w-0 rounded-sm text-left outline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-accent"
+                        className="relative z-10 block w-fit max-w-full min-w-0 rounded-sm text-left outline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-accent"
                       >
                         <Text type="supporting" maxLines={1} hasTruncateTooltip={false} weight={doc.id === latestId ? 'semibold' : undefined}>
-                          {doc.needsReview ? `${doc.filename} (check)` : doc.filename}
+                          {doc.filename}
+                          {doc.needsReview ? (
+                            <Text type="supporting" color="secondary"> (check)</Text>
+                          ) : doc.classifier === 'rule' ? (
+                            <Text type="supporting" color="secondary"> (your rule)</Text>
+                          ) : null}
                         </Text>
                       </button>
                     </li>

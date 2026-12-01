@@ -16,6 +16,7 @@ import {
   createRule,
   deleteDocument,
   deleteRule,
+  formatMoney,
   getClients,
   getDocuments,
   getHealth,
@@ -50,6 +51,32 @@ function message(err: unknown, fallback: string) {
 
 function defaultView(client: Client): View {
   return client.inboxCount > 0 || client.filedCount === 0 ? { kind: 'inbox' } : { kind: 'all' };
+}
+
+const LAST_CLIENT = 'vault:last-client';
+
+function rememberClient(code: string) {
+  try {
+    window.localStorage.setItem(LAST_CLIENT, code);
+  } catch {
+    // Private windows can refuse storage; the next visit just picks a client.
+  }
+}
+
+/** Where a visit starts: the client used last, else one with work waiting. */
+function landingClient(clients: Client[]): Client {
+  let last: string | null = null;
+  try {
+    last = window.localStorage.getItem(LAST_CLIENT);
+  } catch {
+    last = null;
+  }
+  return (
+    clients.find((item) => item.code === last) ??
+    clients.find((item) => item.inboxCount > 0) ??
+    clients.find((item) => item.reviewCount > 0) ??
+    clients[0]
+  );
 }
 
 export function App() {
@@ -98,12 +125,18 @@ export function App() {
   const folderName = useCallback((slug: string) => (slug === INBOX ? 'Inbox' : names.get(slug) ?? slug), [names]);
 
   const client = clients.find((item) => item.code === route.client) ?? null;
+  /** A file picked from another client's search results, opened on arrival. */
+  const [arriving, setArriving] = useState<DocumentRow | null>(null);
+
+  useEffect(() => {
+    if (client) rememberClient(client.code);
+  }, [client]);
 
   // Land on a real client and view. A client with files waiting opens on its inbox.
   useEffect(() => {
     if (!clients.length) return;
     if (!client) {
-      const pick = clients.find((item) => item.inboxCount > 0) ?? clients[0];
+      const pick = landingClient(clients);
       navigate(
         { tab: route.tab, client: pick.code, view: route.tab === 'documents' ? defaultView(pick) : null },
         { replace: true },
@@ -229,6 +262,14 @@ export function App() {
               aiOn={aiOn}
               folderName={folderName}
               onClient={goClient}
+              arriving={arriving?.clientId === client.id ? arriving : null}
+              onArrived={() => setArriving(null)}
+              onOpenElsewhere={(doc) => {
+                const owner = clients.find((item) => item.id === doc.clientId);
+                if (!owner) return;
+                setArriving(doc);
+                navigate({ tab: 'documents', client: owner.code, view: defaultView(owner) });
+              }}
               onView={(view) => navigate({ tab: 'documents', client: client.code, view })}
               refreshClients={refreshClients}
               query={query}
@@ -274,17 +315,14 @@ function Header({
   return (
     <header className="border-b border-border bg-surface">
       <HStack gap={6} vAlign="center" wrap="wrap" className="mx-auto max-w-screen-2xl px-4 py-3 md:px-8">
-        <HStack gap={3} vAlign="center">
-          <img src="/paypers-lockup.png" alt="Paypers" className="h-7 w-auto" />
-          <VStack gap={0} className="border-l border-border pl-3">
-            <Text weight="semibold" display="block">
-              Vault
-            </Text>
-            <Text type="supporting" color="secondary" display="block">
-              Northline Ledger
-            </Text>
-          </VStack>
-        </HStack>
+        <VStack gap={0}>
+          <Text weight="bold" size="lg" display="block">
+            Vault
+          </Text>
+          <Text type="supporting" color="secondary" display="block">
+            Sorts your clients' documents into folders
+          </Text>
+        </VStack>
         <TabList value={tab} onChange={(value) => onTab(value as 'documents' | 'rules')}>
           <Tab value="documents" label="Documents" />
           <Tab value="rules" label="Rules" />
@@ -296,7 +334,7 @@ function Header({
             className="ml-auto"
             id="ai-status"
           >
-            {aiOn ? 'AI sorting is on' : 'AI is off, so rules and keywords sort'}
+            Northline Ledger{aiOn ? ' · AI sorting on' : ''}
           </Text>
         )}
       </HStack>
@@ -313,6 +351,11 @@ interface PageProps {
   aiOn: boolean | null;
   folderName: (slug: string) => string;
   onClient: (code: string) => void;
+  /** A search hit in another client: go there and open it. */
+  onOpenElsewhere: (doc: DocumentRow) => void;
+  /** The file to open once this client's page is up. */
+  arriving: DocumentRow | null;
+  onArrived: () => void;
   onView: (view: View) => void;
   refreshClients: () => Promise<void>;
   onRulesChanged: () => Promise<void>;
@@ -340,6 +383,22 @@ function listKey(params: Record<string, unknown>): string {
   return JSON.stringify(params);
 }
 
+/** What the API is asked for on each screen. */
+function viewParams(view: View): { folder?: string; review?: boolean; changed?: boolean; rule?: string } {
+  switch (view.kind) {
+    case 'folder':
+      return { folder: view.slug };
+    case 'review':
+      return { review: true };
+    case 'changed':
+      return { changed: true };
+    case 'saved':
+      return { rule: view.ruleId };
+    default:
+      return {};
+  }
+}
+
 /** Folder counts as of the files the run has shown so far. */
 function tally(run: Run): Record<string, number> {
   const counts = { ...run.baseCounts };
@@ -354,11 +413,14 @@ function DocumentsPage(props: PageProps) {
   const { query, setQuery } = props;
   /** Matches for the search in other clients' files. */
   const [elsewhere, setElsewhere] = useState<DocumentRow[]>([]);
+  const [elsewhereClose, setElsewhereClose] = useState(false);
+  /** The file as it was before the last keep or move, for Undo and Ctrl+Z. */
+  const lastChange = useRef<DocumentRow | null>(null);
   const [debounced, setDebounced] = useState('');
   const [list, setList] = useState<Loaded | null>(null);
   const [listError, setListError] = useState<string | null>(null);
   const [version, setVersion] = useState(0);
-  const [selected, setSelected] = useState<DocumentRow | null>(null);
+  const [selected, setSelected] = useState<DocumentRow | null>(() => props.arriving);
   /** Rule offers the preparer turned down, and ones being saved or saved. */
   const [dismissed, setDismissed] = useState<Set<string>>(() => new Set());
   const [ruleStates, setRuleStates] = useState<Record<string, 'saving' | 'saved'>>({});
@@ -379,21 +441,7 @@ function DocumentsPage(props: PageProps) {
   const searching = debounced.trim().length > 0;
   const reload = () => setVersion((v) => v + 1);
 
-  const params = useMemo(
-    () =>
-      searching
-        ? { q: debounced.trim() }
-        : view.kind === 'inbox'
-          ? {}
-          : view.kind === 'folder'
-            ? { folder: view.slug }
-            : view.kind === 'review'
-              ? { review: true }
-              : view.kind === 'saved'
-                ? { rule: view.ruleId }
-                : {},
-    [view, debounced, searching],
-  );
+  const params = useMemo(() => (searching ? { q: debounced.trim() } : viewParams(view)), [view, debounced, searching]);
   const paramsRef = useRef(params);
   paramsRef.current = params;
 
@@ -424,6 +472,26 @@ function DocumentsPage(props: PageProps) {
     },
     [],
   );
+
+  const { arriving, onArrived } = props;
+  useEffect(() => {
+    if (arriving) onArrived();
+  }, [arriving, onArrived]);
+
+  // Ctrl+Z (or Cmd+Z) undoes the last keep or move, as long as no text box has focus.
+  useEffect(() => {
+    function onKey(event: KeyboardEvent) {
+      if (event.key.toLowerCase() !== 'z' || !(event.ctrlKey || event.metaKey) || event.shiftKey) return;
+      const target = event.target as HTMLElement | null;
+      if (target?.closest('input, textarea, select, [contenteditable="true"]')) return;
+      const before = lastChange.current;
+      if (!before) return;
+      event.preventDefault();
+      void onUndo(before);
+    }
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  });
 
   // While a sort plays, the pile and the counts come from the run itself, so
   // they move one file at a time whatever the server has already finished.
@@ -468,7 +536,9 @@ function DocumentsPage(props: PageProps) {
     let cancelled = false;
     searchFirm(q)
       .then((result) => {
-        if (!cancelled) setElsewhere(result.documents.filter((doc) => doc.clientId !== client.id));
+        if (cancelled) return;
+        setElsewhere(result.documents.filter((doc) => doc.clientId !== client.id));
+        setElsewhereClose(result.closeMatches);
       })
       .catch(() => {
         if (!cancelled) setElsewhere([]);
@@ -512,16 +582,23 @@ function DocumentsPage(props: PageProps) {
     }
   }
 
-  /** Move on to the next flagged file, or finish the pass. */
-  function advance(doneId: string) {
+  /** Move on to the next flagged file. True when that was the last one. */
+  function advance(doneId: string): boolean {
     handled.current.add(doneId);
     const next = flagged.find((doc) => !handled.current.has(doc.id));
-    if (next) {
-      setSelected(next);
-    } else {
-      setSelected(null);
-      toast({ body: 'All flagged files are reviewed.', uniqueID: 'file-action' });
-    }
+    setSelected(next ?? null);
+    return next == null;
+  }
+
+  /** The toast after a keep or move: what happened, with Undo on it. */
+  function changeToast(body: string, before: DocumentRow) {
+    lastChange.current = before;
+    toast({
+      body,
+      endContent: <Button label="Undo" size="sm" variant="ghost" onClick={() => void onUndo(before)} />,
+      uniqueID: 'file-action',
+      autoHideDuration: 10000,
+    });
   }
 
   function bump(slug: string) {
@@ -632,12 +709,19 @@ function DocumentsPage(props: PageProps) {
         );
       }
       for (const bad of result.rejected) lines.push(`${bad.filename} was not added: ${bad.reason}.`);
-      const problems = result.duplicates.length + result.rejected.length;
+      for (const copy of result.alsoIn) {
+        lines.push(`${copy.filename} is also in ${copy.clientName}'s files. If it was meant for ${copy.clientName}, delete it here.`);
+      }
+      const problems = result.duplicates.length + result.rejected.length + result.alsoIn.length;
+      const wrongClient = result.alsoIn.length === 1 ? result.added.find((doc) => doc.id === result.alsoIn[0].id) : undefined;
       toast({
         body: lines.join(' '),
         type: result.added.length === 0 && result.rejected.length > 0 ? 'error' : 'info',
         isAutoHide: problems === 0,
         uniqueID: 'upload',
+        endContent: wrongClient ? (
+          <Button label="Delete it here" size="sm" variant="ghost" onClick={() => onDelete(wrongClient)} />
+        ) : undefined,
       });
     } catch (err) {
       toast({ body: message(err, 'The files were not added.'), type: 'error' });
@@ -691,7 +775,9 @@ function DocumentsPage(props: PageProps) {
   async function onUndo(previous: DocumentRow) {
     try {
       const back = await restoreDocument(previous);
-      setSelected((current) => (current?.id === back.id ? back : current));
+      lastChange.current = null;
+      handled.current.delete(back.id);
+      setSelected(back);
       track(back);
       reload();
       void refreshClients();
@@ -711,14 +797,17 @@ function DocumentsPage(props: PageProps) {
       track(kept);
       reload();
       void refreshClients();
-      toast({
-        body: `Kept in ${folderName(doc.folderSlug)}.`,
-        endContent: <Button label="Undo" size="sm" variant="ghost" onClick={() => void onUndo(doc)} />,
-        uniqueID: 'file-action',
-        autoHideDuration: 10000,
-      });
-      if (reviewing) advance(doc.id);
-      else setSelected(kept);
+      // From the drawer, a review pass moves on to the next file; a Keep
+      // button in the list leaves the drawer closed.
+      const inDrawer = selected?.id === doc.id;
+      const finished = reviewing && inDrawer ? advance(doc.id) : reviewing && reviewCount <= 1;
+      if (!reviewing && inDrawer) setSelected(kept);
+      changeToast(
+        finished
+          ? `Kept ${doc.filename} in ${folderName(doc.folderSlug)}. That was the last file to review.`
+          : `Kept ${doc.filename} in ${folderName(doc.folderSlug)}.`,
+        doc,
+      );
     } catch (err) {
       toast({ body: message(err, 'The file was not updated.'), type: 'error' });
     }
@@ -730,16 +819,12 @@ function DocumentsPage(props: PageProps) {
       track(moved);
       reload();
       void refreshClients();
-      toast({
-        body: slug === INBOX ? `Sent ${doc.filename} back to the inbox.` : `Moved ${doc.filename} to ${folderName(slug)}.`,
-        endContent: <Button label="Undo" size="sm" variant="ghost" onClick={() => void onUndo(doc)} />,
-        uniqueID: 'file-action',
-        autoHideDuration: 10000,
-      });
       // A correction worth remembering keeps the drawer open on its offer.
       const offering = offerFor(moved) != null;
-      if (reviewing && doc.needsReview && !offering) advance(doc.id);
-      else setSelected(moved);
+      const finished = reviewing && doc.needsReview && !offering ? advance(doc.id) : false;
+      if (!(reviewing && doc.needsReview && !offering)) setSelected(moved);
+      const what = slug === INBOX ? `Sent ${doc.filename} back to the inbox.` : `Moved ${doc.filename} to ${folderName(slug)}.`;
+      changeToast(finished ? `${what} That was the last file to review.` : what, doc);
     } catch (err) {
       toast({ body: message(err, 'The file did not move.'), type: 'error' });
     }
@@ -803,30 +888,29 @@ function DocumentsPage(props: PageProps) {
   }
 
   const savedRule = view.kind === 'saved' ? rules.find((rule) => rule.id === view.ruleId) : undefined;
-  const title = searching
-    ? `Results for “${debounced.trim()}”`
-    : view.kind === 'inbox'
-      ? 'Inbox'
-      : view.kind === 'all'
-        ? 'All folders'
-        : view.kind === 'review'
-          ? 'Needs review'
-          : view.kind === 'folder'
-            ? folderName(view.slug)
-            : savedRule?.name ?? 'Saved search';
+  const q = debounced.trim();
+  const titles: Record<View['kind'], string> = {
+    inbox: 'Inbox',
+    all: 'All folders',
+    review: 'Needs review',
+    changed: 'Your changes',
+    folder: view.kind === 'folder' ? folderName(view.slug) : '',
+    saved: savedRule?.name ?? 'Saved search',
+  };
+  const descriptions: Record<View['kind'], string | undefined> = {
+    inbox: undefined,
+    all: 'Every sorted file, by folder. Open a folder, or scan the full list below.',
+    review: 'Vault was not sure where these go. Keep each one where it is, or open it to move it.',
+    changed: 'Every file you moved or checked, newest first. Open one to move it back.',
+    folder: view.kind === 'folder' ? folders.find((item) => item.slug === view.slug)?.description : undefined,
+    saved: 'Every file this rule matches, wherever it is filed.',
+  };
+  const title = searching ? `Results for “${q}”` : titles[view.kind];
   const description = searching
-    ? 'File names, vendors, and the text inside every file, including the inbox.'
-    : view.kind === 'review'
-      ? aiOn
-        ? 'The AI was not sure about these. Keep each one where it is, or move it.'
-        : 'Vault was not sure about these: no rule matched and the keywords were weak. Keep each one where it is, or move it.'
-      : view.kind === 'folder'
-        ? folders.find((item) => item.slug === view.slug)?.description
-        : view.kind === 'saved'
-          ? 'Every file this rule matches, wherever it is filed.'
-          : view.kind === 'all'
-            ? 'Every sorted file, by folder. Open a folder, or scan the full list below.'
-            : undefined;
+    ? list?.closeMatches
+      ? `No file has exactly “${q}”, so these are the closest matches. Check the spelling if they are not what you want.`
+      : 'Every word is matched against file names, vendors, folders, and the text inside each file.'
+    : descriptions[view.kind];
 
   // One next step per screen: sort what is waiting, then review what is unsure.
   let nextStep: ReactNode = null;
@@ -867,6 +951,7 @@ function DocumentsPage(props: PageProps) {
     view: searching ? null : view,
     counts,
     reviewCount,
+    changedCount: list?.changedCount ?? 0,
     bumped,
     onClient: props.onClient,
     onView: (next: View) => {
@@ -997,6 +1082,7 @@ function DocumentsPage(props: PageProps) {
               showFolder={view.kind !== 'folder' || searching}
               folderName={folderName}
               onOpen={setSelected}
+              onKeep={reviewing ? (doc) => void onConfirm(doc) : undefined}
               empty={
                 <EmptyState
                   isCompact
@@ -1005,18 +1091,27 @@ function DocumentsPage(props: PageProps) {
                       ? `No match in ${client.name}`
                       : view.kind === 'review'
                         ? 'Nothing needs review'
-                        : 'No files here yet'
+                        : view.kind === 'changed'
+                          ? 'No changes yet'
+                          : 'No files here yet'
                   }
                   description={
                     searching
                       ? elsewhere.length > 0
                         ? 'Other clients have matches, listed below.'
-                        : 'Try a vendor, an amount, or part of the file name.'
+                        : `Nothing in ${client.name}'s files has all of these words. Check the spelling, or try fewer words.`
                       : view.kind === 'review'
                         ? 'Every file is either sorted with confidence or checked by you.'
-                        : inboxCount > 0
-                          ? 'Sort the inbox to fill the folders.'
-                          : 'Drop files on this page to add them to the inbox.'
+                        : view.kind === 'changed'
+                          ? 'Files you move or check show up here, so you can find them and move them back later.'
+                          : inboxCount > 0
+                            ? 'Sort the inbox to fill the folders.'
+                            : 'Drop files on this page to add them to the inbox.'
+                  }
+                  actions={
+                    !searching && (view.kind === 'review' || view.kind === 'changed') ? (
+                      <Button label="See all folders" onClick={() => navProps.onView({ kind: 'all' })} />
+                    ) : undefined
                   }
                 />
               }
@@ -1024,22 +1119,30 @@ function DocumentsPage(props: PageProps) {
             {searching && elsewhere.length > 0 && (
               <VStack gap={2} as="section" aria-labelledby="elsewhere-heading">
                 <Heading level={3} id="elsewhere-heading">
-                  Also found in other clients
+                  {elsewhereClose ? 'Close matches in other clients' : 'Also found in other clients'}
                 </Heading>
                 <VStack as="ul" gap={0} className="divide-y divide-border rounded-lg border border-border">
                   {elsewhere.slice(0, 8).map((doc) => {
                     const owner = props.clients.find((item) => item.id === doc.clientId);
+                    const money = formatMoney(doc.amountCents);
                     return (
                       <li key={doc.id}>
                         <button
                           type="button"
-                          onClick={() => owner && props.onClient(owner.code)}
+                          onClick={() => props.onOpenElsewhere(doc)}
                           className="flex w-full flex-wrap items-baseline justify-between gap-x-4 gap-y-0.5 px-4 py-2.5 text-left -outline-offset-2 hover:bg-muted focus-visible:outline-2 focus-visible:outline-accent"
                         >
-                          <Text weight="medium">{doc.filename}</Text>
-                          <Text type="supporting" color="secondary">
-                            {owner ? `${owner.name}, in ${folderName(doc.folderSlug)}` : folderName(doc.folderSlug)}
-                          </Text>
+                          <VStack gap={0} className="min-w-0">
+                            <Text weight="medium">{doc.filename}</Text>
+                            <Text type="supporting" color="secondary">
+                              {owner ? `${owner.name}, in ${folderName(doc.folderSlug)}` : folderName(doc.folderSlug)}
+                            </Text>
+                          </VStack>
+                          {money && (
+                            <Text hasTabularNumbers weight="medium">
+                              {money}
+                            </Text>
+                          )}
                         </button>
                       </li>
                     );

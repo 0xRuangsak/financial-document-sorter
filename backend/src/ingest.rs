@@ -76,6 +76,29 @@ pub fn safe_inline(mime: &str) -> bool {
     )
 }
 
+/// Whether a file is a program rather than a document. A client's tax pile
+/// never needs one, and keeping them out means nobody downloads one later.
+pub fn is_program(filename: &str, bytes: &[u8]) -> bool {
+    const EXTENSIONS: &[&str] = &[
+        "exe", "msi", "bat", "cmd", "com", "scr", "ps1", "vbs", "js", "jar", "sh", "app", "dmg", "pkg", "apk", "dll",
+    ];
+    let lower = filename.to_ascii_lowercase();
+    let by_name = lower
+        .rsplit_once('.')
+        .is_some_and(|(_, ext)| EXTENSIONS.contains(&ext));
+    by_name || is_windows_program(bytes) || bytes.starts_with(b"\x7fELF") || bytes.starts_with(&[0xCF, 0xFA, 0xED, 0xFE])
+}
+
+/// A Windows program starts "MZ" and points at a "PE" header; checking both
+/// keeps a text file that happens to start "MZ" from being turned away.
+fn is_windows_program(bytes: &[u8]) -> bool {
+    if !bytes.starts_with(b"MZ") || bytes.len() < 0x40 {
+        return false;
+    }
+    let at = u32::from_le_bytes([bytes[0x3c], bytes[0x3d], bytes[0x3e], bytes[0x3f]]) as usize;
+    bytes.get(at..at + 4) == Some(b"PE\0\0".as_slice())
+}
+
 /// Fingerprint of a file's bytes, for spotting a file the client sent twice.
 pub fn content_hash(bytes: &[u8]) -> String {
     use sha2::{Digest, Sha256};
@@ -151,6 +174,21 @@ mod tests {
             text.contains("Vendor: Staples"),
             "extracted {text:?}"
         );
+    }
+
+    #[test]
+    fn programs_are_not_documents() {
+        assert!(is_program("setup.exe", b"anything"));
+        assert!(is_program("Invoice.PDF.bat", b"echo"));
+        let mut pe = vec![0u8; 0x48];
+        pe[..2].copy_from_slice(b"MZ");
+        pe[0x3c] = 0x40;
+        pe[0x40..0x44].copy_from_slice(b"PE\0\0");
+        assert!(is_program("invoice.pdf", &pe));
+        assert!(!is_program("mz-clinic.txt", b"MZ Clinic, invoice 22, paid in full, thank you for your business."));
+        assert!(!is_program("invoice.pdf", b"%PDF-1.4"));
+        assert!(!is_program("notes.txt", b"Meet the landlord"));
+        assert!(!is_program("no-extension", b"plain words"));
     }
 
     #[test]

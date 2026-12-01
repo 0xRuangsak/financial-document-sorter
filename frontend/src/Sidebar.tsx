@@ -16,6 +16,8 @@ interface Props {
   view: View | null;
   counts: Record<string, number>;
   reviewCount: number;
+  /** Files the preparer moved or checked by hand. */
+  changedCount: number;
   /** Folder slug whose count just went up, for a brief bump. */
   bumped: string | null;
   onClient: (code: string) => void;
@@ -31,7 +33,7 @@ export function clientStatus(client: Client): string {
 }
 
 export function Sidebar(props: Props) {
-  const { clients, client, folders, saved, view, counts, reviewCount, bumped, onClient, onView } = props;
+  const { clients, client, folders, saved, view, counts, reviewCount, changedCount, bumped, onClient, onView } = props;
   const filed = Object.entries(counts).reduce((sum, [slug, n]) => (slug === INBOX ? sum : sum + n), 0);
   const inbox = counts[INBOX] ?? 0;
 
@@ -63,7 +65,13 @@ export function Sidebar(props: Props) {
                     color={item.inboxCount > 0 ? 'accent' : 'secondary'}
                     weight={item.inboxCount > 0 ? 'medium' : undefined}
                   >
-                    {clientStatus(item)}
+                    {item.inboxCount === 0 && item.reviewCount > 0 ? (
+                      <Text type="supporting" weight="semibold" className="rounded-full bg-warning-muted px-1.5 text-on-warning-muted">
+                        {clientStatus(item)}
+                      </Text>
+                    ) : (
+                      clientStatus(item)
+                    )}
                   </Text>
                 </button>
               </li>
@@ -96,6 +104,12 @@ export function Sidebar(props: Props) {
             emphasis={reviewCount > 0 ? 'warning' : undefined}
             active={sameView(view, { kind: 'review' })}
             onClick={() => onView({ kind: 'review' })}
+          />
+          <NavItem
+            label="Your changes"
+            count={changedCount}
+            active={sameView(view, { kind: 'changed' })}
+            onClick={() => onView({ kind: 'changed' })}
           />
         </VStack>
       </VStack>
@@ -190,7 +204,7 @@ function NavItem({
 
 /** Below the large breakpoint the sidebar becomes two pickers. */
 export function CompactNav(props: Props) {
-  const { clients, client, folders, saved, view, counts, reviewCount, onClient, onView } = props;
+  const { clients, client, folders, saved, view, counts, reviewCount, changedCount, onClient, onView } = props;
   const inbox = counts[INBOX] ?? 0;
   const current = view ? formatRoute({ tab: 'documents', client: client.code, view }) : '';
   const viewOptions = [
@@ -199,6 +213,10 @@ export function CompactNav(props: Props) {
     {
       value: formatRoute({ tab: 'documents', client: client.code, view: { kind: 'review' } }),
       label: `Needs review (${reviewCount})`,
+    },
+    {
+      value: formatRoute({ tab: 'documents', client: client.code, view: { kind: 'changed' } }),
+      label: `Your changes (${changedCount})`,
     },
     { type: 'divider' as const },
     ...folders.map((folder) => ({
