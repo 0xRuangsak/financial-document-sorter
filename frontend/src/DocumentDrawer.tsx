@@ -10,16 +10,33 @@ import type { ReactNode } from 'react';
 import { INBOX, fileUrl, formatMoney, type DocumentRow, type Folder } from './api';
 import { formatDate, isWaiting, percent, reason, sureness } from './labels';
 
+/** "Always file this vendor here?" offered after a hand move. */
+export interface RuleOffer {
+  docId: string;
+  vendor: string;
+  folderSlug: string;
+  state: 'offer' | 'saving' | 'saved';
+}
+
 interface Props {
   doc: DocumentRow | null;
   folders: Folder[];
   folderName: (slug: string) => string;
+  /** Files still flagged, when the drawer is walking through Needs review. */
+  reviewLeft: number | null;
+  offer: RuleOffer | null;
   onClose: () => void;
   onMove: (doc: DocumentRow, slug: string) => void;
+  onConfirm: (doc: DocumentRow) => void;
   onDelete: (doc: DocumentRow) => void;
+  onMakeRule: () => void;
+  onDismissOffer: () => void;
+  /** Go to the next flagged file; set while a walkthrough has more to show. */
+  onNext: (() => void) | null;
 }
 
-export function DocumentDrawer({ doc, folders, folderName, onClose, onMove, onDelete }: Props) {
+export function DocumentDrawer(props: Props) {
+  const { doc, onClose } = props;
   return (
     <Drawer
       isOpen={doc != null}
@@ -31,12 +48,14 @@ export function DocumentDrawer({ doc, folders, folderName, onClose, onMove, onDe
       padding={5}
       experimental={{ isFullWidthOnMobile: true }}
     >
-      {doc && <Body doc={doc} folders={folders} folderName={folderName} onMove={onMove} onDelete={onDelete} onClose={onClose} />}
+      {doc && <Body {...props} doc={doc} />}
     </Drawer>
   );
 }
 
-function Body({ doc, folders, folderName, onMove, onDelete, onClose }: Omit<Props, 'doc'> & { doc: DocumentRow }) {
+function Body(props: Props & { doc: DocumentRow }) {
+  const { doc, folders, folderName, onMove, onDelete, onClose, onConfirm, reviewLeft, onNext } = props;
+  const offer = props.offer?.docId === doc.id ? props.offer : null;
   const waiting = isWaiting(doc);
   const folder = waiting ? 'the inbox' : folderName(doc.folderSlug);
   const money = formatMoney(doc.amountCents);
@@ -49,6 +68,11 @@ function Body({ doc, folders, folderName, onMove, onDelete, onClose }: Omit<Prop
     <VStack gap={5}>
       <HStack gap={3} vAlign="start" className="justify-between">
         <VStack gap={2} className="min-w-0">
+          {reviewLeft != null && reviewLeft > 0 && (
+            <Text type="supporting" color="secondary" display="block">
+              Reviewing: {reviewLeft === 1 ? 'last file' : `${reviewLeft} files left`}
+            </Text>
+          )}
           <Heading level={2} wordBreak="break-all">
             {doc.filename}
           </Heading>
@@ -62,9 +86,25 @@ function Body({ doc, folders, folderName, onMove, onDelete, onClose }: Omit<Prop
         <Button label="Close" icon={<Icon icon="close" />} isIconOnly variant="ghost" onClick={onClose} />
       </HStack>
 
+      {doc.needsReview && !waiting && (
+        <VStack gap={3} className="rounded-lg bg-warning-muted/50 p-4" role="group" aria-label="Review this file">
+          <VStack gap={0.5}>
+            <Text weight="semibold" size="lg" display="block">
+              Does it belong in {folder}?
+            </Text>
+            <Text color="secondary" display="block">
+              {reason(doc, folder)} If that is right, keep it. If not, pick the right folder below.
+            </Text>
+          </VStack>
+          <HStack>
+            <Button label={`Yes, keep it in ${folder}`} variant="primary" onClick={() => onConfirm(doc)} />
+          </HStack>
+        </VStack>
+      )}
+
       <VStack gap={2}>
         <Selector
-          label={waiting ? 'File it in' : 'Folder'}
+          label={waiting ? 'File it in' : doc.needsReview ? 'Or move it to' : 'Folder'}
           description={waiting ? 'Pick a folder to file this one by hand.' : 'Changing it moves the file right away.'}
           value={waiting ? undefined : doc.folderSlug}
           placeholder="Choose a folder"
@@ -74,10 +114,44 @@ function Body({ doc, folders, folderName, onMove, onDelete, onClose }: Omit<Prop
           }}
           width="100%"
         />
-        <Text color="secondary" display="block">
-          {reason(doc, folder)}
-        </Text>
+        {!doc.needsReview && (
+          <Text color="secondary" display="block">
+            {reason(doc, folder)}
+          </Text>
+        )}
       </VStack>
+
+      {offer && (
+        <VStack gap={3} className="rounded-lg bg-accent-muted/40 p-4" role="group" aria-label="Make a rule">
+          {offer.state === 'saved' ? (
+            <Text display="block">
+              <Text weight="semibold">Rule saved.</Text> New files from {offer.vendor} go to {folderName(offer.folderSlug)} without asking.
+              You can change it under Rules.
+            </Text>
+          ) : (
+            <>
+              <VStack gap={0.5}>
+                <Text weight="semibold" display="block">
+                  Always file {offer.vendor} in {folderName(offer.folderSlug)}?
+                </Text>
+                <Text color="secondary" display="block">
+                  Vault will do it for every client from now on, before the AI looks.
+                </Text>
+              </VStack>
+              <HStack gap={2} wrap="wrap">
+                <Button label="Make it a rule" variant="primary" isLoading={offer.state === 'saving'} onClick={props.onMakeRule} />
+                <Button label="Not now" variant="ghost" onClick={props.onDismissOffer} />
+              </HStack>
+            </>
+          )}
+        </VStack>
+      )}
+
+      {onNext && (
+        <HStack>
+          <Button label="Next file to review" variant={offer ? 'secondary' : 'primary'} onClick={onNext} />
+        </HStack>
+      )}
 
       <dl className="grid grid-cols-2 gap-x-6 gap-y-3 rounded-lg bg-muted/60 p-4">
         <Fact term="Vendor">{doc.vendor ?? 'Not found'}</Fact>

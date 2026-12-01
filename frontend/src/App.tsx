@@ -9,7 +9,7 @@ import { Tab, TabList } from '@astryxdesign/core/TabList';
 import { Text } from '@astryxdesign/core/Text';
 import { TextInput } from '@astryxdesign/core/TextInput';
 import { useToast } from '@astryxdesign/core/Toast';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import {
   INBOX,
   applyRules,
@@ -32,7 +32,7 @@ import {
   type Folder,
   type Rule,
 } from './api';
-import { DocumentDrawer } from './DocumentDrawer';
+import { DocumentDrawer, type RuleOffer } from './DocumentDrawer';
 import { DocumentTable } from './DocumentTable';
 import { FolderGrid } from './FolderGrid';
 import { Inbox, type SortRun } from './Inbox';
@@ -212,6 +212,7 @@ export function App() {
               onClient={goClient}
               onView={(view) => navigate({ tab: 'documents', client: client.code, view })}
               refreshClients={refreshClients}
+              onRulesChanged={async () => setRules(await getRules())}
               confirmDelete={(doc, run) =>
                 confirm.show({
                   title: `Delete ${doc.filename}?`,
@@ -284,6 +285,7 @@ interface PageProps {
   onClient: (code: string) => void;
   onView: (view: View) => void;
   refreshClients: () => Promise<void>;
+  onRulesChanged: () => Promise<void>;
   confirmDelete: (doc: DocumentRow, run: () => Promise<void>) => void;
 }
 
@@ -295,6 +297,13 @@ type Run = SortRun & {
   baseCounts: Record<string, number>;
   baseReview: number;
 };
+
+type Loaded = DocumentList & { key: string };
+
+/** Which query a loaded list answers, so a stale one is never mistaken for it. */
+function listKey(params: Record<string, unknown>): string {
+  return JSON.stringify(params);
+}
 
 /** Folder counts as of the files the run has shown so far. */
 function tally(run: Run): Record<string, number> {
@@ -309,10 +318,14 @@ function DocumentsPage(props: PageProps) {
   const toast = useToast();
   const [query, setQuery] = useState('');
   const [debounced, setDebounced] = useState('');
-  const [list, setList] = useState<DocumentList | null>(null);
+  const [list, setList] = useState<Loaded | null>(null);
   const [listError, setListError] = useState<string | null>(null);
   const [version, setVersion] = useState(0);
   const [selected, setSelected] = useState<DocumentRow | null>(null);
+  const [offer, setOffer] = useState<RuleOffer | null>(null);
+  /** Files handled in this pass through Needs review. */
+  const handled = useRef(new Set<string>());
+  const openFirstReview = useRef(false);
   const [run, setRun] = useState<Run | null>(null);
   const [busy, setBusy] = useState(false);
   const [dragging, setDragging] = useState(false);
@@ -355,7 +368,7 @@ function DocumentsPage(props: PageProps) {
     getDocuments(client.id, params)
       .then((result) => {
         if (cancelled) return;
-        setList(result);
+        setList({ ...result, key: listKey(params) });
         setListError(null);
       })
       .catch((err: unknown) => {
@@ -389,6 +402,50 @@ function DocumentsPage(props: PageProps) {
         : docs.filter((doc) => doc.folderSlug === INBOX);
   const filedDocs = view.kind === 'all' && !searching ? docs.filter((doc) => doc.folderSlug !== INBOX) : docs;
 
+  const filedCount = Object.entries(counts).reduce((sum, [slug, n]) => (slug === INBOX ? sum : sum + n), 0);
+  const reviewing = view.kind === 'review' && !searching;
+  const flagged = reviewing ? docs.filter((doc) => doc.needsReview && !handled.current.has(doc.id)) : [];
+  const reviewLeft = reviewing && selected?.needsReview ? flagged.length : null;
+  const nextAfterSelected = reviewing && selected ? flagged.find((doc) => doc.id !== selected.id) ?? null : null;
+
+  // "Review N files" opens the first flagged file as soon as that list arrives.
+  useEffect(() => {
+    if (!openFirstReview.current || view.kind !== 'review' || list?.key !== listKey({ review: true })) return;
+    openFirstReview.current = false;
+    const first = list.documents.find((doc) => doc.needsReview);
+    if (first) setSelected(first);
+  }, [list, view]);
+
+  // A rule offer belongs to the file it was made for.
+  useEffect(() => {
+    if (offer && selected?.id !== offer.docId) setOffer(null);
+  }, [selected, offer]);
+
+  function startReview() {
+    handled.current = new Set();
+    setQuery('');
+    openFirstReview.current = true;
+    if (view.kind === 'review' && list?.key === listKey({ review: true })) {
+      openFirstReview.current = false;
+      const first = list.documents.find((doc) => doc.needsReview);
+      if (first) setSelected(first);
+    } else {
+      onView({ kind: 'review' });
+    }
+  }
+
+  /** Move on to the next flagged file, or finish the pass. */
+  function advance(doneId: string) {
+    handled.current.add(doneId);
+    const next = flagged.find((doc) => !handled.current.has(doc.id));
+    if (next) {
+      setSelected(next);
+    } else {
+      setSelected(null);
+      toast({ body: 'All flagged files are reviewed.' });
+    }
+  }
+
   function bump(slug: string) {
     setBumped(null);
     window.requestAnimationFrame(() => setBumped(slug));
@@ -397,7 +454,7 @@ function DocumentsPage(props: PageProps) {
   async function finishSort(error?: string) {
     try {
       // Load the real state before the run lets go of the pile, so nothing flickers back.
-      setList(await getDocuments(client.id, paramsRef.current));
+      setList({ ...(await getDocuments(client.id, paramsRef.current)), key: listKey(paramsRef.current) });
     } catch {
       reload();
     }
@@ -539,10 +596,27 @@ function DocumentsPage(props: PageProps) {
     }
   }
 
+  /** Keep a flagged file where it is: the flag clears and the pass moves on. */
+  async function onConfirm(doc: DocumentRow) {
+    try {
+      const kept = await moveDocument(doc.id, doc.folderSlug);
+      track(kept);
+      reload();
+      void refreshClients();
+      toast({
+        body: `Kept in ${folderName(doc.folderSlug)}.`,
+        endContent: <Button label="Undo" size="sm" variant="ghost" onClick={() => void onUndo(doc)} />,
+      });
+      if (reviewing) advance(doc.id);
+      else setSelected(kept);
+    } catch (err) {
+      toast({ body: message(err, 'The file was not updated.'), type: 'error' });
+    }
+  }
+
   async function onMove(doc: DocumentRow, slug: string) {
     try {
       const moved = await moveDocument(doc.id, slug);
-      setSelected(moved);
       track(moved);
       reload();
       void refreshClients();
@@ -550,8 +624,46 @@ function DocumentsPage(props: PageProps) {
         body: slug === INBOX ? `Sent ${doc.filename} back to the inbox.` : `Moved to ${folderName(slug)}.`,
         endContent: <Button label="Undo" size="sm" variant="ghost" onClick={() => void onUndo(doc)} />,
       });
+      // A correction with a known vendor is worth learning from, unless a rule already covers it.
+      const vendor = moved.vendor?.trim();
+      const covered =
+        !vendor ||
+        rules.some(
+          (rule) =>
+            rule.field === 'vendor' &&
+            rule.operator === 'contains' &&
+            rule.folderSlug === slug &&
+            vendor.toLowerCase().includes(rule.pattern.toLowerCase()),
+        );
+      const offering = slug !== INBOX && !covered;
+      setOffer(offering && vendor ? { docId: moved.id, vendor, folderSlug: slug, state: 'offer' } : null);
+      if (reviewing && doc.needsReview && !offering) advance(doc.id);
+      else setSelected(moved);
     } catch (err) {
       toast({ body: message(err, 'The file did not move.'), type: 'error' });
+    }
+  }
+
+  async function onMakeRule() {
+    if (!offer) return;
+    const { vendor, folderSlug } = offer;
+    setOffer({ ...offer, state: 'saving' });
+    try {
+      await createRule({
+        name: `${vendor.slice(0, 50)} goes to ${folderName(folderSlug)}`,
+        clientId: null,
+        field: 'vendor',
+        operator: 'contains',
+        pattern: vendor.slice(0, 200),
+        folderSlug,
+        priority: 200,
+        savedSearch: false,
+      });
+      await props.onRulesChanged();
+      setOffer((current) => (current ? { ...current, state: 'saved' } : current));
+    } catch (err) {
+      setOffer((current) => (current ? { ...current, state: 'offer' } : current));
+      toast({ body: message(err, 'The rule was not saved.'), type: 'error' });
     }
   }
 
@@ -593,6 +705,37 @@ function DocumentsPage(props: PageProps) {
           : view.kind === 'all'
             ? 'Every sorted file, by folder. Open a folder, or scan the full list below.'
             : undefined;
+
+  // One next step per screen: sort what is waiting, then review what is unsure.
+  let nextStep: ReactNode = null;
+  if (!searching && !running) {
+    if (inboxCount > 0 && view.kind !== 'inbox') {
+      nextStep = (
+        <Banner
+          status="info"
+          title={`Next: sort the ${plural(inboxCount, 'file')} waiting in the inbox`}
+          description="They are not in any folder yet."
+          collapsible={false}
+          endContent={
+            <HStack gap={2}>
+              <Button label="Open inbox" size="sm" variant="ghost" onClick={() => onView({ kind: 'inbox' })} />
+              <Button label={`Sort ${plural(inboxCount, 'file')}`} size="sm" variant="primary" onClick={() => void onSort()} />
+            </HStack>
+          }
+        />
+      );
+    } else if (inboxCount === 0 && reviewCount > 0 && view.kind !== 'review' && !(view.kind === 'inbox' && run)) {
+      nextStep = (
+        <Banner
+          status="warning"
+          title={`Next: check the ${plural(reviewCount, 'file')} Vault was unsure about`}
+          description="Keep each one where it is, or move it. One click each."
+          collapsible={false}
+          endContent={<Button label={`Review ${plural(reviewCount, 'file')}`} size="sm" variant="primary" onClick={startReview} />}
+        />
+      );
+    }
+  }
 
   const navProps = {
     clients: props.clients,
@@ -669,6 +812,8 @@ function DocumentsPage(props: PageProps) {
           />
         )}
 
+        {nextStep}
+
         {view.kind === 'inbox' && !searching ? (
           <Inbox
             clientName={client.name}
@@ -682,25 +827,13 @@ function DocumentsPage(props: PageProps) {
             onSort={() => void onSort()}
             onAdd={() => fileRef.current?.click()}
             onRestorePile={() => void onRestorePile()}
-            onReview={() => navProps.onView({ kind: 'review' })}
+            filedCount={filedCount}
+            reviewCount={reviewCount}
+            onReview={startReview}
             onAll={() => navProps.onView({ kind: 'all' })}
           />
         ) : (
           <VStack gap={4}>
-            {inboxCount > 0 && !searching && (
-              <Banner
-                status="info"
-                title={`${plural(inboxCount, 'file')} ${inboxCount === 1 ? 'is' : 'are'} waiting in the inbox`}
-                description="They are not in any folder yet."
-                collapsible={false}
-                endContent={
-                  <HStack gap={2}>
-                    <Button label="Open inbox" size="sm" variant="ghost" onClick={() => navProps.onView({ kind: 'inbox' })} />
-                    <Button label={`Sort ${plural(inboxCount, 'file')}`} size="sm" variant="primary" onClick={() => void onSort()} />
-                  </HStack>
-                }
-              />
-            )}
             <HStack gap={3} wrap="wrap" vAlign="end" className="justify-between">
               <VStack gap={1} className="max-w-prose">
                 <Heading level={2}>
@@ -715,7 +848,11 @@ function DocumentsPage(props: PageProps) {
                   </Text>
                 )}
               </VStack>
-              <Button label="Add files" icon={<Icon icon="upload" />} onClick={() => fileRef.current?.click()} isDisabled={busy} />
+              {reviewing && flagged.length > 0 ? (
+                <Button label="Review one by one" variant="primary" onClick={startReview} />
+              ) : (
+                <Button label="Add files" icon={<Icon icon="upload" />} onClick={() => fileRef.current?.click()} isDisabled={busy} />
+              )}
             </HStack>
             {view.kind === 'all' && !searching && filedDocs.length > 0 && (
               <>
@@ -782,7 +919,13 @@ function DocumentsPage(props: PageProps) {
         folderName={folderName}
         onClose={() => setSelected(null)}
         onMove={(doc, slug) => void onMove(doc, slug)}
+        onConfirm={(doc) => void onConfirm(doc)}
         onDelete={onDelete}
+        reviewLeft={reviewLeft}
+        offer={offer}
+        onMakeRule={() => void onMakeRule()}
+        onDismissOffer={() => setOffer(null)}
+        onNext={selected && !selected.needsReview && nextAfterSelected ? () => advance(selected.id) : null}
       />
     </section>
   );

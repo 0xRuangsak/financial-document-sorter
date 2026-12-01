@@ -26,6 +26,9 @@ interface Props {
   aiOn: boolean | null;
   busy: boolean;
   folderName: (slug: string) => string;
+  /** Files already in folders, and how many of those are flagged. */
+  filedCount: number;
+  reviewCount: number;
   onOpen: (doc: DocumentRow) => void;
   onSort: () => void;
   onAdd: () => void;
@@ -41,7 +44,8 @@ export function Inbox(props: Props) {
   const { waiting, run, aiOn } = props;
   const sorting = run?.running ?? false;
   const finished = run != null && !run.running;
-  const review = run?.filed.filter((doc) => doc.needsReview).length ?? 0;
+  // Live, so the summary keeps up as files are reviewed after the sort.
+  const review = props.reviewCount;
 
   return (
     <VStack gap={5}>
@@ -93,11 +97,23 @@ export function Inbox(props: Props) {
 
       {waiting.length === 0 && !run && (
         <EmptyState
-          title="The inbox is empty"
-          description="Drop PDFs, photos, or spreadsheets anywhere on this page, or add them from your computer. They wait here until you sort them."
+          title={props.filedCount > 0 && props.reviewCount === 0 ? 'All caught up' : 'The inbox is empty'}
+          description={
+            props.filedCount > 0 && props.reviewCount === 0
+              ? `Every file for ${props.clientName} is in a folder, and none needs a second look. New files you add wait here until you sort them.`
+              : 'Drop PDFs, photos, or spreadsheets anywhere on this page, or add them from your computer. They wait here until you sort them.'
+          }
           actions={
             <HStack gap={2} wrap="wrap" className="justify-center">
-              <Button label="Add files" icon={<Icon icon="upload" />} variant="primary" onClick={props.onAdd} />
+              {props.filedCount > 0 && props.reviewCount === 0 && (
+                <Button label="Open the folders" variant="primary" onClick={props.onAll} />
+              )}
+              <Button
+                label="Add files"
+                icon={<Icon icon="upload" />}
+                variant={props.filedCount > 0 && props.reviewCount === 0 ? 'secondary' : 'primary'}
+                onClick={props.onAdd}
+              />
               {props.hasSamplePile && (
                 <Button label="Put the sample pile back" onClick={props.onRestorePile} isDisabled={props.busy} />
               )}
@@ -211,7 +227,7 @@ function SortSummary({
         </Text>
         <Text color="secondary" display="block">
           {review === 0
-            ? 'Every file landed with confidence.'
+            ? 'All caught up: every file is in a folder and checked.'
             : `${plural(review, 'file')} ${review === 1 ? 'needs' : 'need'} a second look before you rely on ${review === 1 ? 'it' : 'them'}.`}
         </Text>
       </VStack>

@@ -32,6 +32,17 @@ Severity uses the 0 to 4 scale from the heuristics skill (4 blocks the task).
 | 10 | No URL state: back left the app, reload lost the folder. | User control | 2 | The view lives in the hash, so back, reload, and links work |
 | 11 | Colors were hex overrides on each control (`!bg-[#444fbf]`). | Consistency | 1 | A Paypers Astryx theme; the app uses tokens only |
 
+## Second pass: fewer decisions
+
+Walking the redesigned app as a first-time preparer still turned up four places that made people think.
+
+| # | Finding | Heuristic | Severity | Fix |
+|---|---|---|---|---|
+| 12 | A flagged file that was already in the right folder could not be approved; the only way to clear the flag was to move it away and back. | User control | 3 | **Yes, keep it in Other** on every flagged file. The backend records it as confirmed, not moved |
+| 13 | Reviewing meant open a file, close it, find the next one, open it. | Efficiency | 2 | **Review 2 files** opens the first file; keeping or moving it opens the next; the last one ends with "All flagged files are reviewed" |
+| 14 | Teaching Vault ("Staples is always Expenses") needed the Rules page and a form. | Recognition over recall | 2 | After a hand move of a file with a known vendor: **Always file Bluebottle Coffee in Expenses?** One click makes the rule |
+| 15 | Only the inbox said what to do next. | Visibility of system status | 2 | Every screen shows one next step: sort what is waiting, then review what is unsure, then **All caught up** |
+
 ## The pitch
 
 The old deck put two or three paragraphs on most of its 12 slides and a four-column price table in the middle. The new deck keeps 12 slides, each with one sentence as the headline and one visual or three short lines. Every fact that left a slide moved into its speaker notes (N), so the deck still works when it is forwarded. The pile on slide 2 and the before and after on slide 6 are drawn the same way as the app's inbox.
@@ -41,4 +52,5 @@ The old deck put two or three paragraphs on most of its 12 slides and a four-col
 - `cargo test`: 26 pass. `tsc` and `vite build` pass. `npx astryx doctor --built frontend`: no failures. It still warns about Tailwind classes, which this project uses on purpose for layout, with token-backed values only.
 - `make up` was run against the real compose file: every printed link answers, a sort streams through nginx, and Ctrl+C (also pressed twice and three times) leaves no container, volume, or network behind.
 - A second, independent review of the diff found seven bugs (among them Undo clearing the review flag, a sent-back file vanishing from the pile, `make up` exiting 0 after a failure, and uploads served inline on the app's origin). All are fixed and covered by the browser checks or a test.
+- The second pass is covered by its own browser script (13 checks: the guided review, confirm, the rule offer, the next step, All caught up), and the earlier scripts still pass.
 - Open: the PDF preview depends on the browser's built-in viewer. The JavaScript bundle is still one large file.
