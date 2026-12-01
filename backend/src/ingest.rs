@@ -11,10 +11,126 @@ pub fn text_from_bytes(filename: &str, bytes: &[u8]) -> String {
         png_vault_text(bytes).unwrap_or_default()
     } else if is_plain(&lower) {
         String::from_utf8_lossy(bytes).into_owned()
+    } else if lower.ends_with(".xlsx") {
+        xlsx_text(bytes).unwrap_or_default()
     } else {
         String::new()
     };
     text.replace('\0', "").chars().take(20_000).collect()
+}
+
+/// The words in a spreadsheet: every cell's text, sheet by sheet, so a
+/// payroll workbook can be searched, sorted, and shown in the file panel.
+/// An .xlsx is a zip of XML parts; only the shared strings and the sheets
+/// are read, and nothing is evaluated.
+pub fn xlsx_text(bytes: &[u8]) -> Option<String> {
+    let parts = zip_entries(bytes)?;
+    let shared: Vec<String> = parts
+        .iter()
+        .find(|(name, _)| name == "xl/sharedStrings.xml")
+        .map(|(_, xml)| xml_runs(xml, "<si>", "</si>"))
+        .unwrap_or_default();
+    let mut sheets: Vec<&(String, String)> = parts
+        .iter()
+        .filter(|(name, _)| name.starts_with("xl/worksheets/sheet") && name.ends_with(".xml"))
+        .collect();
+    sheets.sort_by(|a, b| a.0.cmp(&b.0));
+    let mut out = String::new();
+    for (_, xml) in sheets {
+        for row in xml.split("<row").skip(1) {
+            let mut cells = Vec::new();
+            for cell in row.split("<c ").skip(1) {
+                let head = cell.split('>').next().unwrap_or("");
+                let value = between(cell, "<v>", "</v>")
+                    .or_else(|| between(cell, "<t>", "</t>").or_else(|| between(cell, "<t xml:space=\"preserve\">", "</t>")));
+                let Some(value) = value else { continue };
+                let text = if head.contains("t=\"s\"") {
+                    value.trim().parse::<usize>().ok().and_then(|i| shared.get(i).cloned()).unwrap_or_default()
+                } else {
+                    unescape(value)
+                };
+                if !text.is_empty() {
+                    cells.push(text);
+                }
+            }
+            if !cells.is_empty() {
+                out.push_str(&cells.join("\t"));
+                out.push('\n');
+            }
+        }
+    }
+    Some(out)
+}
+
+fn between<'a>(s: &'a str, open: &str, close: &str) -> Option<&'a str> {
+    let start = s.find(open)? + open.len();
+    let end = s[start..].find(close)? + start;
+    Some(&s[start..end])
+}
+
+/// The text of each <si>…</si> (or similar) element, with its runs joined.
+fn xml_runs(xml: &str, open: &str, close: &str) -> Vec<String> {
+    xml.split(open)
+        .skip(1)
+        .map(|item| {
+            let item = item.split(close).next().unwrap_or("");
+            let mut text = String::new();
+            for piece in item.split("<t").skip(1) {
+                if let Some(rest) = piece.split_once('>') {
+                    text.push_str(&unescape(rest.1.split("</t>").next().unwrap_or("")));
+                }
+            }
+            text
+        })
+        .collect()
+}
+
+fn unescape(s: &str) -> String {
+    s.replace("&lt;", "<").replace("&gt;", ">").replace("&quot;", "\"").replace("&apos;", "'").replace("&amp;", "&")
+}
+
+/// The XML parts of a zip file, by name. Stored and deflated entries only;
+/// anything else (or a damaged archive) gives None.
+fn zip_entries(bytes: &[u8]) -> Option<Vec<(String, String)>> {
+    use std::io::Read;
+    let u16_at = |at: usize| -> Option<usize> { Some(u16::from_le_bytes(bytes.get(at..at + 2)?.try_into().ok()?) as usize) };
+    let u32_at = |at: usize| -> Option<usize> { Some(u32::from_le_bytes(bytes.get(at..at + 4)?.try_into().ok()?) as usize) };
+    // The end-of-central-directory record sits in the last 64 KB.
+    let floor = bytes.len().saturating_sub(65_557);
+    let eocd = (floor..bytes.len().saturating_sub(21)).rev().find(|&i| bytes[i..].starts_with(b"PK\x05\x06"))?;
+    let count = u16_at(eocd + 10)?;
+    let mut at = u32_at(eocd + 16)?;
+    let mut parts = Vec::new();
+    for _ in 0..count.min(500) {
+        if !bytes.get(at..)?.starts_with(b"PK\x01\x02") {
+            return None;
+        }
+        let method = u16_at(at + 10)?;
+        let compressed = u32_at(at + 20)?;
+        let size = u32_at(at + 24)?;
+        let name_len = u16_at(at + 28)?;
+        let extra_len = u16_at(at + 30)?;
+        let comment_len = u16_at(at + 32)?;
+        let local = u32_at(at + 42)?;
+        let name = String::from_utf8_lossy(bytes.get(at + 46..at + 46 + name_len)?).into_owned();
+        at += 46 + name_len + extra_len + comment_len;
+        if !name.ends_with(".xml") || size > 8_000_000 {
+            continue;
+        }
+        let data_at = local + 30 + u16_at(local + 26)? + u16_at(local + 28)?;
+        let raw = bytes.get(data_at..data_at + compressed)?;
+        let xml = match method {
+            0 => String::from_utf8_lossy(raw).into_owned(),
+            8 => {
+                let mut out = String::new();
+                flate2::read::DeflateDecoder::new(raw).take(8_000_000).read_to_string(&mut out).ok()?;
+                out
+            }
+            _ => continue,
+        };
+        parts.push((name, xml));
+    }
+    Some(parts)
 }
 
 pub fn is_image(filename: &str, bytes: &[u8]) -> bool {
@@ -209,6 +325,15 @@ mod tests {
         assert_eq!(damaged_kind("scan.png", b"\x89PNG\r\n\x1a\nrest"), None);
         assert_eq!(damaged_kind("notes.txt", b"anything"), None);
         assert_eq!(damaged_kind("no-extension", b"anything"), None);
+    }
+
+    #[test]
+    fn a_spreadsheet_is_read_cell_by_cell() {
+        let bytes = std::fs::read(concat!(env!("CARGO_MANIFEST_DIR"), "/../samples/inbox/pepoer-floorplan.xlsx")).unwrap();
+        let text = xlsx_text(&bytes).expect("a real workbook");
+        assert!(text.contains("Floor plan"), "{text}");
+        assert!(text.contains("Studio A\t42"), "{text}");
+        assert_eq!(xlsx_text(b"PK not really a workbook"), None);
     }
 
     #[test]

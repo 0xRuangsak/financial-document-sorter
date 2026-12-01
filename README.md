@@ -43,7 +43,7 @@ Put the Jev key in `.env` for live classification. The demo still files every sa
 1. Open the **Demo start** link. Pepoer Studio's nine files sit in the inbox as a loose pile. They are already searchable; nothing is filed yet.
 2. Press **Sort 9 files**. Each paper leaves the pile as it is filed and the folder counts tick up. Staples goes to Expenses because a rule says so, even though the page is a store receipt. The W-2 and the payroll register go by rule too. The coffee photo goes to Jev when the key works.
 3. The run ends with **Check 3 files**. It opens the first unsure file and asks one question: does it belong here? Press **Yes, keep it** or pick another folder, and Vault moves on to the next one by itself. After the last one it says so, and the inbox reads **All caught up**.
-4. One of the three is the coffee photo. A shop receipt can belong in Receipts or Expenses depending on the firm's habit, so Vault asks until a rule decides. Move it to Expenses and Vault offers **Always file Bluebottle Coffee in Expenses?** One click makes it a rule for this client (or for every client), and the rule can be undone right there; you never had to open the Rules page.
+4. One of the three is the coffee photo. A shop receipt can belong in Receipts or Expenses depending on the firm's habit, so Vault asks (**Keep in Receipts** or **Move to Expenses**, side by side) until a rule decides. Move it to Expenses and Vault offers **Always file Bluebottle Coffee in Expenses?** One click makes it a rule for this client (or for every client), and the rule can be undone right there; you never had to open the Rules page.
 5. Open **Rules** to see it written as a sentence beside the firm's other rules. **Re-run rules** moves files already filed.
 6. **Reset the demo pile** (under the folders) runs the demo again without a restart.
 
@@ -65,7 +65,7 @@ cd frontend && npm ci && npm run dev
 
 ## What you can do
 
-- Drop files anywhere on a client's page, or press **Add files**. Up to 25 at a time, 12 MB each. They land in that client's **inbox** and wait. Text is read on arrival, so the inbox is searchable. Other types are stored and filed from the filename. Programs (`.exe` and the like) and compressed folders (`.zip`, which should be unzipped first) are refused with a reason, and so is a file that is not what its name says (a "PDF" that is not a readable PDF), with a note to ask the client for a new copy. A file the client already sent is reported instead of added twice, with **Open it**, and a file that is already in another client is added but flagged, with **Delete it here** in the message.
+- Drop files anywhere on a client's page, or press **Add files**. Up to 25 at a time, 12 MB each. They land in that client's **inbox** and wait. Text is read on arrival (PDF text, text files, and the cells of `.xlsx` spreadsheets), so the inbox is searchable and the file panel can show what Vault read from a spreadsheet. Other types are stored and filed from the filename. Programs (`.exe` and the like) and compressed folders (`.zip`, which should be unzipped first) are refused with a reason, and so is a file that is not what its name says (a "PDF" that is not a readable PDF), with a note to ask the client for a new copy. A file the client already sent is reported instead of added twice, with **Open it**, and a file that is already in another client is added but flagged, with **Delete it here** in the message.
 - **Sort** files everything in the inbox, one at a time, and shows each one as it lands.
 - **All folders** shows the result as folders: each one with its count, its first few files, and how many need review. Open one to see its files.
 - Folders, per client: Income, Expenses, Payroll, Bank Statements, Tax Forms, Invoices, Receipts, Other. Plus **To check** for anything filed without confidence.
@@ -77,7 +77,7 @@ cd frontend && npm ci && npm run dev
 - Every screen shows one next step when there is one: sort what is waiting, then review what is unsure.
 - Folder tiles show each file's vendor and amount, and mark files a rule filed.
 - Opening the app without a link returns to the page used last on that device. On a new device it opens a client with files waiting, else the client worked on most recently.
-- A manual move sticks; **Re-run rules** will not overwrite it.
+- A manual move sticks; **Re-run rules** will not overwrite it, and says which matching files it left alone. A file you only kept ("yes, it belongs here") does follow a newer rule.
 - Confidence is shown as Sure, Fairly sure, or Unsure with the percentage. Under 0.72, or a low "does this fit one folder?" score paired with confidence under 0.90, the file is marked To check. A file you moved says "Set by you" instead.
 - The address bar follows the page (`#/pepoer/folder/receipts`), so back, reload, and links work.
 
@@ -132,7 +132,7 @@ Text comes from the PDF text layer, from plain text and CSV, and from a `vault-t
 
 ## Tests
 
-`make test` runs 31 tests: rule priority, a rule outranking a confident Jev answer, keyword folders, money and date parsing, filename patterns, client-scoped rules, a broken regular expression, reading a PDF text layer, the inbox state, which file types may open in the browser, which files are programs, archives or damaged, why a shop receipt asks, what a file without words says, and that the shipped sample manifest parses and names a real pile. It does not call Jev and does not need Postgres.
+`make test` runs 32 tests: rule priority, a rule outranking a confident Jev answer, keyword folders, money and date parsing, filename patterns, client-scoped rules, a broken regular expression, reading a PDF text layer, the inbox state, which file types may open in the browser, which files are programs, archives or damaged, reading a spreadsheet's cells, why a shop receipt asks, what a file without words says, and that the shipped sample manifest parses and names a real pile. It does not call Jev and does not need Postgres.
 
 ## Open issues
 
@@ -141,6 +141,6 @@ Text comes from the PDF text layer, from plain text and CSV, and from a `vault-t
 - No publish to Xero, QuickBooks, or Google Drive.
 - No true OCR for an arbitrary phone photo beyond what Jev can see, and TypeSafe still calls image input a prototype.
 - Vendor and total extraction only chooses among regex spans (or a vendor already stored). A photo with no text layer can file correctly and still have a blank vendor.
-- Re-run rules does not re-ask Jev. It only re-runs rules, and it leaves manual moves alone.
+- Re-run rules does not re-ask Jev. It only re-runs rules, and it leaves hand-moved files alone.
 - English documents only.
 - The web bundle is one large JavaScript file. Fine for a local pitch, not a public launch.

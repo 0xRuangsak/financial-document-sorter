@@ -65,7 +65,7 @@ pub const FOLDERS: &[Folder] = &[
     Folder {
         slug: "other",
         name: "Other",
-        description: "Anything that fits none of the folders above.",
+        description: "Anything that fits none of the other folders.",
         criteria: "None of the work folders above fit.",
     },
 ];

@@ -209,11 +209,16 @@ export function App() {
     try {
       const result = await applyRules(client.id);
       await refreshClients();
+      const moved = result.updated === 0 ? `No file for ${client.name} needed to move.` : `Rules moved ${plural(result.updated, 'file')} for ${client.name}.`;
+      const left = result.movedByHand;
       toast({
         body:
-          result.updated === 0
-            ? `No filed document for ${client.name} needed to move.`
-            : `Rules moved ${plural(result.updated, 'file')} for ${client.name}.`,
+          left.length === 0
+            ? moved
+            : left.length === 1
+              ? `${moved} ${left[0].filename} matches a rule for ${folderName(left[0].ruleFolder)}, but you moved it to ${folderName(left[0].folderSlug)} by hand, so it stays. Move it from its file panel if the rule is right.`
+              : `${moved} ${plural(left.length, 'file')} you moved by hand ${left.length === 1 ? 'matches' : 'match'} a rule and stayed where you put them. History lists them.`,
+        autoHideDuration: left.length === 0 ? 5000 : 15000,
       });
     } catch (err) {
       toast({ body: message(err, 'Rules did not run.'), type: 'error' });
@@ -418,7 +423,17 @@ function tally(run: Run): Record<string, number> {
 
 function DocumentsPage(props: PageProps) {
   const { client, folders, rules, view, aiOn, folderName, onView, refreshClients } = props;
-  const toast = useToast();
+  const showToast = useToast();
+  /** Dismiss functions for this page's messages: they close when the preparer leaves the page. */
+  const clientToasts = useRef<(() => void)[]>([]);
+  const toast = useCallback(
+    (options: Parameters<typeof showToast>[0]) => {
+      const dismiss = showToast(options);
+      clientToasts.current.push(dismiss);
+      return dismiss;
+    },
+    [showToast],
+  );
   const { query, setQuery } = props;
   /** Matches for the search in other clients' files. */
   const [elsewhere, setElsewhere] = useState<DocumentRow[]>([]);
@@ -432,8 +447,6 @@ function DocumentsPage(props: PageProps) {
   const [selected, setSelected] = useState<DocumentRow | null>(() => props.arriving);
   /** What the last keep or move did, shown inside the open file panel. */
   const [notice, setNotice] = useState<{ body: string; before?: DocumentRow } | null>(null);
-  /** Dismiss functions for messages that only make sense on this client's page. */
-  const clientToasts = useRef<(() => void)[]>([]);
   useEffect(
     () => () => {
       for (const dismiss of clientToasts.current) dismiss();
@@ -623,7 +636,7 @@ function DocumentsPage(props: PageProps) {
    * away from Vault's choice, its vendor is known, and no rule covers it yet.
    */
   function offerFor(doc: DocumentRow | null): RuleOffer | null {
-    if (!doc || doc.classifier !== 'manual' || !doc.previous || doc.folderSlug === INBOX) return null;
+    if (!doc || doc.classifier !== 'manual' || doc.folderSlug === INBOX) return null;
     const vendor = doc.vendor?.trim();
     if (!vendor || dismissed.has(doc.id)) return null;
     const made = ruleStates[doc.id];
@@ -801,16 +814,25 @@ function DocumentsPage(props: PageProps) {
       for (const copy of result.alsoIn) {
         lines.push(
           result.alsoIn.length === 1
-            ? `${copy.filename} is also in ${copy.clientName}. If it belongs there, remove the copy just added to ${client.name}.`
-            : `${copy.filename} is also in ${copy.clientName}.`,
+            ? `${copy.filename} is also in ${copy.clientName}${copy.theirFilename !== copy.filename ? `, as ${copy.theirFilename}` : ''}. If it belongs there, remove the copy just added to ${client.name}.`
+            : `${copy.filename} is also in ${copy.clientName}${copy.theirFilename !== copy.filename ? `, as ${copy.theirFilename}` : ''}.`,
         );
       }
       const problems = result.duplicates.length + result.rejected.length + result.alsoIn.length;
       const wrongClient = result.alsoIn.length === 1 ? result.added.find((doc) => doc.id === result.alsoIn[0].id) : undefined;
       const existing = result.duplicates.length === 1 ? result.duplicates[0].existingId : undefined;
       // A message about this client's files closes when the preparer moves to another client.
-      clientToasts.current.push(toast({
-        body: lines.join(' '),
+      toast({
+        body:
+          lines.length === 1 ? (
+            lines[0]
+          ) : (
+            <VStack as="ul" gap={1}>
+              {lines.map((line) => (
+                <li key={line}>{line}</li>
+              ))}
+            </VStack>
+          ),
         type: result.added.length === 0 && result.rejected.length > 0 ? 'error' : 'info',
         isAutoHide: problems === 0,
         uniqueID: 'upload',
@@ -819,7 +841,7 @@ function DocumentsPage(props: PageProps) {
         ) : existing ? (
           <Button label="Open it" size="sm" variant="ghost" onClick={() => void openById(existing)} />
         ) : undefined,
-      }));
+      });
     } catch (err) {
       toast({ body: message(err, 'The files were not added.'), type: 'error' });
     } finally {
@@ -907,10 +929,12 @@ function DocumentsPage(props: PageProps) {
       // From the drawer, a review pass moves on to the next file; a Keep
       // button in the list leaves the drawer closed.
       const inDrawer = selected?.id === doc.id;
-      const finished = reviewing && inDrawer ? advance(doc.id) : reviewing && reviewCount <= 1;
-      if (!reviewing && inDrawer) setSelected(kept);
+      // A kept file with a known vendor stays open on the rule offer, as a moved one does.
+      const offering = inDrawer && offerFor(kept) != null;
+      const finished = reviewing && inDrawer && !offering ? advance(doc.id) : reviewing && !inDrawer && reviewCount <= 1;
+      if (inDrawer && (!reviewing || offering)) setSelected(kept);
       const what = `Kept ${doc.filename} in ${folderName(doc.folderSlug)}.`;
-      reportChange(finished ? `${what} That was the last file to check.` : what, doc, inDrawer && !finished);
+      reportChange(finished ? `${what} That was the last file to check.` : what, doc, inDrawer && (offering || !finished));
     } catch (err) {
       toast({ body: message(err, 'The file was not updated.'), type: 'error' });
     }

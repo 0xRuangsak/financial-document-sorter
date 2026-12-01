@@ -7,7 +7,7 @@ import { Selector } from '@astryxdesign/core/Selector';
 import { Text } from '@astryxdesign/core/Text';
 import { Token } from '@astryxdesign/core/Token';
 import { useEffect, useState, type ReactNode } from 'react';
-import { INBOX, fileUrl, formatMoney, type DocumentRow, type Folder } from './api';
+import { INBOX, fileUrl, formatMoney, textUrl, type DocumentRow, type Folder } from './api';
 import { formatDate, howChosen, isWaiting, percent, reason, sureness } from './labels';
 
 /** "Always file this vendor here?" offered after a hand move. */
@@ -71,6 +71,8 @@ function Body(props: Props & { doc: DocumentRow }) {
   const offer = props.offer?.docId === doc.id ? props.offer : null;
   const waiting = isWaiting(doc);
   const folder = waiting ? 'the inbox' : folderName(doc.folderSlug);
+  /** Receipts or Expenses is the firm's habit, so both answers get equal weight. */
+  const receipt = doc.needsReview && doc.folderSlug === 'receipts';
   const money = formatMoney(doc.amountCents);
   const date = formatDate(doc.docDate);
   const guesses = Object.entries(doc.probabilities ?? {})
@@ -111,14 +113,23 @@ function Body(props: Props & { doc: DocumentRow }) {
         <VStack gap={3} className="rounded-lg bg-warning-muted/50 p-4" role="group" aria-label="Review this file">
           <VStack gap={0.5}>
             <Text weight="semibold" size="lg" display="block">
-              Does it belong in {folder}?
+              {receipt ? 'Receipts or Expenses?' : `Does it belong in ${folder}?`}
             </Text>
             <Text color="secondary" display="block">
-              {reason(doc, folder)} If that is right, keep it. If not, pick the right folder below.
+              {receipt
+                ? `${reason(doc, folder)} Pick the one your firm uses.`
+                : `${reason(doc, folder)} If that is right, keep it. If not, pick the right folder below.`}
             </Text>
           </VStack>
           <HStack gap={2} wrap="wrap">
-            <Button label={`Yes, keep it in ${folder}`} variant="primary" onClick={() => onConfirm(doc)} />
+            {receipt ? (
+              <>
+                <Button label="Keep in Receipts" onClick={() => onConfirm(doc)} />
+                <Button label="Move to Expenses" onClick={() => onMove(doc, 'expenses')} />
+              </>
+            ) : (
+              <Button label={`Yes, keep it in ${folder}`} variant="primary" onClick={() => onConfirm(doc)} />
+            )}
             {props.onSkip && <Button label="Skip for now" variant="ghost" onClick={props.onSkip} />}
           </HStack>
         </VStack>
@@ -197,7 +208,11 @@ function Body(props: Props & { doc: DocumentRow }) {
         </Fact>
         <Fact term="Date">{date ?? 'Not found'}</Fact>
         <Fact term="Confidence">
-          {waiting ? 'Not sorted yet' : doc.classifier === 'manual' ? 'Set by you' : `${sureness(doc.confidence)}, ${percent(doc.confidence)}`}
+          {waiting
+            ? 'Not sorted yet'
+            : doc.classifier === 'manual'
+              ? 'Set by you'
+              : `${sureness(doc.confidence)}, ${percent(doc.confidence)}${doc.needsReview && doc.confidence >= 0.72 ? ' (asked anyway, see above)' : ''}`}
         </Fact>
       </dl>
 
@@ -253,9 +268,43 @@ function Preview({ doc }: { doc: DocumentRow }) {
   if (doc.mime.startsWith('text/')) {
     return <TextPreview doc={doc} className={`${frame} max-h-80 overflow-auto whitespace-pre-wrap p-4`} />;
   }
+  return <ReadText doc={doc} frame={frame} />;
+}
+
+/** For a file the browser cannot show (a spreadsheet): the words Vault read from it. */
+function ReadText({ doc, frame }: { doc: DocumentRow; frame: string }) {
+  const [text, setText] = useState<string | null>(null);
+  useEffect(() => {
+    let cancelled = false;
+    fetch(textUrl(doc.id))
+      .then((response) => (response.ok ? response.text() : ''))
+      .then((body) => {
+        if (!cancelled) setText(body.trim());
+      })
+      .catch(() => {
+        if (!cancelled) setText('');
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [doc.id]);
+  if (text) {
+    return (
+      <VStack gap={1}>
+        <Text type="supporting" color="secondary">
+          What Vault read from this file (the browser cannot show it):
+        </Text>
+        <Text as="p" display="block" className={`${frame} max-h-80 overflow-auto whitespace-pre-wrap p-4 font-mono text-sm`}>
+          {text}
+        </Text>
+      </VStack>
+    );
+  }
   return (
     <Text as="p" color="secondary" display="block" className={`${frame} p-4`}>
-      There is no preview for this kind of file. It is stored, searchable by name, and opens with “Open original”.
+      {text == null
+        ? 'Loading…'
+        : 'The browser cannot show this kind of file and Vault found no words in it. Open the original to look before you decide.'}
     </Text>
   );
 }

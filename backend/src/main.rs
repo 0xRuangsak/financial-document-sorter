@@ -364,6 +364,7 @@ async fn main() {
             axum::routing::patch(move_document).delete(delete_document),
         )
         .route("/api/documents/:id/file", get(download))
+        .route("/api/documents/:id/text", get(document_text))
         .route("/api/documents/:id/decision", axum::routing::put(restore_decision))
         .layer(DefaultBodyLimit::max(40 * 1024 * 1024))
         .layer(CorsLayer::permissive())
@@ -678,8 +679,8 @@ async fn upload(
         }
         // The same file in another client is allowed (two clients can share a
         // statement) but it is often the wrong client, so say where it is.
-        let elsewhere = sqlx::query_scalar::<_, String>(
-            "SELECT c.name FROM documents d JOIN clients c ON c.id = d.client_id
+        let elsewhere = sqlx::query_as::<_, (String, String)>(
+            "SELECT c.name, d.filename FROM documents d JOIN clients c ON c.id = d.client_id
              WHERE d.content_sha256 = $1 AND d.client_id <> $2 LIMIT 1",
         )
         .bind(&hash)
@@ -687,8 +688,8 @@ async fn upload(
         .fetch_optional(&state.db)
         .await?;
         let dto = store_pending(&state, client_id, &filename, &bytes, "upload").await?;
-        if let Some(client_name) = elsewhere {
-            also_in.push(json!({ "id": dto.id, "filename": filename, "clientName": client_name }));
+        if let Some((client_name, their_name)) = elsewhere {
+            also_in.push(json!({ "id": dto.id, "filename": filename, "clientName": client_name, "theirFilename": their_name }));
         }
         seen.push((hash, filename));
         added.push(dto);
@@ -1042,25 +1043,43 @@ async fn load_pile(state: &AppState, client_id: Uuid, pile: &PileConfig) -> Resu
     Ok(names.len())
 }
 
+/// The words Vault read from a file, for the file panel when the browser
+/// cannot show the file itself (a spreadsheet, say).
+async fn document_text(State(state): State<AppState>, Path(id): Path<Uuid>) -> Result<Response, AppError> {
+    let text = sqlx::query_scalar::<_, String>("SELECT text_content FROM documents WHERE id = $1")
+        .bind(id)
+        .fetch_optional(&state.db)
+        .await?
+        .ok_or(AppError::NotFound)?;
+    Ok(([(header::CONTENT_TYPE, "text/plain; charset=utf-8")], text).into_response())
+}
+
 async fn apply_rules(
     State(state): State<AppState>,
     Path(client_id): Path<Uuid>,
 ) -> Result<Json<Value>, AppError> {
     ensure_client(&state.db, client_id).await?;
     let rules = load_rules(&state.db).await?;
+    // A file a preparer only kept (said yes to) follows a newer rule; a file
+    // a preparer moved by hand stays put, and the answer says how many.
     let rows = sqlx::query_as::<_, DocumentRow>(
-        "SELECT * FROM documents WHERE client_id = $1 AND classifier NOT IN ('manual', 'pending', 'sorting') ORDER BY created_at",
+        "SELECT * FROM documents WHERE client_id = $1 AND classifier NOT IN ('pending', 'sorting') ORDER BY created_at",
     )
     .bind(client_id)
     .fetch_all(&state.db)
     .await?;
     let mut updated = Vec::new();
+    let mut kept_by_hand = Vec::new();
     for row in rows {
         let doc = doc_from_row(&row);
         let Some(rule) = rules::first_match(&rules, client_id, &doc) else {
             continue;
         };
-        if row.folder_slug == rule.folder_slug && row.classifier == "rule" && row.rule_id == Some(rule.id) {
+        if row.folder_slug == rule.folder_slug && (row.classifier != "rule" || row.rule_id == Some(rule.id)) {
+            continue;
+        }
+        if row.classifier == "manual" && row.detail.as_deref() != Some("Confirmed by a preparer") {
+            kept_by_hand.push(json!({ "id": row.id, "filename": row.filename, "folderSlug": row.folder_slug, "ruleFolder": rule.folder_slug }));
             continue;
         }
         let decision = decide::decide(&doc, client_id, &rules, None, None);
@@ -1070,6 +1089,7 @@ async fn apply_rules(
     Ok(Json(json!({
         "updated": updated.len(),
         "documents": updated,
+        "movedByHand": kept_by_hand,
     })))
 }
 

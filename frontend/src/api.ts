@@ -141,7 +141,7 @@ export interface UploadResult {
   duplicates: { filename: string; existingId?: string; existingFilename: string; folderSlug: string | null }[];
   rejected: { filename: string; reason: string }[];
   /** Added, but the same file is already in another client. */
-  alsoIn: { id: string; filename: string; clientName: string }[];
+  alsoIn: { id: string; filename: string; clientName: string; theirFilename: string }[];
 }
 
 export function uploadFiles(clientId: string, files: File[]) {
@@ -212,7 +212,12 @@ export function deleteRule(id: string) {
 }
 
 export function applyRules(clientId: string) {
-  return api<{ updated: number; documents: DocumentRow[] }>(`/api/clients/${clientId}/apply-rules`, {
+  return api<{
+    updated: number;
+    documents: DocumentRow[];
+    /** Files a rule now matches that a preparer moved by hand; they stay put. */
+    movedByHand: { id: string; filename: string; folderSlug: string; ruleFolder: string }[];
+  }>(`/api/clients/${clientId}/apply-rules`, {
     method: 'POST',
   });
 }
@@ -252,6 +257,11 @@ export async function sortInbox(
 
 export function fileUrl(id: string) {
   return `/api/documents/${id}/file`;
+}
+
+/** The words Vault read from a file, as plain text. */
+export function textUrl(id: string) {
+  return `/api/documents/${id}/text`;
 }
 
 const money = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' });
