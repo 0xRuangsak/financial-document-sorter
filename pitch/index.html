@@ -3,7 +3,8 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Vault · Paypers pitch</title>
+  <title>Vault pitch</title>
+  <meta name="description" content="Vault: the year-end pile, filed before lunch. An internal Paypers pitch." />
   <link rel="icon" href="favicon.png" />
   <style>
     @font-face {
@@ -20,260 +21,527 @@
       font-display: swap;
       src: url("fonts/plex-700.woff2") format("woff2");
     }
+
+    /* Paypers landing palette: indigo for action, green only for money in. */
     :root {
-      --fill: #444fbf;
-      --press: #3a44a6;
-      --link: #303994;
+      --indigo: #444fbf;
+      --indigo-deep: #303994;
+      --indigo-wash: #eef0fb;
       --ink: #141414;
       --body: #434343;
       --muted: #595959;
       --faint: #8c8c8c;
-      --line: #f0f0f0;
-      --wash: #f5f5f5;
+      --line: #e6e8f2;
+      --paper: #ffffff;
       --green: #43a824;
-      --shadow: 0px 0px 32px 0px rgba(101, 136, 220, 0.12);
+      --green-wash: #e8f5e3;
+      --amber-wash: #fdf1c9;
+      --amber-ink: #6b5200;
+      --shadow: 0 0 32px rgba(101, 136, 220, 0.14);
+      --shadow-lift: 0 10px 40px rgba(101, 136, 220, 0.22);
     }
+
     * { box-sizing: border-box; }
-    html, body { margin: 0; height: 100%; background: #fff; color: var(--body); font-family: "IBM Plex Sans Thai", sans-serif; }
-    body { min-height: 100dvh; }
+    html, body { margin: 0; height: 100%; }
+    body {
+      background: var(--paper);
+      color: var(--body);
+      font-family: "IBM Plex Sans Thai", system-ui, sans-serif;
+      font-size: clamp(1.05rem, 0.9rem + 0.6vw, 1.4rem);
+      line-height: 1.5;
+      -webkit-font-smoothing: antialiased;
+    }
+
     .slide {
       display: none;
       min-height: 100dvh;
-      padding: 72px 8vw 88px;
+      padding: clamp(28px, 6vh, 72px) clamp(20px, 7vw, 120px) 96px;
     }
     .slide.on { display: flex; flex-direction: column; justify-content: center; }
-    .wrap { width: min(1080px, 100%); margin: 0 auto; }
-    .kicker { margin: 0 0 12px; color: var(--link); font-weight: 700; letter-spacing: 0.04em; font-size: 0.8rem; text-transform: uppercase; }
-    h1 { margin: 0; color: var(--ink); font-size: clamp(2.25rem, 5vw, 4.5rem); line-height: 1.1; letter-spacing: -0.02em; font-weight: 700; }
-    h2 { margin: 0 0 16px; color: var(--ink); font-size: clamp(1.75rem, 3vw, 3rem); line-height: 1.2; letter-spacing: -0.01em; font-weight: 700; }
-    p { margin: 0 0 12px; font-size: 1.125rem; line-height: 1.6; max-width: 70ch; }
-    .lede { font-size: 1.25rem; color: var(--body); }
-    ul { margin: 8px 0 0; padding: 0; list-style: none; }
-    li { position: relative; margin: 0 0 10px; padding-left: 18px; font-size: 1.05rem; line-height: 1.5; max-width: 70ch; }
-    li::before { content: ""; position: absolute; left: 0; top: 0.65em; width: 7px; height: 7px; border-radius: 99px; background: var(--fill); }
-    .row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; margin-top: 24px; }
-    .card { background: #fff; border: 1px solid var(--line); border-radius: 24px; box-shadow: var(--shadow); padding: 20px 22px; }
-    .card h3 { margin: 0 0 6px; color: var(--ink); font-size: 1.15rem; }
-    .card p { font-size: 0.95rem; margin: 0; }
-    .callout { margin-top: 20px; border: 1px solid #d9def7; background: rgba(68, 79, 191, 0.06); border-radius: 14px; padding: 16px 18px; max-width: 70ch; }
-    .callout strong { color: var(--ink); }
-    table { width: 100%; border-collapse: collapse; margin-top: 12px; font-size: 0.95rem; }
-    th, td { text-align: left; padding: 10px 12px; border-bottom: 1px solid var(--line); vertical-align: top; }
-    th { background: var(--wash); color: var(--ink); font-weight: 700; }
-    td a, p a, li a { color: var(--link); }
-    .steps { display: flex; flex-direction: column; gap: 12px; margin-top: 8px; }
-    .step { display: grid; grid-template-columns: 36px 1fr; gap: 12px; align-items: start; }
-    .n { width: 36px; height: 36px; border-radius: 99px; background: var(--fill); color: #fff; display: grid; place-items: center; font-weight: 700; }
-    .shots { display: grid; grid-template-columns: 1.2fr 0.8fr; gap: 16px; margin-top: 8px; }
-    figure { margin: 0; }
-    figure img { width: 100%; border: 1px solid var(--line); border-radius: 16px; box-shadow: var(--shadow); display: block; background: var(--wash); }
-    figcaption { margin-top: 8px; color: var(--muted); font-size: 0.875rem; }
-    .bar { position: fixed; left: 0; right: 0; bottom: 0; display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 14px 8vw; background: #fff; border-top: 1px solid var(--line); }
-    .bar button { border: 0; background: var(--fill); color: #fff; border-radius: 999px; padding: 8px 16px; font: inherit; font-weight: 700; cursor: pointer; }
-    .bar button:hover { background: var(--press); }
-    .bar button.ghost { background: transparent; color: var(--link); }
-    .bar span { color: var(--faint); font-size: 0.875rem; }
-    .logo { height: 36px; width: auto; margin-bottom: 28px; }
-    .green { color: var(--green); font-weight: 700; }
-    code { font-family: "IBM Plex Sans Thai", sans-serif; background: var(--wash); border-radius: 8px; padding: 0 6px; }
-    @media (max-width: 800px) {
-      .row, .shots { grid-template-columns: 1fr; }
-      .slide { padding: 32px 20px 96px; }
+    .wrap { width: min(1180px, 100%); margin: 0 auto; display: flex; flex-direction: column; gap: clamp(20px, 3.5vh, 40px); }
+
+    h1, h2 { margin: 0; color: var(--ink); font-weight: 700; letter-spacing: -0.02em; text-wrap: balance; }
+    h1 { font-size: clamp(2.6rem, min(1.6rem + 4.4vw, 10vh), 5.6rem); line-height: 1.02; max-width: 14ch; }
+    h2 { font-size: clamp(1.9rem, min(1.3rem + 2.8vw, 7vh), 3.9rem); line-height: 1.08; max-width: 22ch; }
+    p { margin: 0; max-width: 46ch; text-wrap: pretty; }
+    .lede { font-size: 1.2em; color: var(--body); }
+    .small { font-size: 0.8em; color: var(--muted); }
+    strong { color: var(--ink); }
+    code { font-family: inherit; font-weight: 700; color: var(--indigo-deep); }
+    .notes { display: none; }
+
+    /* Title */
+    .logo { height: clamp(32px, 5vh, 44px); width: auto; align-self: flex-start; }
+    .title-meta { color: var(--muted); font-size: 0.85em; }
+
+    /* The pile: the same paper the app draws, untidy on purpose. */
+    .pile { position: relative; height: clamp(250px, 38vh, 360px); max-width: 760px; width: 100%; }
+    .paper {
+      position: absolute;
+      width: clamp(118px, 13vw, 156px);
+      aspect-ratio: 4 / 5;
+      background: var(--paper);
+      border-radius: 10px;
+      box-shadow: var(--shadow-lift);
+      padding: 12px 14px;
+      display: flex; flex-direction: column; gap: 6px;
+      transform: rotate(var(--r, 0deg));
+      font-size: clamp(0.72rem, 0.6rem + 0.35vw, 0.9rem);
+      line-height: 1.25;
+    }
+    .paper b { color: var(--indigo); font-size: 0.85em; letter-spacing: 0.02em; }
+    .paper span { color: var(--ink); word-break: break-all; }
+    .paper i { margin-top: auto; display: block; height: 5px; border-radius: 9px; background: #eef0f4; }
+    .paper i + i { margin-top: 6px; width: 78%; }
+    .paper i + i + i { width: 58%; }
+
+    /* Who */
+    .people { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: clamp(16px, 3vw, 40px); }
+    .people div { border-top: 4px solid var(--indigo); padding-top: 16px; }
+    .people h3 { margin: 0 0 8px; color: var(--ink); font-size: 1.25em; }
+    .people p { font-size: 0.95em; }
+
+    /* Numbers */
+    .numbers { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: clamp(16px, 3vw, 40px); }
+    .numbers div { display: flex; flex-direction: column; gap: 4px; }
+    .numbers strong { font-size: clamp(2rem, 1.2rem + 3vw, 3.6rem); line-height: 1; color: var(--indigo); letter-spacing: -0.02em; }
+
+    /* Market grid */
+    .market { width: 100%; border-collapse: collapse; font-size: 0.82em; }
+    .market th, .market td { text-align: left; padding: 12px 14px; border-bottom: 1px solid var(--line); vertical-align: top; }
+    .market thead th { color: var(--muted); font-weight: 700; font-size: 0.9em; }
+    .market tbody th { color: var(--ink); width: 30%; }
+    .market tbody th span { display: block; color: var(--muted); font-weight: 400; font-size: 0.88em; }
+    .market .no { color: var(--faint); }
+    .market tr.us th, .market tr.us td { background: var(--indigo-wash); color: var(--indigo-deep); font-weight: 700; border-bottom: 0; }
+    .market tr.us th { border-radius: 12px 0 0 12px; }
+    .market tr.us td:last-child { border-radius: 0 12px 12px 0; }
+
+    /* Before and after */
+    .flow { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: clamp(16px, 3vw, 48px); }
+    .flow .pile { height: clamp(220px, 34vh, 320px); }
+    .flow .arrow { width: clamp(40px, 6vw, 80px); color: var(--indigo); }
+    .folders { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; font-size: 0.88em; }
+    .folders li { display: flex; justify-content: space-between; gap: 16px; padding: 4px 14px; border-radius: 10px; background: #f7f8fc; color: var(--ink); }
+    .folders li em { font-style: normal; color: var(--muted); font-variant-numeric: tabular-nums; }
+    .folders li.flag { background: var(--amber-wash); color: var(--amber-ink); font-weight: 700; }
+    .folders li.flag em { color: var(--amber-ink); }
+
+    /* Rule */
+    .rule-line {
+      font-size: clamp(1.5rem, 1rem + 2.2vw, 2.8rem);
+      line-height: 1.2;
+      color: var(--ink);
+      font-weight: 700;
+      max-width: 26ch;
+      padding-left: 24px;
+      border-left: 6px solid var(--indigo);
+    }
+    .rule-line q { quotes: "\201C" "\201D"; color: var(--indigo-deep); }
+    .split { display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr); gap: clamp(20px, 4vw, 56px); align-items: center; }
+
+    figure { margin: 0; display: flex; flex-direction: column; gap: 10px; }
+    figure img { width: 100%; height: auto; display: block; border-radius: 14px; border: 1px solid var(--line); box-shadow: var(--shadow); background: #f7f8fc; }
+    figcaption { color: var(--muted); font-size: 0.8em; }
+    .shots { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: clamp(16px, 2.5vw, 32px); }
+
+    /* Demo steps: a real sequence, so numbers earn their place. */
+    .steps { list-style: none; margin: 0; padding: 0; counter-reset: step; display: flex; flex-direction: column; gap: clamp(10px, 2vh, 18px); }
+    .steps li { counter-increment: step; display: grid; grid-template-columns: 2.2em minmax(0, 1fr); gap: 16px; align-items: baseline; max-width: 52ch; }
+    .steps li::before {
+      content: counter(step);
+      width: 1.9em; height: 1.9em; border-radius: 99px;
+      display: grid; place-items: center;
+      background: var(--indigo); color: #fff; font-weight: 700; font-size: 0.85em;
+      transform: translateY(0.15em);
+    }
+
+    /* Architecture */
+    .boxes { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; }
+    .box { border: 2px solid var(--line); border-radius: 12px; padding: 10px 16px; color: var(--ink); font-weight: 700; background: var(--paper); }
+    .box small { display: block; color: var(--muted); font-weight: 400; font-size: 0.75em; }
+    .box.soft { border-style: dashed; }
+    .boxes svg { width: 28px; color: var(--faint); flex: none; }
+    .facts { display: flex; flex-direction: column; gap: 10px; margin: 0; padding: 0; list-style: none; }
+    .facts li { padding-left: 22px; position: relative; max-width: 56ch; }
+    .facts li::before { content: ""; position: absolute; left: 0; top: 0.62em; width: 8px; height: 8px; border-radius: 99px; background: var(--indigo); }
+
+    .columns { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: clamp(20px, 4vw, 56px); }
+    .columns h3 { margin: 0 0 12px; color: var(--ink); font-size: 1.1em; }
+    .columns .not li::before { background: var(--faint); }
+    .cta { background: var(--indigo); color: #fff; border-radius: 16px; padding: 18px 24px; font-weight: 700; max-width: 40ch; }
+
+    /* Bottom bar */
+    .bar {
+      position: fixed; left: 0; right: 0; bottom: 0; z-index: 2;
+      display: flex; align-items: center; gap: 16px;
+      padding: 10px clamp(20px, 7vw, 120px) 14px;
+      background: linear-gradient(to top, #fff 70%, rgba(255, 255, 255, 0));
+      font-size: 0.8rem; color: var(--faint);
+    }
+    .track { flex: 1; height: 4px; border-radius: 99px; background: var(--line); overflow: hidden; }
+    .fill { height: 100%; width: 0; background: var(--indigo); transition: width 200ms ease-out; }
+    .bar button {
+      font: inherit; font-weight: 700; color: var(--indigo-deep); background: transparent;
+      border: 0; border-radius: 99px; padding: 8px 12px; cursor: pointer; min-height: 40px;
+    }
+    .bar button:hover { background: var(--indigo-wash); }
+    .bar button:focus-visible, a:focus-visible { outline: 3px solid var(--indigo); outline-offset: 2px; }
+    #count { font-variant-numeric: tabular-nums; min-width: 4.5ch; text-align: right; }
+
+    /* Speaker notes, toggled with N */
+    #notes {
+      display: none;
+      position: fixed; left: 0; right: 0; bottom: 64px; z-index: 3;
+      margin: 0 auto; width: min(920px, calc(100% - 32px));
+      background: var(--ink); color: #f2f2f2; border-radius: 16px;
+      padding: 18px 22px; font-size: 0.95rem; line-height: 1.55;
+      box-shadow: 0 20px 60px rgba(20, 20, 20, 0.3);
+      max-height: 42vh; overflow: auto;
+    }
+    body.show-notes #notes { display: block; }
+    #notes p { max-width: none; margin: 0 0 8px; }
+
+    @media (prefers-reduced-motion: no-preference) {
+      .slide.on .wrap { animation: arrive 260ms ease-out; }
+      @keyframes arrive { from { opacity: 0; transform: translateY(8px); } }
+    }
+
+    /* Short screens, such as a 1280 by 720 projector. */
+    @media (max-height: 820px) and (min-width: 821px) {
+      body { font-size: clamp(1rem, 0.8rem + 0.5vw, 1.2rem); }
+      .slide { padding-top: 24px; padding-bottom: 72px; }
+      .wrap { gap: 18px; }
+      .market th, .market td { padding: 7px 12px; }
+      .flow .pile { height: 230px; }
+      .folders { gap: 3px; }
+      .split figure img { max-height: 46vh; width: auto; max-width: 100%; }
+    }
+
+    @media (max-width: 820px) {
+      .people, .numbers, .columns, .shots, .split, .flow { grid-template-columns: minmax(0, 1fr); }
+      .flow .arrow { transform: rotate(90deg); justify-self: center; }
+      .market { font-size: 0.72em; }
+      .market th, .market td { padding: 8px; }
+      .pile { height: 300px; }
+    }
+
+    /* Printing gives one slide per page with its notes, for sending as a PDF. */
+    @media print {
+      @page { size: 1280px 800px; margin: 0; }
+      .slide { display: flex !important; flex-direction: column; justify-content: center; height: 800px; min-height: 0; page-break-after: always; break-after: page; padding: 48px 80px; }
+      .notes { display: block; margin-top: 18px; font-size: 0.7rem; color: var(--muted); border-top: 1px solid var(--line); padding-top: 10px; }
+      .notes p { max-width: none; }
+      .bar, #notes { display: none !important; }
+      .slide.on .wrap { animation: none; }
     }
   </style>
 </head>
 <body>
-  <section class="slide on">
-    <div class="wrap">
-      <img class="logo" src="paypers-lockup.png" alt="Paypers" />
-      <p class="kicker">Internal · 2 December 2026</p>
-      <h1>The year-end pile, filed before lunch.</h1>
-      <p class="lede">Vault is the desk where an accounting firm sorts a client's documents into the folders the return actually needs. Sort, search, and rules that outrank the model.</p>
-    </div>
-  </section>
-
-  <section class="slide">
-    <div class="wrap">
-      <p class="kicker">The problem</p>
-      <h2>December is not a data-entry problem. It is a filing problem.</h2>
-      <p>A client sends a year of PDFs, phone photos, bank exports, and a W-2 named <code>scan-0042</code>. Someone on the firm still opens each file and drops it into a folder before any real tax work starts.</p>
-      <p>Capture tools turn a clean invoice into a ledger line. They do not take a mixed pile and hand back Income, Payroll, Bank Statements, and Tax Forms, with a way to say "Staples is always Expenses" and have that stick.</p>
-    </div>
-  </section>
-
-  <section class="slide">
-    <div class="wrap">
-      <p class="kicker">Who it hurts</p>
-      <h2>The firm, in the week the clients all show up at once.</h2>
-      <div class="row">
-        <article class="card">
-          <h3>The preparer</h3>
-          <p>Spends the first day of a job renaming and dragging files. The judgment is repetitive. The mistakes are quiet until review.</p>
-        </article>
-        <article class="card">
-          <h3>The reviewer</h3>
-          <p>Cannot tell whether a folder is empty because nothing happened, or because a receipt was left in Downloads.</p>
-        </article>
-        <article class="card">
-          <h3>The client</h3>
-          <p>Already lives in Paypers for the slips they photograph. The rest of the year still arrives as a dump.</p>
-        </article>
+  <main id="deck">
+    <section class="slide on" aria-label="Title">
+      <div class="wrap">
+        <img class="logo" src="paypers-lockup.png" alt="Paypers" />
+        <h1>The year-end pile, filed before lunch.</h1>
+        <p class="lede">Vault is a sort desk for accounting firms, built beside Paypers.</p>
+        <p class="title-meta">Internal pitch, 2 December 2026</p>
       </div>
-      <div class="callout">The demo firm is Northline Ledger. The clients are fictional: Pepoer Studio and Ploy, Harbor Bakehouse, Lumen Clinic. No real personal data.</div>
-    </div>
-  </section>
+      <aside class="notes">
+        <p>Vault is where a firm sorts a client's year of documents into the folders the return needs. Three things: sort the pile, search it, and rules that outrank the model.</p>
+        <p>Everything shown is running. The demo firm is Northline Ledger. The clients are fictional: Pepoer Studio and Ploy, Harbor Bakehouse, Lumen Clinic. No real personal data.</p>
+      </aside>
+    </section>
 
-  <section class="slide">
-    <div class="wrap">
-      <p class="kicker">Paypers today</p>
-      <h2>We already read the slip. We do not yet file the year.</h2>
-      <p>Paypers is the LINE product: a freelancer sends a receipt, the app reads it, and the file lands in that customer's Drive. The public guide lists Free at 0 baht for 8 documents a month, Lite at 189 for 30, Pro at 299, Scale at 1,259.</p>
-      <p>The homepage, checked 1 December 2026, publishes 32,965+ businesses, 1,611,296+ documents read, and 3,222,592+ minutes saved. Those are the site's own figures.</p>
-      <div class="callout"><strong>Vault is the firm side of that relationship.</strong> It does not replace the chat, the Drive sync, or the ledger the firm already posts to.</div>
-    </div>
-  </section>
-
-  <section class="slide">
-    <div class="wrap">
-      <p class="kicker">The market</p>
-      <h2>Everyone sells the step after the pile, or the system around it.</h2>
-      <table>
-        <thead>
-          <tr><th>Kind</th><th>Examples</th><th>What you pay for</th></tr>
-        </thead>
-        <tbody>
-          <tr><td>Capture into a ledger</td><td>Dext, AutoEntry, Hubdoc</td><td>Documents or credits. Bank pages and line items cost extra. Dext's business base is USD 25.21 / month for 250 documents; the partner plan is per client, 10-client minimum, rate not printed.</td></tr>
-          <tr><td>The firm's document system</td><td>SmartVault</td><td>USD 65 / user / month and up. AI intake that routes into folders is an add-on at USD 15 / return.</td></tr>
-          <tr><td>Practice suite</td><td>Karbon, TaxDome, Canopy</td><td>Seats or active clients (TaxDome USD 1,500 / year up to 150). Documents live inside the job. Nobody classifies the dump.</td></tr>
-          <tr><td>Document AI</td><td>Veryfi, Nanonets, Docsumo, Rossum</td><td>Usage, or Rossum from USD 18,000 / year. The buyer builds the folders.</td></tr>
-        </tbody>
-      </table>
-      <p style="margin-top:14px;color:#595959;font-size:0.9rem">Sources and the caveats are in <code>docs/market-research.md</code>. Prices checked 1 December 2026.</p>
-    </div>
-  </section>
-
-  <section class="slide">
-    <div class="wrap">
-      <p class="kicker">The gap</p>
-      <h2>Three things those products do not hand a preparer.</h2>
-      <ul>
-        <li><strong>Sort into the folders the work already uses.</strong> Income, Expenses, Payroll, Bank Statements, Tax Forms, Invoices, Receipts, Other. An invoice asks to be paid. A receipt already was.</li>
-        <li><strong>A rule that beats the model.</strong> "Vendor contains Staples → Expenses" files the document and does not ask the model. The firm can see that, and can undo it.</li>
-        <li><strong>Search that is the same rule.</strong> The Staples rule is also a saved search. So is "tax form filenames."</li>
-      </ul>
-    </div>
-  </section>
-
-  <section class="slide">
-    <div class="wrap">
-      <p class="kicker">The product</p>
-      <h2>Sort. Search. Rules in front.</h2>
-      <div class="row">
-        <article class="card">
-          <h3>Sort</h3>
-          <p>Drop a pile, or press the demo button. Each file lands with a folder, a confidence, and the reason: a rule, Jev, or the keyword fallback.</p>
-        </article>
-        <article class="card">
-          <h3>Search</h3>
-          <p>Filename, text, and vendor. Saved searches sit in the sidebar and use the rule's pattern, not a second language.</p>
-        </article>
-        <article class="card">
-          <h3>Override</h3>
-          <p>Move any file. A manual move sticks. Apply rules re-files the rest without calling the model again.</p>
-        </article>
+    <section class="slide" aria-label="The problem">
+      <div class="wrap">
+        <h2>Every December, someone opens each file by hand.</h2>
+        <div class="pile" aria-hidden="true">
+          <div class="paper" style="--r:-7deg; left:2%; top:14%"><b>PDF</b><span>scan-0042.pdf</span><i></i><i></i><i></i></div>
+          <div class="paper" style="--r:5deg; left:16%; top:2%"><b>JPG</b><span>IMG_2291.jpg</span><i></i><i></i><i></i></div>
+          <div class="paper" style="--r:-3deg; left:30%; top:20%"><b>PDF</b><span>statement (3).pdf</span><i></i><i></i><i></i></div>
+          <div class="paper" style="--r:8deg; left:44%; top:4%"><b>PDF</b><span>W2 final FINAL.pdf</span><i></i><i></i><i></i></div>
+          <div class="paper" style="--r:-9deg; left:57%; top:22%"><b>XLSX</b><span>Book1.xlsx</span><i></i><i></i><i></i></div>
+          <div class="paper" style="--r:3deg; left:71%; top:6%"><b>PNG</b><span>coffee.png</span><i></i><i></i><i></i></div>
+          <div class="paper" style="--r:-4deg; left:80%; top:30%"><b>TXT</b><span>note.txt</span><i></i><i></i><i></i></div>
+        </div>
+        <p class="lede">A client sends a year of PDFs, phone photos, and exports. Before any tax work starts, they have to become folders.</p>
       </div>
-      <div class="callout">Jev answers typed questions: which folder, whether one folder really fits, and which already-found span is the vendor, the total, and the date. It does not invent an amount. Under 72% confidence the file is marked for review. Income amounts are the only <span class="green">green</span>.</div>
-    </div>
-  </section>
+      <aside class="notes">
+        <p>Picture the W-2 named scan-0042. Someone on the firm opens each file and drags it into Income, Payroll, Bank Statements, or Tax Forms before the real work begins.</p>
+        <p>Capture tools turn a clean invoice into a ledger line. They do not take a mixed pile and hand back the folders, with a way to say "Staples is always Expenses" and have it stick.</p>
+      </aside>
+    </section>
 
-  <section class="slide">
-    <div class="wrap">
-      <p class="kicker">The demo</p>
-      <h2>One command, then one button.</h2>
-      <div class="steps">
-        <div class="step"><div class="n">1</div><p style="margin:6px 0 0"><code>make up</code> on the laptop. Postgres, the API, and the app come up at localhost:8080, with migrations and the fictional firm.</p></div>
-        <div class="step"><div class="n">2</div><p style="margin:6px 0 0">Open Harbor Bakehouse. Four files are already filed, so search for Sysco is not an empty state.</p></div>
-        <div class="step"><div class="n">3</div><p style="margin:6px 0 0">Open Pepoer Studio. Press <strong>Sort the year-end pile</strong>. Nine files file live. Staples goes to Expenses by rule, even though the page is a store receipt. The W-2 goes to Tax Forms by filename. The coffee photo goes to Jev.</p></div>
-        <div class="step"><div class="n">4</div><p style="margin:6px 0 0">Open the Staples file, move it if you want, then open Rules and show the saved search. If the Jev key is missing, the same files still land. The badge says keyword fallback.</p></div>
+    <section class="slide" aria-label="Who feels it">
+      <div class="wrap">
+        <h2>Three people pay for the pile.</h2>
+        <div class="people">
+          <div><h3>The preparer</h3><p>Loses the first day of every job to renaming and dragging files.</p></div>
+          <div><h3>The reviewer</h3><p>Cannot tell an empty folder from a receipt left in Downloads.</p></div>
+          <div><h3>The client</h3><p>Already sends slips to Paypers. The rest of the year arrives as a dump.</p></div>
+        </div>
       </div>
-    </div>
-  </section>
+      <aside class="notes">
+        <p>It lands in the same two weeks every year, when every client shows up at once. The judgment is repetitive and the mistakes stay quiet until review.</p>
+      </aside>
+    </section>
 
-  <section class="slide">
-    <div class="wrap">
-      <p class="kicker">The slice</p>
-      <h2>What is running.</h2>
-      <div class="shots">
-        <figure>
-          <img src="screenshots/vault-staples.png" alt="Vault after the Pepoer pile has been sorted" />
-          <figcaption>Staples is filed to Expenses by a rule, at 100 percent, even though the page is a store receipt.</figcaption>
-        </figure>
-        <figure>
-          <img src="screenshots/vault-receipt.png" alt="Detail of a filed document" />
-          <figcaption>The coffee photo was read by Jev 1.14 from the image: Receipts, Bluebottle Coffee, $14.25.</figcaption>
-        </figure>
+    <section class="slide" aria-label="Paypers today">
+      <div class="wrap">
+        <h2>Paypers already reads the slips. It does not file the year.</h2>
+        <div class="numbers">
+          <div><strong>32,965+</strong><span>businesses</span></div>
+          <div><strong>1.6 million</strong><span>documents read</span></div>
+          <div><strong>3.2 million</strong><span>minutes saved</span></div>
+        </div>
+        <p>Vault is the firm's side of that relationship.</p>
+        <p class="small">Figures from the paypers.ai homepage, checked 1 December 2026.</p>
       </div>
-    </div>
-  </section>
+      <aside class="notes">
+        <p>Paypers is the LINE product: a freelancer sends a receipt, Paypers reads it, and the file lands in that customer's Drive. The public guide lists Free at 0 baht for 8 documents a month, Lite at 189 for 30, Pro at 299, Scale at 1,259.</p>
+        <p>Exact homepage figures: 32,965+ businesses, 1,611,296+ documents read, 3,222,592+ minutes saved. Vault does not replace the chat, the Drive sync, or the ledger the firm already posts to.</p>
+      </aside>
+    </section>
 
-  <section class="slide">
-    <div class="wrap">
-      <p class="kicker">How it is built</p>
-      <h2>Small, and the demo does not depend on the model.</h2>
-      <ul>
-        <li>Browser on port 8080, nginx, a Rust API, Postgres 16. One <code>docker compose up --build</code>.</li>
-        <li>The UI is Astryx (Button, TextInput, Card, Heading, Badge, Theme) with the Paypers landing design system on top: indigo, IBM Plex Sans Thai, the blue-tinted shadow.</li>
-        <li>Jev is a System One call: Choice, Noul, and pre-parsed spans. Images use the header TypeSafe still marks as a prototype.</li>
-        <li>Rules and keywords are plain code. Twenty-one tests cover them. They do not call the network.</li>
-      </ul>
-    </div>
-  </section>
+    <section class="slide" aria-label="The market">
+      <div class="wrap">
+        <h2>Everyone sells the step after the pile.</h2>
+        <table class="market">
+          <thead>
+            <tr><th scope="col">Kind of product</th><th scope="col">Sorts a mixed pile into work folders</th><th scope="col">A firm rule beats the model</th><th scope="col">Starts at</th></tr>
+          </thead>
+          <tbody>
+            <tr><th scope="row">Capture into a ledger<span>Dext, AutoEntry, Hubdoc</span></th><td class="no">No, it extracts into the books</td><td class="no">No</td><td>USD 13 to 25 a month, before add-ons</td></tr>
+            <tr><th scope="row">Firm document system<span>SmartVault</span></th><td>Add-on, USD 15 a return</td><td class="no">No</td><td>USD 65 a user a month</td></tr>
+            <tr><th scope="row">Practice suite<span>Karbon, TaxDome, Canopy</span></th><td class="no">No</td><td class="no">No</td><td>USD 59 a user a month</td></tr>
+            <tr><th scope="row">Document AI<span>Veryfi, Nanonets, Rossum</span></th><td>The buyer builds it</td><td class="no">No</td><td>Usage, or USD 18,000 a year</td></tr>
+            <tr class="us"><th scope="row">Vault</th><td>Yes</td><td>Yes, and it doubles as a search</td><td>Beside Paypers</td></tr>
+          </tbody>
+        </table>
+        <p class="small">"No" means not offered on the vendor's public pages, checked 1 December 2026. Sources and caveats: docs/market-research.md.</p>
+      </div>
+      <aside class="notes">
+        <p>Capture tools meter documents and credits on the way into a ledger. Dext's business base is USD 25.21 a month for 250 documents; line items and bank statements cost extra. AutoEntry bills a bank statement at three credits a page.</p>
+        <p>SmartVault's SmartRequestAI is the closest move: it routes what comes back into client folders, at USD 15 a return on top of a per-user plan. Practice suites store documents inside the job; nobody classifies the dump. Rossum starts at USD 18,000 a year. Veryfi's reported floor is USD 500 a month (secondary source, re-check before it leaves the building).</p>
+      </aside>
+    </section>
 
-  <section class="slide">
-    <div class="wrap">
-      <p class="kicker">Why now</p>
-      <h2>The model is finally willing to show its doubt.</h2>
-      <p>A preparer will not let a black box file a W-2. A calibrated choice, a confidence, and a rule that always wins is a deal they can supervise. That combination was awkward to build when the only output was a paragraph.</p>
-      <p>Paypers already sits in the client's chat. The firm is the next desk, and it is the desk that feels the pile in the same two weeks every year. We do not need to become Dext or Karbon to be useful there.</p>
-    </div>
-  </section>
+    <section class="slide" aria-label="What Vault does">
+      <div class="wrap">
+        <h2>One button turns the pile into the folders the return needs.</h2>
+        <div class="flow">
+          <div class="pile" aria-hidden="true">
+            <div class="paper" style="--r:-6deg; left:4%; top:16%"><b>PDF</b><span>staples-store-slip.pdf</span><i></i><i></i><i></i></div>
+            <div class="paper" style="--r:4deg; left:30%; top:4%"><b>PDF</b><span>form-w2-2025.pdf</span><i></i><i></i><i></i></div>
+            <div class="paper" style="--r:-2deg; left:52%; top:24%"><b>TXT</b><span>landlord-note.txt</span><i></i><i></i><i></i></div>
+          </div>
+          <svg class="arrow" viewBox="0 0 80 24" fill="none" aria-hidden="true"><path d="M2 12h70m-10-9 10 9-10 9" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          <ul class="folders" aria-label="Pepoer Studio after sorting">
+            <li>Income <em>1</em></li>
+            <li>Expenses <em>1</em></li>
+            <li>Payroll <em>1</em></li>
+            <li>Bank Statements <em>1</em></li>
+            <li>Tax Forms <em>1</em></li>
+            <li>Invoices <em>1</em></li>
+            <li>Receipts <em>1</em></li>
+            <li>Other <em>2</em></li>
+            <li class="flag">Needs review <em>2</em></li>
+          </ul>
+        </div>
+        <p>Rules go first, then the AI, then keywords. Anything unsure is flagged, not hidden.</p>
+      </div>
+      <aside class="notes">
+        <p>Files arrive in an inbox and wait. Nothing is filed until the preparer presses Sort. Each file says what sorted it: a rule, the AI, keywords, or the preparer.</p>
+        <p>Under 72% confidence, or when the AI doubts that any one folder fits, the file is marked Needs review. Eight folders, split so an invoice (asks to be paid) is not a receipt (already paid). Income amounts are the only green.</p>
+      </aside>
+    </section>
 
-  <section class="slide">
-    <div class="wrap">
-      <p class="kicker">Next, if the room wants it</p>
-      <h2>Stay a sort desk until a firm asks for more.</h2>
-      <ul>
-        <li>Thai documents, after the English path is boringly right.</li>
-        <li>A login, because this build trusts the laptop.</li>
-        <li>A hand-off into the Drive folders Paypers already writes, not a new system of record.</li>
-        <li>Leave ledger publish, e-sign, and practice management alone.</li>
-      </ul>
-      <div class="callout"><strong>Open the app, sort Pepoer's pile, and move one file.</strong> The pitch is the product, not this deck. Sources, decisions, and what is deliberately missing are in the README.</div>
-    </div>
-  </section>
+    <section class="slide" aria-label="Rules beat the model">
+      <div class="wrap">
+        <h2>A rule the firm writes always beats the model.</h2>
+        <div class="split">
+          <p class="rule-line">If the vendor contains <q>Staples</q>, file it in Expenses.</p>
+          <figure>
+            <img src="screenshots/vault-rule-reason.png" alt="Vault's file panel for staples-store-slip.pdf: folder Expenses, with the sentence: the rule Staples is always Expenses matched, so it went to Expenses without asking the AI." width="1040" height="690" />
+            <figcaption>Every file says which rule moved it.</figcaption>
+          </figure>
+        </div>
+        <p>The AI is not asked. The same rule is a saved search, so it also finds every Staples file already filed.</p>
+      </div>
+      <aside class="notes">
+        <p>The Staples page is a store receipt. A model would call it Receipts. The firm wants it in Expenses, so a rule says so, and the rule wins every time. That is the feature, not a shortcut: the firm can see it and can undo it.</p>
+        <p>Rules can look at the vendor, the file name, or the text, and match plain words or a pattern. Higher priority wins. A file moved by hand stays where the preparer put it, even when rules re-run.</p>
+      </aside>
+    </section>
 
-  <div class="bar">
-    <button class="ghost" type="button" id="prev">Back</button>
-    <span id="count">1 / 12</span>
+    <section class="slide" aria-label="It runs today">
+      <div class="wrap">
+        <h2>It runs today, on a laptop.</h2>
+        <div class="shots">
+          <figure>
+            <img src="screenshots/vault-inbox.png" alt="Vault inbox for Pepoer Studio: nine unsorted files drawn as a loose pile of papers, with a Sort 9 files button." width="2560" height="1600" />
+            <figcaption>Before: nine files wait in Pepoer Studio's inbox.</figcaption>
+          </figure>
+          <figure>
+            <img src="screenshots/vault-sorted.png" alt="Vault after sorting: Sorted 9 files, 2 need a second look, with a list showing each file's new folder and what sorted it." width="2560" height="1600" />
+            <figcaption>After one press: nine filed, two flagged for review.</figcaption>
+          </figure>
+        </div>
+      </div>
+      <aside class="notes">
+        <p>These screenshots were taken with the AI switched off, so rules and keywords did all the sorting. With a Jev key in .env, the coffee photo and anything no rule claims goes to the AI instead.</p>
+      </aside>
+    </section>
+
+    <section class="slide" aria-label="The demo">
+      <div class="wrap">
+        <h2>The demo takes two minutes.</h2>
+        <ol class="steps">
+          <li><span>Run <code>make up</code>. It prints the links to open.</span></li>
+          <li><span>Open Pepoer Studio. Nine files wait in the inbox.</span></li>
+          <li><span>Press Sort. Staples lands in Expenses by rule, the W-2 in Tax Forms.</span></li>
+          <li><span>Review the two flagged files. Move one, then undo it.</span></li>
+          <li><span>Open Rules, write one, and re-run it on the filed files.</span></li>
+        </ol>
+      </div>
+      <aside class="notes">
+        <p>Harbor Bakehouse and Lumen Clinic are already sorted, so search for Sysco is not an empty state.</p>
+        <p>If the Jev key is missing, the same files still land; the header says AI is off. "Put the sample pile back" repeats the demo without a restart. Ctrl+C in the terminal removes the containers and the database, so the next make up starts fresh.</p>
+      </aside>
+    </section>
+
+    <section class="slide" aria-label="How it is built">
+      <div class="wrap">
+        <h2>Small, and the demo never depends on the model.</h2>
+        <div class="boxes" role="img" aria-label="Browser to nginx on port 8080, to the Rust API, to Postgres 16. Jev is an optional call from the API.">
+          <span class="box">Browser<small>localhost:8080</small></span>
+          <svg viewBox="0 0 28 16" fill="none" aria-hidden="true"><path d="M2 8h22m-6-6 6 6-6 6" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          <span class="box">nginx<small>app and pitch</small></span>
+          <svg viewBox="0 0 28 16" fill="none" aria-hidden="true"><path d="M2 8h22m-6-6 6 6-6 6" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          <span class="box">Rust API<small>rules, keywords, files</small></span>
+          <svg viewBox="0 0 28 16" fill="none" aria-hidden="true"><path d="M2 8h22m-6-6 6 6-6 6" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          <span class="box">Postgres 16</span>
+          <span class="box soft">Jev<small>optional</small></span>
+        </div>
+        <ul class="facts">
+          <li>One <code>make up</code> starts it. Ctrl+C removes all of it.</li>
+          <li>Jev answers typed questions: which folder, how sure, which found span is the total. It never invents an amount.</li>
+          <li>25 tests cover rules, keywords, and parsing, with no network.</li>
+        </ul>
+      </div>
+      <aside class="notes">
+        <p>The UI is Astryx with a Paypers theme: indigo, IBM Plex Sans Thai, the blue-tinted shadow. Jev is a System One call: a Choice for the folder, a Noul for whether one folder fits, and Choices that pick the vendor, total, and date from spans a regex already found. Images use the header TypeSafe still marks as a prototype.</p>
+      </aside>
+    </section>
+
+    <section class="slide" aria-label="Why now">
+      <div class="wrap">
+        <h2>Models can finally say how sure they are.</h2>
+        <p class="lede">A preparer will not let a black box file a W-2. A confidence score, a review flag, and a rule that always wins is something they can supervise.</p>
+      </div>
+      <aside class="notes">
+        <p>That combination was awkward to build when the only output was a paragraph. Paypers already sits in the client's chat. The firm is the next desk, and it feels the pile in the same two weeks every year. We do not need to become Dext or Karbon to be useful there.</p>
+      </aside>
+    </section>
+
+    <section class="slide" aria-label="What next">
+      <div class="wrap">
+        <h2>Stay a sort desk until a firm asks for more.</h2>
+        <div class="columns">
+          <div>
+            <h3>Next</h3>
+            <ul class="facts">
+              <li>Thai documents, once English is boringly right</li>
+              <li>A login; today the laptop is the trust boundary</li>
+              <li>Hand-off into the Drive folders Paypers already writes</li>
+            </ul>
+          </div>
+          <div>
+            <h3>Leave alone</h3>
+            <ul class="facts not">
+              <li>Publishing to a ledger</li>
+              <li>E-signatures</li>
+              <li>Practice management</li>
+            </ul>
+          </div>
+        </div>
+        <p class="cta">Open the app, sort Pepoer's pile, and move one file.</p>
+      </div>
+      <aside class="notes">
+        <p>The pitch is the product, not this deck. Sources, decisions, and what is deliberately missing are in the README.</p>
+      </aside>
+    </section>
+  </main>
+
+  <div id="notes" role="region" aria-label="Speaker notes" aria-live="polite"></div>
+
+  <nav class="bar" aria-label="Slides">
+    <button type="button" id="prev">Back</button>
+    <div class="track" aria-hidden="true"><div class="fill" id="fill"></div></div>
+    <span id="count" aria-live="polite">1 / 12</span>
+    <button type="button" id="toggle-notes" aria-pressed="false">Notes</button>
     <button type="button" id="next">Next</button>
-  </div>
+  </nav>
+
   <script>
     const slides = [...document.querySelectorAll('.slide')];
     const count = document.getElementById('count');
+    const fill = document.getElementById('fill');
+    const notes = document.getElementById('notes');
+    const notesButton = document.getElementById('toggle-notes');
     let index = 0;
-    function show(next) {
+
+    function show(next, push = true) {
       index = Math.max(0, Math.min(slides.length - 1, next));
       slides.forEach((slide, i) => slide.classList.toggle('on', i === index));
       count.textContent = (index + 1) + ' / ' + slides.length;
+      fill.style.width = ((index + 1) / slides.length) * 100 + '%';
+      const aside = slides[index].querySelector('.notes');
+      notes.innerHTML = aside ? aside.innerHTML : '<p>No notes for this slide.</p>';
+      document.title = 'Vault pitch: ' + (slides[index].getAttribute('aria-label') || index + 1);
+      if (push) history.replaceState(null, '', '#' + (index + 1));
     }
+
+    function toggleNotes() {
+      const on = document.body.classList.toggle('show-notes');
+      notesButton.setAttribute('aria-pressed', String(on));
+    }
+
     document.getElementById('next').onclick = () => show(index + 1);
     document.getElementById('prev').onclick = () => show(index - 1);
-    const fromHash = Number(location.hash.replace('#', ''));
-    if (fromHash >= 1) show(fromHash - 1);
+    notesButton.onclick = toggleNotes;
+
     document.addEventListener('keydown', (event) => {
-      if (event.key === 'ArrowRight' || event.key === 'PageDown') show(index + 1);
-      if (event.key === 'ArrowLeft' || event.key === 'PageUp') show(index - 1);
+      if (event.metaKey || event.ctrlKey || event.altKey) return;
+      if (event.target.closest && event.target.closest('button') && (event.key === ' ' || event.key === 'Enter')) return;
+      const key = event.key;
+      if (key === 'ArrowRight' || key === 'PageDown' || key === ' ') { event.preventDefault(); show(index + 1); }
+      else if (key === 'ArrowLeft' || key === 'PageUp') { event.preventDefault(); show(index - 1); }
+      else if (key === 'Home') show(0);
+      else if (key === 'End') show(slides.length - 1);
+      else if (key === 'n' || key === 'N') toggleNotes();
+      else if (key === 'f' || key === 'F') {
+        if (document.fullscreenElement) document.exitFullscreen();
+        else document.documentElement.requestFullscreen?.();
+      }
     });
+
+    let touchX = null;
+    document.addEventListener('touchstart', (e) => { touchX = e.touches[0].clientX; }, { passive: true });
+    document.addEventListener('touchend', (e) => {
+      if (touchX == null) return;
+      const dx = e.changedTouches[0].clientX - touchX;
+      if (Math.abs(dx) > 60) show(index + (dx < 0 ? 1 : -1));
+      touchX = null;
+    });
+
+    window.addEventListener('hashchange', () => {
+      const n = Number(location.hash.replace('#', ''));
+      if (n >= 1 && n - 1 !== index) show(n - 1, false);
+    });
+
+    const start = Number(location.hash.replace('#', ''));
+    show(start >= 1 ? start - 1 : 0, false);
   </script>
 </body>
 </html>
