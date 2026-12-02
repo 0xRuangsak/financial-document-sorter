@@ -34,6 +34,7 @@ PostHog's own: `$pageview`, `$pageleave`, `$autocapture` (clicks, form submits),
 | `pricing_view` | The pricing section is seen, once per page load | `page` |
 | `scroll_depth` | The page is scrolled past 25, 50, 75, 100%, once each | `percent`, `page` |
 | `cta_click` | A call-to-action button or link is clicked (our `.btn*` styles or `data-cta`; not checkout or form submit) | `location` (section id, `header`, `mobile-menu`, `footer`, `modal`, `page`), `label`, `href` |
+| `page_not_found` | The branded 404 page is shown for a missing path | `path`, `referrer`, `page` (`404`) |
 | `outbound_click` | A link to another site is clicked | `href`, `location` |
 | `checkout_click` | A plan's "Get started" is clicked | `plan`: `season-pass`, `solo`, `practice`, `firm`; `price`; `location` |
 | `checkout_not_ready_shown` | The "Checkout isn't live yet" modal opens | `plan` |
