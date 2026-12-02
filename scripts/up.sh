@@ -117,6 +117,7 @@ cat <<EOF
   Demo start      ${BLUE}${BASE}/#/studio/inbox${RESET}   ${DIM}Paypers Studio's unsorted pile${RESET}
   Rules           ${BLUE}${BASE}/#/rules${RESET}
   Pitch deck      ${BLUE}${BASE}/pitch/${RESET}   ${DIM}arrow keys move, N shows speaker notes${RESET}
+  Landing page    ${BLUE}${BASE}/landing/${RESET}   ${DIM}the pilot sign-up page for accounting offices (Thai)${RESET}
   API health      ${BLUE}${BASE}/api/health${RESET}
 
   AI sorting      ${ai}

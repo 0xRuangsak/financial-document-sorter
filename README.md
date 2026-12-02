@@ -21,6 +21,7 @@ The first run copies `.env.example` to `.env`, builds the images (a few minutes,
   Demo start      http://localhost:8080/#/studio/inbox   Paypers Studio's unsorted pile
   Rules           http://localhost:8080/#/rules
   Pitch deck      http://localhost:8080/pitch/   arrow keys move, N shows speaker notes
+  Landing page    http://localhost:8080/landing/   the pilot sign-up page for accounting offices (Thai)
   API health      http://localhost:8080/api/health
 
   AI sorting      off, so rules and keywords sort (add JEV_API_KEY to .env to turn it on)
@@ -85,6 +86,7 @@ cd frontend && npm ci && npm run dev
 
 ```
 browser :8080  →  nginx (web)      /pitch/  →  pitch/ (read-only mount)
+                                   /landing/  →  landing/ (read-only mount)
                     /api  →  Rust / axum :3000  →  Postgres 16
                                       ↘  Jev  POST /v1/systemone
                                       ↘  files on a Docker volume
@@ -128,6 +130,7 @@ Text comes from the PDF text layer, from plain text and CSV, and from a `vault-t
 | `docs/problem-solution-fit.md` | Is the pain real, what firms do today, what already exists, and the fit verdict, with sources and an interview script |
 | `docs/market-research.md` | Earlier competitor and price notes (see the correction at its top) |
 | `docs/ux-review.md` | The usability audit and what changed |
+| `landing/` | The sales landing page for Thai accounting offices, built with the Paypers landing-page kit: `index.html` is the page (a fragment, as the claude.ai Artifact tool publishes it), `standalone.html` the same page as a whole document, served at `/landing/`. Regenerate `standalone.html` after an edit with the kit's `check-page.mjs <folder> --standalone`. `fonts/` includes Satoshi, whose licence allows Paypers' own pages and private repos but not a public repo or anyone outside Paypers: remove it before this repo goes public. |
 | `pitch/index.html` | The slide deck, also served at `/pitch/`: the evidence, the fit verdict, and a four-week test as the ask. Arrow keys move, N shows notes, F is full screen, print for a PDF. |
 
 ## Tests

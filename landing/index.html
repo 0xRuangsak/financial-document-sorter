@@ -1,0 +1,157 @@
+<title>Vault สำหรับสำนักงานบัญชี</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@400;500;600;700&family=IBM+Plex+Sans+Thai+Looped:wght@300;400;500&display=swap">
+<link rel="stylesheet" href="base.css">
+<style>
+/* Page-only layout goes here. Every colour, size and block comes from base.css. */
+.chat { display: grid; gap: 10px; padding: 18px; border-radius: 22px; background: var(--accent-tint); max-width: 440px; width: 100%; font-family: var(--font-line); }
+.chat-who { color: var(--accent); }
+.bubble { justify-self: start; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; max-width: 100%; padding: 8px 14px; border-radius: 16px; background: var(--paper); color: var(--ink); font-family: var(--font-line); }
+.bubble.doc { justify-self: stretch; }
+.bubble .pill { margin-left: auto; font-family: var(--font-bodyloop); }
+.kind { padding: 0 6px; border-radius: 6px; color: var(--accent); box-shadow: inset 0 0 0 1.5px var(--accent); }
+.pile-cols { align-items: start; }
+.cover .cta { flex-wrap: wrap; justify-content: center; }
+</style>
+
+<header class="site-head">
+  <div class="wrap">
+    <a class="brand" href="#top" aria-label="Paypers"><img src="brand/face.webp" alt="" width="1000" height="318"><span class="brand-name">Paypers</span></a>
+    <a class="btn btn--header" href="https://paypers.ai/solutions/accounting-firm/"><span class="btn-pill">ร่วมทดลอง Vault</span><span class="btn-arrow"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span></a>
+  </div>
+</header>
+
+<main id="top">
+  <section class="wrap cover">
+    <p class="t-eyebrow rise" style="--i: 0">FOR ACCOUNTING OFFICES</p>
+    <h1 class="t-cover rise" style="--i: 1">Vault</h1>
+    <p class="t-tagline balance rise" style="--i: 2">เอกสารลูกค้าที่ส่งมาเป็นกองใน LINE ให้ <b>Vault</b> แยกเข้าแฟ้ม</p>
+    <div class="cta rise" style="--i: 3">
+      <a class="btn btn--gradient" href="https://paypers.ai/solutions/accounting-firm/"><span class="btn-pill">ร่วมทดลอง</span><span class="btn-arrow"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span></a>
+      <a class="btn btn--secondary" href="#how"><span class="btn-pill">ดูวิธีทำงาน</span><span class="btn-arrow"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span></a>
+    </div>
+    <img class="mascot mascot--cover rise" style="--i: 4" src="brand/mascot-receipt.webp" alt="มาสคอต Paypers ถือใบเสร็จ" width="760" height="566">
+  </section>
+
+  <section class="section" id="pile">
+    <div class="wrap stack">
+      <p class="t-eyebrow rv">THE PILE</p>
+      <h2 class="t-heading balance rv" style="--i: 1"><b>ทุกเดือน</b> เอกสารลูกค้ามาเป็น<span class="t-handword">กอง</span></h2>
+      <p class="t-lead measure rv" style="--i: 2">หนึ่งลูกค้า หนึ่งกลุ่ม LINE ใบเสร็จ สลิป <span class="nb">สเตทเมนต์</span> <span class="nb">ไฟล์เงินเดือน</span> <span class="nb">แบบประกันสังคม</span> ปนกันมาในแชตเดียว ทีมบัญชีต้องเปิดดูและแยกเองทีละไฟล์ ก่อนเริ่มงานจริง</p>
+    </div>
+    <div class="wrap cols pile-cols">
+      <div class="chat rv" role="img" aria-label="ตัวอย่างแชต LINE ลูกค้าส่งเอกสารประจำเดือน ใบเสร็จกับใบกำกับภาษี Paypers แยกให้อยู่แล้ว ส่วนสเตทเมนต์ ไฟล์เงินเดือน และแบบประกันสังคม Vault จะแยกให้">
+        <p class="chat-who t-note"><b>ลูกค้า: ร้านกาแฟบ้านสวน</b> (ตัวอย่าง)</p>
+        <p class="bubble t-note">พี่ ส่งเอกสารเดือนนี้ให้แล้วนะคะ</p>
+        <p class="bubble doc t-note"><span class="kind">รูป</span> ใบเสร็จรับเงิน <span class="pill pill--warm">Paypers วันนี้</span></p>
+        <p class="bubble doc t-note"><span class="kind">PDF</span> statement กสิกร พย.pdf <span class="pill">Vault</span></p>
+        <p class="bubble doc t-note"><span class="kind">รูป</span> ใบกำกับภาษี <span class="pill pill--warm">Paypers วันนี้</span></p>
+        <p class="bubble doc t-note"><span class="kind">XLSX</span> เงินเดือน พย.xlsx <span class="pill">Vault</span></p>
+        <p class="bubble doc t-note"><span class="kind">PDF</span> สปส 1-10 พย.pdf <span class="pill">Vault</span></p>
+      </div>
+      <div class="stack rv" style="--i: 1">
+        <p class="t-label">ใบเสร็จ Paypers แยกให้อยู่แล้ว</p>
+        <p class="t-body">วันนี้ Paypers อ่านใบเสร็จ สลิป และ<span class="nb">ใบกำกับภาษี</span>ให้ทุกบริษัทลูกค้า Vault จะรับส่วนที่เหลือ เช่น Bank statement ไฟล์เงินเดือน และแบบประกันสังคม</p>
+        <p class="t-note">แชตนี้เป็นภาพจำลอง</p>
+      </div>
+    </div>
+  </section>
+
+  <section class="section">
+    <div class="wrap stat rv">
+      <p class="t-bignum">22K+</p>
+      <p class="t-label">ธุรกิจที่ออก e-Tax Invoice จากนิติบุคคล 967K ราย</p>
+      <p class="t-handphrase">บิลที่เหลือยังมาเป็นกระดาษและรูปถ่าย</p>
+    </div>
+  </section>
+
+  <section class="section" id="how">
+    <div class="wrap stack">
+      <p class="t-eyebrow rv">HOW IT WORKS</p>
+      <h2 class="t-heading balance rv" style="--i: 1"><span class="nb">ลูกค้าส่งเหมือนเดิม</span> <span class="nb"><b>Vault</b> แยกให้</span></h2>
+    </div>
+    <div class="wrap steps">
+      <article class="card rv" style="--i: 0">
+        <h3 class="t-cardtitle"><span class="num">1.</span> ลูกค้าส่งเอกสาร<span class="nb">ในกลุ่ม LINE</span> <span class="nb">เหมือนเดิม</span></h3>
+        <div class="pills"><span class="pill t-label">รูปถ่าย</span><span class="pill pill--warm t-label">PDF</span></div>
+      </article>
+      <article class="card rv" style="--i: 1">
+        <h3 class="t-cardtitle"><span class="num">2.</span> Paypers อ่าน<span class="nb">ใบเสร็จและสลิป</span></h3>
+        <div class="pills"><span class="pill pill--warm t-label">มีแล้ววันนี้</span></div>
+      </article>
+      <article class="card rv" style="--i: 2">
+        <h3 class="t-cardtitle"><span class="num">3.</span> Vault แยก<span class="nb">เอกสารที่เหลือ</span><span class="nb">เข้าแฟ้ม</span></h3>
+        <div class="pills"><span class="pill t-label">Bank statement</span><span class="pill t-label">เงินเดือน</span><span class="pill t-label">ประกันสังคม</span></div>
+      </article>
+      <article class="card rv" style="--i: 0">
+        <h3 class="t-cardtitle"><span class="num">4.</span> ใช้วิธีแยก<span class="nb">ของสำนักงานคุณ</span><span class="nb">ก่อนเสมอ</span></h3>
+        <p class="t-note">ย้ายไฟล์ครั้งเดียว Vault ถามว่าจะทำแบบนี้<span class="nb">กับครั้งต่อไปไหม</span></p>
+      </article>
+      <article class="card rv" style="--i: 1">
+        <h3 class="t-cardtitle"><span class="num">5.</span> ไฟล์ที่ไม่แน่ใจ<span class="nb">รอให้คุณตรวจ</span></h3>
+        <p class="t-note">ตรวจทีละไฟล์ เก็บไว้ที่เดิมหรือย้ายได้<span class="nb">ในคลิกเดียว</span></p>
+      </article>
+      <article class="card card--done rv" style="--i: 2">
+        <h3 class="t-cardtitle"><span class="num">6.</span> ค้นเอกสาร<span class="nb">ลูกค้าทุกราย</span><span class="nb">ได้ในที่เดียว</span></h3>
+        <span class="tick" aria-hidden="true"><svg viewBox="0 0 16 16"><path d="M3.5 8.5l3 3 6-7"/></svg></span>
+      </article>
+    </div>
+  </section>
+
+  <section class="section">
+    <div class="wrap stack">
+      <p class="t-eyebrow rv">STATUS</p>
+      <h2 class="t-heading balance rv" style="--i: 1">ตอนนี้<b>ทำได้แค่ไหน</b></h2>
+      <p class="t-lead measure rv" style="--i: 2">Vault เป็นต้นแบบที่ใช้งานได้จริงกับเอกสารตัวอย่างภาษาอังกฤษ ก่อนเปิดใช้ เราต้องทดสอบกับเอกสารจริงของสำนักงานบัญชีไทย</p>
+    </div>
+    <div class="wrap lists">
+      <div class="stack rv">
+        <p class="t-label">ต้นแบบทำได้แล้ว</p>
+        <ul class="marks t-body">
+          <li><span class="emo" aria-hidden="true">✅</span><span>แยกทั้งกองเข้าแฟ้ม<span class="nb">ในคลิกเดียว</span></span></li>
+          <li><span class="emo" aria-hidden="true">✅</span><span>ไฟล์ที่ไม่แน่ใจรอให้คนตรวจ</span></li>
+          <li><span class="emo" aria-hidden="true">✅</span><span>แก้ครั้งเดียว ตั้งเป็นกฎได้ทันที</span></li>
+          <li><span class="emo" aria-hidden="true">✅</span><span>ย้อนกลับได้ทุกการแก้</span></li>
+        </ul>
+      </div>
+      <div class="stack rv" style="--i: 1">
+        <p class="t-label">ยังไม่มี</p>
+        <ul class="marks t-body">
+          <li><span class="emo" aria-hidden="true">❌</span><span>อ่านเอกสารภาษาไทย</span></li>
+          <li><span class="emo" aria-hidden="true">❌</span><span>รับเอกสารจาก<span class="nb">กลุ่ม LINE ของ Paypers</span> <span class="nb">โดยตรง</span></span></li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <section class="section" id="pilot">
+    <div class="wrap closing rv">
+      <img class="mascot mascot--closing" src="brand/mascot-cheer.webp" alt="มาสคอต Paypers ดีใจ" width="760" height="617">
+      <h2 class="t-heading balance">หาสำนักงานบัญชี <b class="nb">ที่ใช้ Paypers</b> <span class="nb">มาร่วมทดลอง</span></h2>
+      <p class="t-lead measure balance">คุยกับทีมเรา 30 นาที เล่าว่าเอกสารลูกค้ามาถึงคุณยังไง และใช้เวลาแยกเท่าไร สำนักงาน<span class="nb">ที่ร่วมคุย</span>ได้ลองใช้ Vault ก่อนใคร <span class="emo" aria-hidden="true">🩵</span></p>
+      <a class="btn btn--dark" href="https://paypers.ai/solutions/accounting-firm/"><span class="btn-pill">ร่วมทดลอง คุยกับทีม Paypers</span><span class="btn-arrow"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span></a>
+    </div>
+  </section>
+</main>
+
+<footer class="site-foot">
+  <div class="wrap">
+    <a class="brand" href="#top"><img src="brand/app-icon.webp" alt="" width="512" height="512"><span class="brand-name">Paypers</span></a>
+    <p class="t-footer">Vault อยู่ระหว่างทดลอง ยังไม่เปิดให้บริการ © 2026 Paypers</p>
+  </div>
+</footer>
+
+<script>
+/* Blocks marked rv rise in once when they reach the screen. Without this script, or under reduced motion, they are simply in place. */
+(() => {
+  const blocks = document.querySelectorAll('.rv');
+  if (!('IntersectionObserver' in window) || !blocks.length) return;
+  document.documentElement.classList.add('js');
+  const seen = new IntersectionObserver(entries => entries.forEach(entry => {
+    if (!entry.isIntersecting) return;
+    entry.target.classList.add('in');
+    seen.unobserve(entry.target);
+  }), { rootMargin: '0px 0px -8% 0px' });
+  blocks.forEach(block => seen.observe(block));
+})();
+</script>
