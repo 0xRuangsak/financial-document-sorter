@@ -511,6 +511,11 @@ function DocumentsPage(props: PageProps) {
   >({});
   /** Files handled in this pass through Needs review. */
   const handled = useRef(new Set<string>());
+  /**
+   * The order of the files in this pass. A kept or moved file drops out of
+   * the To check list, so "next" is found from here, not from the list.
+   */
+  const reviewOrder = useRef<string[]>([]);
   const openFirstReview = useRef(false);
   const [run, setRun] = useState<Run | null>(null);
   const [busy, setBusy] = useState(false);
@@ -603,6 +608,13 @@ function DocumentsPage(props: PageProps) {
   const reviewLeft = reviewing && selected?.needsReview ? flagged.length : null;
   const nextAfterSelected = reviewing && selected ? flagged.find((doc) => doc.id !== selected.id) ?? null : null;
 
+  useEffect(() => {
+    if (list?.key !== listKey({ review: true })) return;
+    const known = new Set(reviewOrder.current);
+    const added = list.documents.filter((doc) => doc.needsReview && !known.has(doc.id)).map((doc) => doc.id);
+    if (added.length) reviewOrder.current = [...reviewOrder.current, ...added];
+  }, [list]);
+
   // "Review N files" opens the first flagged file as soon as that list arrives.
   useEffect(() => {
     if (!openFirstReview.current || view.kind !== 'review' || list?.key !== listKey({ review: true })) return;
@@ -658,6 +670,7 @@ function DocumentsPage(props: PageProps) {
 
   function startReview() {
     handled.current = new Set();
+    reviewOrder.current = [];
     setQuery('');
     openFirstReview.current = true;
     if (view.kind === 'review' && list?.key === listKey({ review: true })) {
@@ -672,11 +685,14 @@ function DocumentsPage(props: PageProps) {
   /** Move on to the next flagged file. True when that was the last one. */
   function advance(doneId: string): boolean {
     handled.current.add(doneId);
-    // The next file after this one in the list, wrapping round to the top.
-    const at = flagged.findIndex((doc) => doc.id === doneId);
-    const ordered = at >= 0 ? [...flagged.slice(at + 1), ...flagged.slice(0, at)] : flagged;
-    const next = ordered.find((doc) => !handled.current.has(doc.id));
-    setSelected(next ?? null);
+    // The next file after this one in the pass, wrapping round to the top.
+    const order = reviewOrder.current;
+    const at = order.indexOf(doneId);
+    const rotated = at >= 0 ? [...order.slice(at + 1), ...order.slice(0, at)] : order;
+    const waiting = new Map(flagged.filter((doc) => !handled.current.has(doc.id)).map((doc) => [doc.id, doc]));
+    const nextId = rotated.find((id) => waiting.has(id));
+    const next = (nextId ? waiting.get(nextId) : undefined) ?? waiting.values().next().value ?? null;
+    setSelected(next);
     return next == null;
   }
 
