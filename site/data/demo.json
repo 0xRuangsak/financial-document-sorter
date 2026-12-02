@@ -1,0 +1,329 @@
+{
+  "client": {
+    "code": "ortiz",
+    "name": "Ortiz Design Studio LLC",
+    "location": "Austin TX, US",
+    "currency": "USD",
+    "taxYear": "2025",
+    "preparer": "Dana Whitfield",
+    "firm": "Fernhill Tax & Bookkeeping"
+  },
+  "folders": [
+    "Income",
+    "Expenses",
+    "Payroll",
+    "Bank Statements",
+    "Tax Forms",
+    "Invoices",
+    "Receipts",
+    "Other"
+  ],
+  "reviewThreshold": 0.72,
+  "rules": [
+    {
+      "id": "staples",
+      "name": "Staples is always Expenses",
+      "field": "vendor",
+      "op": "contains",
+      "value": "Staples",
+      "folder": "Expenses",
+      "priority": 300,
+      "seeded": true
+    },
+    {
+      "id": "tax-forms",
+      "name": "Tax forms by filename",
+      "field": "filename",
+      "op": "matches",
+      "value": "(?i)(^|[^a-z0-9])(w-?2|1099(-nec|-misc)?|1040|p60|p45|p11d|t4a?|t5|payg)([^a-z0-9]|$)",
+      "folder": "Tax Forms",
+      "priority": 250,
+      "seeded": true
+    },
+    {
+      "id": "payroll",
+      "name": "Payroll registers",
+      "field": "text",
+      "op": "contains",
+      "value": "payroll register",
+      "folder": "Payroll",
+      "priority": 220,
+      "seeded": true
+    }
+  ],
+  "docs": [
+    {
+      "id": "w2",
+      "filename": "W2_2025_Maya_Ortiz.pdf",
+      "kind": "form",
+      "type": "Form W-2",
+      "vendor": "Lakeview Creative Agency",
+      "amount": 18400,
+      "currency": "USD",
+      "date": "2026-01-26",
+      "folder": "Tax Forms",
+      "method": "Rule: Tax forms by filename",
+      "reason": "Filed in Tax Forms by your rule “Tax forms by filename”: the name contains “W2”.",
+      "confidence": 1,
+      "needsReview": false,
+      "text": "Form W-2 Wage and Tax Statement 2025. Employer Lakeview Creative Agency. Employee Maya Ortiz. Box 1 wages, tips, other compensation 18,400.00.",
+      "ai": {
+        "folder": "Tax Forms",
+        "confidence": 0.97,
+        "reason": "Reads as a Form W-2 wage statement for 2025 from Lakeview Creative Agency."
+      }
+    },
+    {
+      "id": "1099nec",
+      "filename": "1099-NEC Brightline Media.pdf",
+      "kind": "form",
+      "type": "Form 1099-NEC",
+      "vendor": "Brightline Media Inc.",
+      "amount": 12750,
+      "currency": "USD",
+      "date": "2026-01-29",
+      "folder": "Tax Forms",
+      "method": "Rule: Tax forms by filename",
+      "reason": "Filed in Tax Forms by your rule “Tax forms by filename”: the name contains “1099-NEC”.",
+      "confidence": 1,
+      "needsReview": false,
+      "text": "Form 1099-NEC Nonemployee Compensation 2025. Payer Brightline Media Inc. Recipient Ortiz Design Studio LLC. Box 1 nonemployee compensation 12,750.00.",
+      "ai": {
+        "folder": "Tax Forms",
+        "confidence": 0.96,
+        "reason": "Reads as a Form 1099-NEC for 2025 from Brightline Media Inc."
+      }
+    },
+    {
+      "id": "1099misc",
+      "filename": "1099-MISC_rent_2025.pdf",
+      "kind": "form",
+      "type": "Form 1099-MISC",
+      "vendor": "Hill Country Coworking",
+      "amount": 3600,
+      "currency": "USD",
+      "date": "2026-01-30",
+      "folder": "Tax Forms",
+      "method": "Rule: Tax forms by filename",
+      "reason": "Filed in Tax Forms by your rule “Tax forms by filename”: the name contains “1099-MISC”.",
+      "confidence": 1,
+      "needsReview": false,
+      "text": "Form 1099-MISC Miscellaneous Information 2025. Payer Hill Country Coworking. Box 1 rents 3,600.00.",
+      "ai": {
+        "folder": "Tax Forms",
+        "confidence": 0.95,
+        "reason": "Reads as a Form 1099-MISC showing $3,600.00 in rents from Hill Country Coworking."
+      }
+    },
+    {
+      "id": "bank",
+      "filename": "bank_stmt_dec2025.pdf",
+      "kind": "statement",
+      "type": "Bank statement",
+      "vendor": "Lone Star Community Bank",
+      "amount": 8214.37,
+      "currency": "USD",
+      "date": "2025-12-31",
+      "folder": "Bank Statements",
+      "method": "AI",
+      "reason": "Business checking statement from Lone Star Community Bank for Dec 1–31, 2025, with an ending balance.",
+      "confidence": 0.94,
+      "needsReview": false,
+      "text": "Lone Star Community Bank business checking statement. Statement period December 1 to December 31, 2025. Ending balance 8,214.37.",
+      "ai": {
+        "folder": "Bank Statements",
+        "confidence": 0.94,
+        "reason": "Business checking statement from Lone Star Community Bank for Dec 1–31, 2025, with an ending balance."
+      }
+    },
+    {
+      "id": "staples",
+      "filename": "Staples receipt.pdf",
+      "kind": "receipt",
+      "type": "Store receipt",
+      "vendor": "Staples",
+      "amount": 86.4,
+      "currency": "USD",
+      "date": "2025-11-02",
+      "folder": "Expenses",
+      "method": "Rule: Staples is always Expenses",
+      "reason": "Filed in Expenses by your rule “Staples is always Expenses”: the vendor contains “Staples”. The AI would have said Receipts.",
+      "confidence": 1,
+      "needsReview": false,
+      "text": "Staples store receipt. Copy paper and toner. Total 86.40. Paid by card. November 2, 2025.",
+      "ai": {
+        "folder": "Receipts",
+        "confidence": 0.88,
+        "reason": "A store receipt from Staples for copy paper and toner, paid by card."
+      }
+    },
+    {
+      "id": "photo",
+      "filename": "IMG_4471.jpg",
+      "kind": "photo",
+      "type": "Phone photo of a receipt",
+      "vendor": "Cedar Street Coffee",
+      "amount": 14.25,
+      "currency": "USD",
+      "date": "2025-10-14",
+      "folder": "Receipts",
+      "method": "AI",
+      "reason": "Phone photo of a crumpled till receipt from Cedar Street Coffee; the total is faint, so $14.25 is a best guess.",
+      "confidence": 0.58,
+      "needsReview": true,
+      "text": "Cedar Street Coffee. 2 latte, 1 scone. Total 14.25 (faint). Photo is creased and slightly blurred.",
+      "ai": {
+        "folder": "Receipts",
+        "confidence": 0.58,
+        "reason": "Phone photo of a crumpled till receipt from Cedar Street Coffee; the total is faint, so $14.25 is a best guess."
+      }
+    },
+    {
+      "id": "inv1044",
+      "filename": "Invoice_1044_Harbor_Dental.pdf",
+      "kind": "invoice",
+      "type": "Invoice (issued)",
+      "vendor": "Harbor Dental Group",
+      "amount": 4800,
+      "currency": "USD",
+      "date": "2025-12-05",
+      "folder": "Invoices",
+      "method": "AI",
+      "reason": "Invoice #1044 from Ortiz Design Studio to Harbor Dental Group for a brand refresh, $4,800.00 due.",
+      "confidence": 0.93,
+      "needsReview": false,
+      "text": "Invoice 1044. Bill to Harbor Dental Group. Brand refresh. Amount due 4,800.00. Due within 30 days.",
+      "ai": {
+        "folder": "Invoices",
+        "confidence": 0.93,
+        "reason": "Invoice #1044 from Ortiz Design Studio to Harbor Dental Group for a brand refresh, $4,800.00 due."
+      }
+    },
+    {
+      "id": "adobe",
+      "filename": "adobe-invoice-nov.pdf",
+      "kind": "invoice",
+      "type": "Subscription invoice",
+      "vendor": "Adobe",
+      "amount": 59.99,
+      "currency": "USD",
+      "date": "2025-11-18",
+      "folder": "Invoices",
+      "method": "AI",
+      "reason": "Titled \"Invoice\" but marked paid by card, so it could be an invoice or an expense. Please check.",
+      "confidence": 0.64,
+      "needsReview": true,
+      "text": "Adobe invoice. Creative Cloud All Apps, monthly. Total 59.99. Paid by Visa ending 4417. Status: paid.",
+      "ai": {
+        "folder": "Invoices",
+        "confidence": 0.64,
+        "reason": "Titled \"Invoice\" but marked paid by card, so it could be an invoice or an expense. Please check."
+      }
+    },
+    {
+      "id": "payroll",
+      "filename": "payroll_register_Q4.pdf",
+      "kind": "table",
+      "type": "Payroll register",
+      "vendor": "Ledgerly Payroll",
+      "amount": 11250,
+      "currency": "USD",
+      "date": "2025-12-31",
+      "folder": "Payroll",
+      "method": "Rule: Payroll registers",
+      "reason": "Filed in Payroll by your rule “Payroll registers”: the text contains “Payroll register”.",
+      "confidence": 1,
+      "needsReview": false,
+      "text": "Ledgerly Payroll. Payroll register October 1 to December 31, 2025. Employee Sam Lee. Gross wages 11,250.00.",
+      "ai": {
+        "folder": "Payroll",
+        "confidence": 0.92,
+        "reason": "A quarterly payroll register for one employee, Sam Lee, Oct–Dec 2025."
+      }
+    },
+    {
+      "id": "payouts",
+      "filename": "paynorth-payout-summary-2025.pdf",
+      "kind": "table",
+      "type": "Payout summary",
+      "vendor": "PayNorth",
+      "amount": 41920,
+      "currency": "USD",
+      "date": "2026-01-05",
+      "folder": "Income",
+      "method": "AI",
+      "reason": "Year summary of card payouts from PayNorth to the business account: $41,920.00 coming in.",
+      "confidence": 0.91,
+      "needsReview": false,
+      "text": "PayNorth payouts summary, January 1 to December 31, 2025. Total payouts 41,920.00 to account ending 2210.",
+      "ai": {
+        "folder": "Income",
+        "confidence": 0.91,
+        "reason": "Year summary of card payouts from PayNorth to the business account: $41,920.00 coming in."
+      }
+    },
+    {
+      "id": "retainer",
+      "filename": "retainer_deposit_harbor.pdf",
+      "kind": "pdf",
+      "type": "Payment received",
+      "vendor": "Harbor Dental Group",
+      "amount": 2400,
+      "currency": "USD",
+      "date": "2025-09-15",
+      "folder": "Income",
+      "method": "AI",
+      "reason": "Confirms a $2,400.00 retainer paid by Harbor Dental Group to the studio, so it is money coming in.",
+      "confidence": 0.86,
+      "needsReview": false,
+      "text": "Payment received. Retainer deposit from Harbor Dental Group. Amount 2,400.00. September 15, 2025.",
+      "ai": {
+        "folder": "Income",
+        "confidence": 0.86,
+        "reason": "Confirms a $2,400.00 retainer paid by Harbor Dental Group to the studio, so it is money coming in."
+      }
+    },
+    {
+      "id": "mileage",
+      "filename": "mileage_log_2025.xlsx",
+      "kind": "sheet",
+      "type": "Mileage log",
+      "vendor": "Maya Ortiz",
+      "amount": null,
+      "currency": "USD",
+      "date": "2025-12-31",
+      "folder": "Expenses",
+      "method": "AI",
+      "reason": "A spreadsheet of 1,842 business miles, not a receipt. Usually Expenses, but some practices keep logs in Other.",
+      "confidence": 0.66,
+      "needsReview": true,
+      "text": "Mileage log 2025. Date, trip, purpose, miles. Total business miles 1,842.",
+      "ai": {
+        "folder": "Expenses",
+        "confidence": 0.66,
+        "reason": "A spreadsheet of 1,842 business miles, not a receipt. Usually Expenses, but some practices keep logs in Other."
+      }
+    },
+    {
+      "id": "note",
+      "filename": "note_from_maya.txt",
+      "kind": "text",
+      "type": "Client note",
+      "vendor": "Maya Ortiz",
+      "amount": null,
+      "currency": "USD",
+      "date": "2026-02-02",
+      "folder": "Other",
+      "method": "AI",
+      "reason": "A note from the client, not a financial document. It says the coffee receipt was a client meeting.",
+      "confidence": 0.55,
+      "needsReview": true,
+      "text": "Hi! Here's everything I could find. The coffee one was a client meeting.",
+      "ai": {
+        "folder": "Other",
+        "confidence": 0.55,
+        "reason": "A note from the client, not a financial document. It says the coffee receipt was a client meeting."
+      }
+    }
+  ]
+}
