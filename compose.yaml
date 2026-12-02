@@ -30,6 +30,11 @@ services:
       SAMPLES_DIR: /samples
       JEV_API_KEY: ${JEV_API_KEY:-}
       JEV_MODEL: ${JEV_MODEL:-jev-latest}
+      # The firm's sign-in, created on boot (see .env.example).
+      CLERKBOX_ADMIN_EMAIL: ${CLERKBOX_ADMIN_EMAIL:-}
+      CLERKBOX_ADMIN_PASSWORD: ${CLERKBOX_ADMIN_PASSWORD:-}
+      # The only browser origin the API answers across origins.
+      CLERKBOX_PUBLIC_ORIGIN: ${CLERKBOX_PUBLIC_ORIGIN:-http://localhost:${CLERKBOX_PORT:-8080}}
     volumes:
       - uploads:/data
     depends_on:

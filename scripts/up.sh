@@ -28,6 +28,13 @@ if [ ! -f .env ]; then
   cp .env.example .env
   echo "Created .env from .env.example. Put a Jev key in it to turn on AI sorting."
 fi
+# An .env from before sign-in existed: add the demo sign-in so the app opens.
+if ! grep -q '^CLERKBOX_ADMIN_EMAIL=' .env; then
+  printf '\n# The firm sign-in (demo values; change before exposing this server).\nCLERKBOX_ADMIN_EMAIL=dana@fernhill-tax.example\nCLERKBOX_ADMIN_PASSWORD=clerkbox-demo\n' >> .env
+  echo "Added the demo sign-in to .env."
+fi
+ADMIN_EMAIL=$(grep '^CLERKBOX_ADMIN_EMAIL=' .env | tail -1 | cut -d= -f2-)
+ADMIN_PASSWORD=$(grep '^CLERKBOX_ADMIN_PASSWORD=' .env | tail -1 | cut -d= -f2-)
 
 # compose.yaml names the project, so its containers, volumes, and network all
 # carry this label.
@@ -113,6 +120,7 @@ cat <<EOF
 
   ${BOLD}Clerkbox is running.${RESET}
 
+  Sign in         ${BOLD}${ADMIN_EMAIL}${RESET} / ${BOLD}${ADMIN_PASSWORD}${RESET}   ${DIM}from .env; change it before anyone else can reach this${RESET}
   App             ${BLUE}${BASE}/${RESET}
   Demo pile       ${BLUE}${BASE}/#/ortiz/inbox${RESET}   ${DIM}Ortiz Design Studio's 13 unsorted files (US)${RESET}
   To check        ${BLUE}${BASE}/#/ortiz/review${RESET}   ${DIM}the review queue, after a sort${RESET}

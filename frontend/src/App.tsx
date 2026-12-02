@@ -22,6 +22,9 @@ import {
   getHealth,
   getRules,
   getTaxonomy,
+  SIGNED_OUT_EVENT,
+  signOut,
+  whoAmI,
   getChecklist,
   renameDocument,
   setReadyForClient,
@@ -51,6 +54,7 @@ import { formatRoute, parseRoute, useRoute, type View } from './route';
 import { RulesPage, type NewRule } from './RulesPage';
 import { CompactNav, Sidebar } from './Sidebar';
 import { SharePage } from './SharePage';
+import { SignIn } from './SignIn';
 import { ShareDialog } from './ShareDialog';
 import { ChecklistList, checklistSummary } from './Checklist';
 
@@ -101,10 +105,41 @@ export function App() {
   const [route] = useRoute();
   // A client's share link opens their page only: no firm data is loaded.
   if (route.tab === 'share') return <SharePage token={route.token ?? ''} />;
-  return <FirmApp />;
+  return <AuthGate />;
 }
 
-function FirmApp() {
+/** The firm app only after sign-in; any 401 later brings the sign-in back. */
+function AuthGate() {
+  const [user, setUser] = useState<string | null | undefined>(undefined);
+  useEffect(() => {
+    whoAmI()
+      .then((me) => setUser(me.email))
+      .catch(() => setUser(null));
+    const signedOut = () => setUser(null);
+    window.addEventListener(SIGNED_OUT_EVENT, signedOut);
+    return () => window.removeEventListener(SIGNED_OUT_EVENT, signedOut);
+  }, []);
+  if (user === undefined) {
+    return (
+      <VStack minHeight="100dvh" hAlign="center" vAlign="center" className="bg-body">
+        <Text color="secondary">Opening Clerkbox…</Text>
+      </VStack>
+    );
+  }
+  if (user === null) return <SignIn onSignedIn={setUser} />;
+  return (
+    <FirmApp
+      email={user}
+      onSignOut={() => {
+        void signOut()
+          .catch(() => undefined)
+          .finally(() => setUser(null));
+      }}
+    />
+  );
+}
+
+function FirmApp({ email, onSignOut }: { email: string; onSignOut: () => void }) {
   const [route, navigate] = useRoute();
   const [clients, setClients] = useState<Client[]>([]);
   const [folders, setFolders] = useState<Folder[]>([]);
@@ -246,6 +281,8 @@ function FirmApp() {
       <Header
         tab={route.tab}
         aiOn={aiOn}
+        email={email}
+        onSignOut={onSignOut}
         onTab={(tab) =>
           navigate({
             tab,
@@ -337,8 +374,12 @@ function Header({
   tab,
   aiOn,
   onTab,
+  email,
+  onSignOut,
 }: {
   tab: 'documents' | 'rules' | 'share';
+  email: string;
+  onSignOut: () => void;
   aiOn: boolean | null;
   onTab: (tab: 'documents' | 'rules') => void;
 }) {
@@ -365,6 +406,12 @@ function Header({
             />
           </HStack>
         )}
+        <HStack gap={2} vAlign="center" className={aiOn == null ? 'ml-auto' : ''}>
+          <Text type="supporting" color="secondary" className="hidden md:inline">
+            {email}
+          </Text>
+          <Button label="Sign out" size="sm" variant="ghost" onClick={onSignOut} />
+        </HStack>
       </HStack>
     </header>
   );

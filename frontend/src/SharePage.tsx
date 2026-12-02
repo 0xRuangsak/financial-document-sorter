@@ -5,7 +5,7 @@ import { Icon } from '@astryxdesign/core/Icon';
 import { HStack, VStack } from '@astryxdesign/core/Layout';
 import { Text } from '@astryxdesign/core/Text';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { getSharedVault, shareFileUrl, uploadToShare, type SharedVault } from './api';
+import { downloadSharedFile, getSharedVault, uploadToShare, type SharedVault } from './api';
 import { ChecklistList, checklistSummary } from './Checklist';
 import { plural } from './labels';
 
@@ -71,7 +71,7 @@ export function SharePage({ token }: { token: string }) {
         <img src="/mark.svg" alt="" width={48} height={48} className="size-12" />
         <Heading level={1}>This link isn't open</Heading>
         <Text color="secondary" display="block">
-          The link may have been typed wrong, or your preparer turned it off. Ask them for a new one.
+          The link may have been typed wrong, it may have expired, or your preparer turned it off. Ask them for a new one.
         </Text>
       </VStack>
     );
@@ -188,7 +188,16 @@ export function SharePage({ token }: { token: string }) {
                       {sizeLabel(file.byteSize)}
                     </Text>
                   </VStack>
-                  <Button label="Download" size="sm" href={shareFileUrl(token, file.id)} />
+                  <Button
+                    label="Download"
+                    size="sm"
+                    onClick={() =>
+                      void downloadSharedFile(token, file.id, file.name).catch(() => {
+                        setMessage({ status: 'error', text: `${file.name} did not download. If this keeps happening, ask your preparer for a new link.` });
+                        void load();
+                      })
+                    }
+                  />
                 </HStack>
               ))}
             </VStack>

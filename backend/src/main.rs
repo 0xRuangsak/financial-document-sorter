@@ -28,6 +28,7 @@ use clerkbox_api::rules::{self, Rule, RuleField, RuleOp};
 use clerkbox_api::records::{self, Record};
 use clerkbox_api::taxonomy::{self, FOLDERS};
 
+mod auth;
 mod vault;
 
 const MAX_FILE_BYTES: usize = 12 * 1024 * 1024;
@@ -41,6 +42,10 @@ struct AppState {
     samples_dir: PathBuf,
     /// The fictional sample piles, one per client that has one.
     piles: Vec<PileConfig>,
+    /// Per-address limits on sign-in, share links and sign-ups.
+    limits: std::sync::Arc<auth::Limits>,
+    /// Mark the session cookie Secure (when the public origin is https).
+    cookie_secure: bool,
 }
 
 /// Which client gets a sample pile in its inbox, and where the files are.
@@ -60,11 +65,16 @@ impl Default for PileConfig {
 }
 
 #[derive(Debug, thiserror::Error)]
-enum AppError {
+pub(crate) enum AppError {
     #[error("not found")]
     NotFound,
     #[error("{0}")]
     BadRequest(String),
+    /// No live firm session, or no share token where one is required.
+    #[error("unauthorized")]
+    Unauthorized,
+    #[error("wrong email or password")]
+    WrongLogin,
     #[error(transparent)]
     Sql(#[from] sqlx::Error),
     #[error(transparent)]
@@ -76,6 +86,8 @@ impl IntoResponse for AppError {
         let (status, message) = match &self {
             AppError::NotFound => (StatusCode::NOT_FOUND, "Not found".to_string()),
             AppError::BadRequest(message) => (StatusCode::BAD_REQUEST, message.clone()),
+            AppError::Unauthorized => (StatusCode::UNAUTHORIZED, "Sign in to Clerkbox first".to_string()),
+            AppError::WrongLogin => (StatusCode::UNAUTHORIZED, "That email and password don't match".to_string()),
             other => {
                 tracing::error!(error = %other, "request failed");
                 (
@@ -375,6 +387,7 @@ async fn main() {
     let samples_dir =
         PathBuf::from(std::env::var("SAMPLES_DIR").unwrap_or_else(|_| "./samples".into()));
     let bind = std::env::var("BIND").unwrap_or_else(|_| "0.0.0.0:3000".into());
+    let public_origin = public_origin();
 
     tokio::fs::create_dir_all(&data_dir)
         .await
@@ -398,7 +411,13 @@ async fn main() {
         data_dir,
         samples_dir,
         piles,
+        limits: std::sync::Arc::new(auth::Limits::default()),
+        cookie_secure: public_origin.starts_with("https://"),
     };
+    if let Err(err) = auth::seed_owner(&db).await {
+        tracing::error!(error = %err, "could not create the owner account");
+        std::process::exit(1);
+    }
     if let Err(err) = seed_if_empty(&state).await {
         tracing::error!(error = %err, "seed failed");
         std::process::exit(1);
@@ -408,26 +427,51 @@ async fn main() {
         std::process::exit(1);
     }
 
-    let app = Router::new()
-        .route("/api/health", get(health))
+    let app = app(state, &public_origin);
+
+    let listener = tokio::net::TcpListener::bind(&bind)
+        .await
+        .expect("bind");
+    tracing::info!(%bind, "clerkbox api listening");
+    axum::serve(listener, app.into_make_service_with_connect_info::<std::net::SocketAddr>())
+        .await
+        .expect("serve");
+}
+
+/// The one browser origin allowed to call the API across origins: the app
+/// itself. `CLERKBOX_PUBLIC_ORIGIN`, else http://localhost:<CLERKBOX_PORT or 8080>.
+fn public_origin() -> String {
+    std::env::var("CLERKBOX_PUBLIC_ORIGIN")
+        .ok()
+        .map(|s| s.trim().trim_end_matches('/').to_string())
+        .filter(|s| !s.is_empty())
+        .unwrap_or_else(|| {
+            let port = std::env::var("CLERKBOX_PORT").unwrap_or_else(|_| "8080".into());
+            format!("http://localhost:{port}")
+        })
+}
+
+/// Every route, with its guard. Firm routes need a session; the client
+/// share routes take their token from a header; sign-in, the landing page's
+/// sign-up and the share routes are rate-limited.
+fn app(state: AppState, public_origin: &str) -> Router {
+    use axum::http::{header as h, HeaderName, HeaderValue, Method};
+    use axum::middleware::from_fn_with_state;
+    use tower_http::trace::DefaultMakeSpan;
+
+    let firm = Router::new()
+        .route("/api/auth/me", get(auth::me))
         .route("/api/taxonomy", get(taxonomy))
         .route("/api/clients", get(list_clients))
-        .route("/api/rules", get(list_rules).post(create_rule))
         .route("/api/rules/preview", post(preview_rule))
+        .route("/api/rules", get(list_rules).post(create_rule))
         .route("/api/rules/:id", axum::routing::delete(delete_rule).put(update_rule))
         .route("/api/search", get(search_firm))
-        .route("/api/signups", post(sign_up))
-        .route(
-            "/api/clients/:id/documents",
-            get(list_documents).post(upload),
-        )
+        .route("/api/clients/:id/documents", get(list_documents).post(upload))
         .route("/api/clients/:id/sort", post(sort_inbox))
         .route("/api/clients/:id/sample-pile", post(restore_sample_pile))
         .route("/api/clients/:id/apply-rules", post(apply_rules))
-        .route(
-            "/api/documents/:id",
-            axum::routing::patch(move_document).delete(delete_document),
-        )
+        .route("/api/documents/:id", axum::routing::patch(move_document).delete(delete_document))
         .route("/api/documents/:id/file", get(download))
         .route("/api/documents/:id/text", get(document_text))
         .route("/api/documents/:id/decision", axum::routing::put(restore_decision))
@@ -436,19 +480,48 @@ async fn main() {
         .route("/api/clients/:id/checklist", get(vault::client_checklist))
         .route("/api/clients/:id/shares", get(vault::list_shares).post(vault::create_share))
         .route("/api/shares/:id", axum::routing::delete(vault::revoke_share))
-        .route("/api/share/:token", get(vault::share_view))
-        .route("/api/share/:token/files/:id", get(vault::share_download))
-        .route("/api/share/:token/upload", post(vault::share_upload))
-        .layer(DefaultBodyLimit::max(40 * 1024 * 1024))
-        .layer(CorsLayer::permissive())
-        .layer(TraceLayer::new_for_http())
-        .with_state(state);
+        .route_layer(from_fn_with_state(state.clone(), auth::require_firm));
 
-    let listener = tokio::net::TcpListener::bind(&bind)
-        .await
-        .expect("bind");
-    tracing::info!(%bind, "clerkbox api listening");
-    axum::serve(listener, app).await.expect("serve");
+    // The token travels in X-Share-Token, never in the path.
+    let share = Router::new()
+        .route("/api/share", get(vault::share_view))
+        .route("/api/share/files/:id", get(vault::share_download))
+        .route("/api/share/upload", post(vault::share_upload))
+        .route_layer(from_fn_with_state(state.clone(), auth::limit_share));
+
+    let login = Router::new()
+        .route("/api/auth/login", post(auth::login))
+        .route_layer(from_fn_with_state(state.clone(), auth::limit_login));
+
+    let signup = Router::new()
+        .route("/api/signups", post(sign_up))
+        .route_layer(from_fn_with_state(state.clone(), auth::limit_signup));
+
+    let cors = match HeaderValue::from_str(public_origin) {
+        Ok(origin) => CorsLayer::new()
+            .allow_origin(tower_http::cors::AllowOrigin::list([origin]))
+            .allow_credentials(true)
+            .allow_methods([Method::GET, Method::POST, Method::PUT, Method::PATCH, Method::DELETE])
+            .allow_headers([h::CONTENT_TYPE, HeaderName::from_static(clerkbox_api::security::SHARE_TOKEN_HEADER)]),
+        Err(_) => {
+            tracing::warn!(%public_origin, "CLERKBOX_PUBLIC_ORIGIN is not a valid origin; cross-origin calls are refused");
+            CorsLayer::new()
+        }
+    };
+
+    Router::new()
+        .route("/api/health", get(health))
+        .route("/api/auth/logout", post(auth::logout))
+        .merge(firm)
+        .merge(share)
+        .merge(login)
+        .merge(signup)
+        .layer(DefaultBodyLimit::max(40 * 1024 * 1024))
+        .layer(cors)
+        // Request spans name the method and path only: never headers, so a
+        // share token or session cookie is never written to the log.
+        .layer(TraceLayer::new_for_http().make_span_with(DefaultMakeSpan::new().include_headers(false)))
+        .with_state(state)
 }
 
 async fn connect_with_retry(url: &str) -> PgPool {
@@ -2139,6 +2212,230 @@ mod tests {
         assert!(!valid_email("ploy @office.com"));
         assert!(!valid_email("@office.com"));
         assert!(!valid_email("ploy@@office.com"));
+    }
+
+    use axum::body::Body;
+    use axum::http::{Request, StatusCode};
+    use http_body_util::BodyExt;
+    use tower::ServiceExt;
+
+    /// State whose database is never reached: for requests a guard refuses
+    /// before any query runs.
+    fn offline_state() -> AppState {
+        let db = sqlx::postgres::PgPoolOptions::new()
+            .acquire_timeout(Duration::from_millis(200))
+            .connect_lazy("postgres://nobody:nothing@127.0.0.1:9/none")
+            .expect("lazy pool");
+        state_with(db)
+    }
+
+    fn state_with(db: PgPool) -> AppState {
+        let dir = std::env::temp_dir().join(format!("clerkbox-test-{}", Uuid::new_v4()));
+        AppState {
+            db,
+            jev: None,
+            data_dir: dir.clone(),
+            samples_dir: dir,
+            piles: Vec::new(),
+            limits: std::sync::Arc::new(auth::Limits::default()),
+            cookie_secure: false,
+        }
+    }
+
+    const ORIGIN: &str = "http://localhost:8080";
+
+    async fn send(app: &Router, request: Request<Body>) -> (StatusCode, axum::http::HeaderMap, Value) {
+        let response = app.clone().oneshot(request).await.expect("response");
+        let status = response.status();
+        let headers = response.headers().clone();
+        let bytes = response.into_body().collect().await.expect("body").to_bytes();
+        let body = serde_json::from_slice(&bytes).unwrap_or(Value::Null);
+        (status, headers, body)
+    }
+
+    fn get(uri: &str) -> Request<Body> {
+        Request::get(uri).body(Body::empty()).unwrap()
+    }
+
+    #[tokio::test]
+    async fn the_firm_api_refuses_requests_without_a_session() {
+        let app = app(offline_state(), ORIGIN);
+        let id = Uuid::new_v4();
+        let firm_routes = [
+            ("GET", "/api/clients".to_string()),
+            ("GET", "/api/rules".to_string()),
+            ("GET", "/api/taxonomy".to_string()),
+            ("GET", "/api/search?q=w2".to_string()),
+            ("GET", "/api/auth/me".to_string()),
+            ("GET", format!("/api/clients/{id}/documents")),
+            ("POST", format!("/api/clients/{id}/sort")),
+            ("GET", format!("/api/clients/{id}/checklist")),
+            ("POST", format!("/api/clients/{id}/shares")),
+            ("DELETE", format!("/api/shares/{id}")),
+            ("GET", format!("/api/documents/{id}/file")),
+            ("PATCH", format!("/api/documents/{id}/ready")),
+        ];
+        for (method, uri) in firm_routes {
+            let request = Request::builder().method(method).uri(&uri).body(Body::empty()).unwrap();
+            let (status, _, body) = send(&app, request).await;
+            assert_eq!(status, StatusCode::UNAUTHORIZED, "{method} {uri}");
+            assert_eq!(body["error"], "Sign in to Clerkbox first");
+        }
+        // A forged or malformed cookie is no better than none.
+        let forged = Request::get("/api/clients").header("cookie", "clerkbox_session=not-a-token").body(Body::empty()).unwrap();
+        assert_eq!(send(&app, forged).await.0, StatusCode::UNAUTHORIZED);
+    }
+
+    #[tokio::test]
+    async fn a_share_needs_its_token_in_the_header_not_the_path() {
+        let app = app(offline_state(), ORIGIN);
+        let id = Uuid::new_v4();
+        assert_eq!(send(&app, get("/api/share")).await.0, StatusCode::UNAUTHORIZED);
+        assert_eq!(send(&app, get(&format!("/api/share/files/{id}"))).await.0, StatusCode::UNAUTHORIZED);
+        let upload = Request::post("/api/share/upload").body(Body::empty()).unwrap();
+        assert_eq!(send(&app, upload).await.0, StatusCode::UNAUTHORIZED);
+        // The old path form no longer exists, so a token in a URL opens nothing.
+        let token = clerkbox_api::security::new_token();
+        assert_eq!(send(&app, get(&format!("/api/share/{token}"))).await.0, StatusCode::NOT_FOUND);
+    }
+
+    #[tokio::test]
+    async fn cors_answers_only_the_configured_origin() {
+        let app = app(offline_state(), ORIGIN);
+        let preflight = |origin: &str| {
+            Request::builder()
+                .method("OPTIONS")
+                .uri("/api/share")
+                .header("origin", origin)
+                .header("access-control-request-method", "GET")
+                .header("access-control-request-headers", "x-share-token")
+                .body(Body::empty())
+                .unwrap()
+        };
+        let (_, ours, _) = send(&app, preflight(ORIGIN)).await;
+        assert_eq!(ours.get("access-control-allow-origin").unwrap(), ORIGIN);
+        assert_eq!(ours.get("access-control-allow-credentials").unwrap(), "true");
+        let (_, theirs, _) = send(&app, preflight("https://evil.example")).await;
+        assert!(theirs.get("access-control-allow-origin").is_none());
+    }
+
+    #[tokio::test]
+    async fn share_requests_are_rate_limited_per_address() {
+        let app = app(offline_state(), ORIGIN);
+        let from = |ip: &str| Request::get("/api/share").header("x-real-ip", ip).body(Body::empty()).unwrap();
+        for _ in 0..60 {
+            assert_eq!(send(&app, from("203.0.113.7")).await.0, StatusCode::UNAUTHORIZED);
+        }
+        let (status, headers, _) = send(&app, from("203.0.113.7")).await;
+        assert_eq!(status, StatusCode::TOO_MANY_REQUESTS);
+        assert!(headers.get("retry-after").is_some());
+        assert_eq!(send(&app, from("203.0.113.8")).await.0, StatusCode::UNAUTHORIZED);
+    }
+
+    /// A fresh, migrated database for one test, from CLERKBOX_TEST_DATABASE_URL
+    /// (a Postgres URL whose user may create databases). Without it the
+    /// database tests are skipped, so `make test` runs anywhere; CI sets it.
+    async fn test_db() -> Option<PgPool> {
+        let Ok(admin_url) = std::env::var("CLERKBOX_TEST_DATABASE_URL") else {
+            eprintln!("CLERKBOX_TEST_DATABASE_URL is not set; skipping a database test");
+            return None;
+        };
+        let admin = PgPoolOptions::new().max_connections(1).connect(&admin_url).await.expect("test database server");
+        let name = format!("clerkbox_test_{}", Uuid::new_v4().simple());
+        sqlx::query(&format!("CREATE DATABASE {name}")).execute(&admin).await.expect("create test database");
+        let mut url = url_without_db(&admin_url);
+        url.push_str(&name);
+        let pool = PgPoolOptions::new().max_connections(4).connect(&url).await.expect("connect test database");
+        sqlx::migrate!("./migrations").run(&pool).await.expect("migrate");
+        Some(pool)
+    }
+
+    /// `postgres://u:p@host:5432/` from `postgres://u:p@host:5432/postgres?…`.
+    fn url_without_db(url: &str) -> String {
+        let base = url.split('?').next().unwrap_or(url);
+        let cut = base.rfind('/').map_or(base.len(), |i| i + 1);
+        base[..cut].to_string()
+    }
+
+    fn json_post(uri: &str, body: Value) -> Request<Body> {
+        Request::post(uri).header("content-type", "application/json").body(Body::from(body.to_string())).unwrap()
+    }
+
+    #[tokio::test]
+    async fn the_owner_signs_in_and_out() {
+        let Some(db) = test_db().await else { return };
+        auth::seed_owner_with(&db, "Dana@Fernhill-Tax.example", "clerkbox-demo-2025").await.unwrap();
+        let app = app(state_with(db), ORIGIN);
+
+        let wrong = json_post("/api/auth/login", json!({ "email": "dana@fernhill-tax.example", "password": "nope" }));
+        let (status, headers, body) = send(&app, wrong).await;
+        assert_eq!(status, StatusCode::UNAUTHORIZED);
+        assert!(headers.get("set-cookie").is_none());
+        assert_eq!(body["error"], "That email and password don't match");
+        let stranger = json_post("/api/auth/login", json!({ "email": "who@example.com", "password": "clerkbox-demo-2025" }));
+        assert_eq!(send(&app, stranger).await.0, StatusCode::UNAUTHORIZED);
+
+        let right = json_post("/api/auth/login", json!({ "email": " DANA@fernhill-tax.example ", "password": "clerkbox-demo-2025" }));
+        let (status, headers, body) = send(&app, right).await;
+        assert_eq!(status, StatusCode::OK);
+        assert_eq!(body["email"], "dana@fernhill-tax.example");
+        let cookie = headers.get("set-cookie").unwrap().to_str().unwrap().to_string();
+        assert!(cookie.contains("HttpOnly") && cookie.contains("SameSite=Lax"));
+        let session = cookie.split(';').next().unwrap().to_string();
+
+        let with = |uri: &str| Request::get(uri).header("cookie", &session).body(Body::empty()).unwrap();
+        let (status, _, me) = send(&app, with("/api/auth/me")).await;
+        assert_eq!(status, StatusCode::OK);
+        assert_eq!(me["email"], "dana@fernhill-tax.example");
+        assert_eq!(send(&app, with("/api/clients")).await.0, StatusCode::OK);
+
+        let logout = Request::post("/api/auth/logout").header("cookie", &session).body(Body::empty()).unwrap();
+        let (status, headers, _) = send(&app, logout).await;
+        assert_eq!(status, StatusCode::NO_CONTENT);
+        assert!(headers.get("set-cookie").unwrap().to_str().unwrap().contains("Max-Age=0"));
+        assert_eq!(send(&app, with("/api/clients")).await.0, StatusCode::UNAUTHORIZED);
+    }
+
+    #[tokio::test]
+    async fn expired_and_revoked_links_do_not_open() {
+        let Some(db) = test_db().await else { return };
+        let client: Uuid = sqlx::query_scalar(
+            "INSERT INTO clients (code, name, preparer, tax_year, country) VALUES ('t', 'Test Client LLC', 'Dana', 2025, 'US') RETURNING id",
+        )
+        .fetch_one(&db)
+        .await
+        .unwrap();
+        let share = |expires: &'static str, revoked: &'static str| {
+            let db = db.clone();
+            async move {
+                let token = clerkbox_api::security::new_token();
+                sqlx::query(&format!(
+                    "INSERT INTO client_shares (client_id, token_hash, expires_at, revoked_at) VALUES ($1, $2, {expires}, {revoked})"
+                ))
+                .bind(client)
+                .bind(clerkbox_api::security::token_hash(&token))
+                .execute(&db)
+                .await
+                .unwrap();
+                token
+            }
+        };
+        let open = share("now() + interval '7 days'", "NULL").await;
+        let forever = share("NULL", "NULL").await;
+        let expired = share("now() - interval '1 minute'", "NULL").await;
+        let revoked = share("now() + interval '7 days'", "now()").await;
+        let app = app(state_with(db), ORIGIN);
+        let view = |token: &str| Request::get("/api/share").header("x-share-token", token).body(Body::empty()).unwrap();
+
+        let (status, _, body) = send(&app, view(&open)).await;
+        assert_eq!(status, StatusCode::OK);
+        assert_eq!(body["clientName"], "Test Client LLC");
+        assert_eq!(send(&app, view(&forever)).await.0, StatusCode::OK);
+        for token in [&expired, &revoked, &"0".repeat(64)] {
+            let (status, _, body) = send(&app, view(token)).await;
+            assert_eq!(status, StatusCode::NOT_FOUND);
+            assert_eq!(body["error"], "Not found");
+        }
     }
 
     #[test]
