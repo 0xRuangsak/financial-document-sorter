@@ -22,6 +22,11 @@ import {
   getHealth,
   getRules,
   getTaxonomy,
+  getChecklist,
+  renameDocument,
+  setReadyForClient,
+  type ChecklistCounts,
+  type ChecklistItem,
   moveDocument,
   restoreDecision,
   restoreDocument,
@@ -45,6 +50,9 @@ import { Token } from '@astryxdesign/core/Token';
 import { formatRoute, parseRoute, useRoute, type View } from './route';
 import { RulesPage, type NewRule } from './RulesPage';
 import { CompactNav, Sidebar } from './Sidebar';
+import { SharePage } from './SharePage';
+import { ShareDialog } from './ShareDialog';
+import { ChecklistList, checklistSummary } from './Checklist';
 
 function message(err: unknown, fallback: string) {
   return err instanceof Error && err.message ? err.message : fallback;
@@ -90,6 +98,13 @@ function landingRoute(clients: Client[]): { client: Client; view: View } {
 }
 
 export function App() {
+  const [route] = useRoute();
+  // A client's share link opens their page only: no firm data is loaded.
+  if (route.tab === 'share') return <SharePage token={route.token ?? ''} />;
+  return <FirmApp />;
+}
+
+function FirmApp() {
   const [route, navigate] = useRoute();
   const [clients, setClients] = useState<Client[]>([]);
   const [folders, setFolders] = useState<Folder[]>([]);
@@ -323,7 +338,7 @@ function Header({
   aiOn,
   onTab,
 }: {
-  tab: 'documents' | 'rules';
+  tab: 'documents' | 'rules' | 'share';
   aiOn: boolean | null;
   onTab: (tab: 'documents' | 'rules') => void;
 }) {
@@ -517,6 +532,8 @@ function DocumentsPage(props: PageProps) {
   const reviewOrder = useRef<string[]>([]);
   const openFirstReview = useRef(false);
   const [run, setRun] = useState<Run | null>(null);
+  const [checklist, setChecklist] = useState<{ items: ChecklistItem[]; counts: ChecklistCounts } | null>(null);
+  const [sharing, setSharing] = useState(false);
   const [busy, setBusy] = useState(false);
   const [dragging, setDragging] = useState(false);
   const [bumped, setBumped] = useState<string | null>(null);
@@ -561,6 +578,21 @@ function DocumentsPage(props: PageProps) {
     },
     [],
   );
+
+  // The checklist follows the files: it reloads whenever the list does.
+  useEffect(() => {
+    let cancelled = false;
+    getChecklist(client.id)
+      .then((result) => {
+        if (!cancelled) setChecklist(result);
+      })
+      .catch(() => {
+        if (!cancelled) setChecklist(null);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [client.id, list]);
 
   const { arriving, onArrived } = props;
   useEffect(() => {
@@ -1034,6 +1066,35 @@ function DocumentsPage(props: PageProps) {
     }
   }
 
+  /** Keep a name for the file, or go back to the original (null). */
+  async function onRename(doc: DocumentRow, name: string | null) {
+    try {
+      const renamed = await renameDocument(doc.id, name);
+      if (selected?.id === doc.id) setSelected(renamed);
+      track(renamed);
+      reload();
+      setNotice({ body: name ? `The vault now calls it ${renamed.displayName}.` : `Back to the client's name, ${doc.filename}.` });
+    } catch (err) {
+      toast({ body: message(err, 'The name was not saved.'), type: 'error' });
+    }
+  }
+
+  async function onReady(doc: DocumentRow, ready: boolean) {
+    try {
+      const changed = await setReadyForClient(doc.id, ready);
+      if (selected?.id === doc.id) setSelected(changed);
+      track(changed);
+      reload();
+      setNotice({
+        body: ready
+          ? `${doc.filename} is now under “Ready for you” on ${client.name}'s share.`
+          : `${doc.filename} is no longer offered to ${client.name}.`,
+      });
+    } catch (err) {
+      toast({ body: message(err, 'The file was not updated.'), type: 'error' });
+    }
+  }
+
   async function onMakeRule(scope: 'firm' | 'client') {
     if (!offer) return;
     const { vendor, folderSlug, docId } = offer;
@@ -1102,7 +1163,8 @@ function DocumentsPage(props: PageProps) {
     all: 'All folders',
     review: 'To check',
     changed: 'History',
-    folder: view.kind === 'folder' ? folderName(view.slug) : '',
+    checklist: 'Checklist',
+    folder: view.kind === 'folder' ? `${taxYearLabel(client)} › ${folderName(view.slug)}` : '',
     saved: savedRule?.name ?? 'Files by rule',
   };
   const descriptions: Record<View['kind'], string | undefined> = {
@@ -1110,6 +1172,7 @@ function DocumentsPage(props: PageProps) {
     all: 'Every sorted file, by folder. Open a folder, or scan the full list below.',
     review: 'Clerkbox was not sure where these go. Keep each one where it is, or open it to move it.',
     changed: 'Every file you moved or checked, newest first. Open one to move it back.',
+    checklist: `What you asked ${client.name} for, against what has arrived. Your client sees the same list, without your file names, when you share the vault.`,
     folder: view.kind === 'folder' ? folders.find((item) => item.slug === view.slug)?.description : undefined,
     saved: 'Every file this rule matches, wherever it is filed.',
   };
@@ -1160,6 +1223,7 @@ function DocumentsPage(props: PageProps) {
     counts,
     reviewCount,
     changedCount: list?.changedCount ?? 0,
+    missingCount: checklist?.counts.missing ?? 0,
     bumped,
     onClient: props.onClient,
     onView: (next: View) => {
@@ -1200,20 +1264,36 @@ function DocumentsPage(props: PageProps) {
             <Text color="secondary" display="block">
               {countryName[client.country] ?? client.country} · Tax year {taxYearLabel(client)} · Prepared by {client.preparer}
             </Text>
+            {checklist && checklist.items.length > 0 && (
+              <button
+                type="button"
+                onClick={() => navProps.onView({ kind: 'checklist' })}
+                className="w-fit rounded-sm text-left text-sm text-secondary outline-offset-2 hover:text-accent focus-visible:outline-2 focus-visible:outline-accent"
+              >
+                Checklist: {checklistSummary(checklist.counts)}
+              </button>
+            )}
           </VStack>
           <TextInput
             label="Search this client's files"
             isLabelHidden
             type="search"
             startIcon="search"
-            placeholder={`Search ${client.name}'s files (press /)`}
+            placeholder="Search this client's files (press /)"
             value={query}
             onChange={setQuery}
             hasClear
             width="100%"
-            containerClassName="w-full md:w-96"
+            containerClassName="w-full md:w-80"
           />
+          <Button label="Share with client" variant="primary" onClick={() => setSharing(true)} />
         </HStack>
+        <ShareDialog
+          client={client}
+          isOpen={sharing}
+          onClose={() => setSharing(false)}
+          readyCount={docs.filter((doc) => doc.readyForClient).length}
+        />
 
         <CompactNav {...navProps} />
 
@@ -1319,6 +1399,38 @@ function DocumentsPage(props: PageProps) {
                 <Button label="Add files" icon={<Icon icon="upload" />} onClick={() => fileRef.current?.click()} isDisabled={busy} />
               )}
             </HStack>
+            {view.kind === 'checklist' && !searching ? (
+              checklist && checklist.items.length > 0 ? (
+                <ChecklistList
+                  items={checklist.items.map((item) => ({ key: item.id, label: item.label, status: item.status }))}
+                  detail={(key) => {
+                    const item = checklist.items.find((entry) => entry.id === key);
+                    if (!item) return null;
+                    return item.files.length === 0 ? (
+                      <Text type="supporting" color="secondary">
+                        Nothing yet. Looks for a {item.docType}.
+                      </Text>
+                    ) : (
+                      <HStack gap={2} wrap="wrap">
+                        {item.files.map((file) => (
+                          <button
+                            key={file.id}
+                            type="button"
+                            onClick={() => void openById(file.id)}
+                            className="rounded-sm text-left text-sm text-accent underline-offset-2 outline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-accent"
+                          >
+                            {file.filename}
+                            {!file.filed ? ' (in the inbox)' : file.needsReview ? ' (to check)' : ''}
+                          </button>
+                        ))}
+                      </HStack>
+                    );
+                  }}
+                />
+              ) : (
+                <EmptyState isCompact title="No checklist for this client" description="Checklists come from the client's request-list template." />
+              )
+            ) : null}
             {view.kind === 'all' && !searching && filedDocs.length > 0 && (
               <>
                 <FolderGrid
@@ -1330,6 +1442,7 @@ function DocumentsPage(props: PageProps) {
                 <Heading level={3}>Every file</Heading>
               </>
             )}
+            {(view.kind !== 'checklist' || searching) && (
             <DocumentTable
               docs={filedDocs}
               showFolder={view.kind !== 'folder' || searching}
@@ -1371,6 +1484,7 @@ function DocumentsPage(props: PageProps) {
                 />
               }
             />
+            )}
             {searching && elsewhere.length > 0 && (
               <VStack gap={2} as="section" aria-labelledby="elsewhere-heading">
                 <Heading level={3} id="elsewhere-heading">
@@ -1456,6 +1570,8 @@ function DocumentsPage(props: PageProps) {
         onPutBack={(doc) => void onPutBack(doc)}
         clientName={client.name}
         country={client.country}
+        onRename={(doc, name) => void onRename(doc, name)}
+        onReady={(doc, ready) => void onReady(doc, ready)}
         aiOn={aiOn}
         onNext={selected && !selected.needsReview && nextAfterSelected ? () => advance(selected.id) : null}
       />

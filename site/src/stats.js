@@ -9,6 +9,7 @@ const LABELS = {
   'checkout-firm': 'Get started: Firm',
   'demo-start': 'Demo started (Sort the pile)',
   'demo-rule-added': 'Rule added in the demo',
+  'demo-share-open': 'Share panel opened in the demo',
   'waitlist-signup': 'Waitlist sign-ups',
 };
 

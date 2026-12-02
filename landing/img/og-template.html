@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=1200">
+<title>Clerkbox social card</title>
+<!-- Template for og.png (1200 x 630). Render with Playwright at 1200x630 and screenshot to og.png. -->
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500&display=swap">
+<style>
+  :root { --ink:#0B1F33; --slate:#4B5B6B; --teal:#0F766E; --teal-700:#115E59; --teal-50:#E7F5F2; --manila:#F2B544; --paper:#F7F7F4; --line:#E2E5E9; --check:#B91C1C; }
+  * { box-sizing: border-box; margin: 0; }
+  html, body { width: 1200px; height: 630px; }
+  body { background: var(--paper); color: var(--ink); font-family: "Inter", system-ui, sans-serif; display: grid; grid-template-columns: 1fr 470px; gap: 48px; padding: 64px 64px 56px 72px; overflow: hidden; }
+  .left { display: grid; align-content: space-between; }
+  .logo { height: 56px; width: auto; }
+  h1 { font-size: 72px; line-height: 1.04; letter-spacing: -0.03em; font-weight: 700; }
+  h1 span { color: var(--teal); }
+  .sub { font-size: 24px; line-height: 1.4; color: var(--slate); margin-top: 22px; }
+  .who { font-size: 19px; font-weight: 600; color: var(--teal-700); }
+  .card { align-self: center; display: grid; gap: 14px; padding: 26px; border-radius: 22px; background: #fff; border: 1px solid var(--line); box-shadow: 0 30px 60px -36px rgba(11,31,51,.55); }
+  .firm { font-size: 16px; color: var(--slate); }
+  h2 { font-size: 24px; letter-spacing: -0.02em; }
+  .drop { padding: 14px; border: 2px dashed #B8C1CB; border-radius: 14px; text-align: center; font-weight: 700; font-size: 18px; color: var(--teal); }
+  .label { font-size: 13px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--slate); }
+  .row { display: flex; justify-content: space-between; align-items: center; gap: 10px; font-size: 18px; }
+  .st { font-weight: 700; font-size: 14px; border-radius: 999px; padding: 3px 11px; color: var(--check); background: #FCEBEB; }
+  .ready { display: flex; justify-content: space-between; gap: 10px; padding: 10px 14px; border-radius: 12px; background: var(--teal-50); font-size: 16px; }
+  .ready b { color: var(--teal-700); }
+</style>
+</head>
+<body>
+  <div class="left">
+    <img class="logo" src="wordmark.svg" alt="Clerkbox">
+    <div>
+      <h1>Drop the pile.<br><span>Share the vault.</span></h1>
+      <p class="sub">Records and folders from a client's pile, a checklist of what's missing, and one link your client can upload to.</p>
+    </div>
+    <p class="who">For tax and bookkeeping practices of 1 to 10 people</p>
+  </div>
+  <div class="card">
+    <p class="firm">Shared by Fernhill Tax &amp; Bookkeeping</p>
+    <h2>Ortiz Design Studio LLC · 2025</h2>
+    <p class="drop">Upload files</p>
+    <p class="label">Still missing</p>
+    <p class="row"><span>1099-INT from your bank</span><span class="st">Missing</span></p>
+    <p class="row"><span>Photo ID</span><span class="st">Missing</span></p>
+    <p class="label">Ready for you</p>
+    <p class="ready"><span>Engagement letter 2025.pdf</span><b>Download</b></p>
+  </div>
+</body>
+</html>

@@ -1,8 +1,12 @@
 # Clerkbox
 
-**Drop the pile. Get client-ready folders.**
+**Drop the pile. Share the vault.**
 
-Clerkbox turns a client's year-end pile of documents (PDFs, phone photos of receipts, spreadsheets) into client-ready folders for tax preparers and small bookkeeping and tax practices (1 to 10 people) in the US, UK, Canada and Australia. Your rules run first and the AI (Jev) second. Every document shows where it went, why, and how sure Clerkbox is. Anything it is unsure about waits in **To check**. A move you make sticks, and one rule both files new uploads and searches what is already filed.
+Clerkbox is a smart vault for 1–10 person tax and bookkeeping practices in the US, UK, Canada and Australia. Upload a client's dump of PDFs and phone photos. Clerkbox files them into structured records and folders you can share like Google Drive, so clients can upload, see what's still missing, and download what's ready.
+
+- **Organize.** Your rules run first, the AI (Jev, a cloud API) second. Each document becomes a record: type, tax year or period, payer or issuer, key amount and date, account last-4, the client's file name and a suggested name (`2025_W2_LakeviewCreativeAgency.pdf`), its folder, why it went there, and how sure Clerkbox is. Client → tax year → eight folders. Overrides stick, and one rule both files and searches.
+- **Checklist.** A request list per client, compared with what has arrived: Received, Needs review, Missing.
+- **Share.** One revocable link per client, no client account. The client uploads, sees the same checklist (labels and status only), and downloads files you marked ready.
 
 This repository holds three things:
 
@@ -30,6 +34,7 @@ The first run copies `.env.example` to `.env`, builds the images (a few minutes,
   App             http://localhost:8080/
   Demo pile       http://localhost:8080/#/ortiz/inbox   Ortiz Design Studio's 13 unsorted files (US)
   To check        http://localhost:8080/#/ortiz/review   the review queue, after a sort
+  Checklist       http://localhost:8080/#/ortiz/checklist   what Ortiz still owes you; Share with client is top right
   Rules           http://localhost:8080/#/rules   write a rule and see what it would match before saving
   Pitch deck      http://localhost:8080/pitch/   arrow keys move, N shows speaker notes
   Landing page    http://localhost:8080/landing/   early-access sign-up; emails go to the signups table
@@ -79,8 +84,11 @@ The demo practice is **Fernhill Tax & Bookkeeping** (fictional). Its clients:
 4. Move the Adobe invoice to **Expenses**. Clerkbox offers **Always file Adobe in Expenses?** for this client or every client. One click makes it a rule, and it can be undone right there.
 5. Open **Rules**. Start a rule (for example *text contains "mileage" → Expenses*) and the preview lists every file it matches across clients before you save, and how many it would move. Files you moved by hand are never overwritten.
 6. Search **Adobe** (press **/** to jump to the box). Filter the results by folder, by how they were filed, or to files still to check. Matches in other clients are listed underneath.
-7. Open **Bramble & Rye** to see GBP amounts and UK dates, or **Saltwater Physio** for AUD.
-8. **Reset the demo pile** (under the folders) runs it again without a restart.
+7. Open any filed document: the **Record** panel shows its type, period, payer, amount and account last-4, and the client's file name beside Clerkbox's suggested name. **Use suggested name** or **Edit name** keeps it; the original stays.
+8. Open **Checklist** in the sidebar: 9 items for Ortiz, with the **1099-INT** and **Photo ID** missing and the phone-photo receipt and mileage log waiting for review.
+9. Press **Share with client** → **Make a link** → **Open as your client**. The client page (`#/share/<token>`) shows the checklist, an upload box that drops files into Ortiz's inbox, and **Ready for you** with the firm's engagement letter. Toggle **Ready for Ortiz** on any filed document to offer it there. **Turn off** the link and the page stops opening.
+10. Open **Bramble & Rye** to see GBP amounts and UK dates, or **Saltwater Physio** for AUD.
+11. **Reset the demo pile** (under the folders) runs it again without a restart.
 
 ## What the app does
 
@@ -92,6 +100,9 @@ The demo practice is **Fernhill Tax & Bookkeeping** (fictional). Its clients:
 - **Overrides that stick.** Change a folder and the file moves at once, with Undo (or Ctrl+Z). **History** lists every hand change with **Put back**. Re-running rules never overwrites a hand move, and says which files it left alone.
 - **Rules.** On the vendor, the file name or the text (`contains`, or a regular expression). Higher priority wins. A rule hit files the document and the AI is not called. The rules builder shows a **live preview** of matches and what it would move before you save. Any rule can sit in the sidebar under **Files by rule**: the same rule files and searches.
 - **Search.** Every word must appear in the file name, vendor, folder or text; a typo falls back to close matches and says so. Filter results by folder, method or to-check. Matches in other clients are listed with their amounts.
+- **Records and names.** Every document gets a record (`backend/src/records.rs`): type (W-2, 1099-NEC/MISC/INT, P60, P45, T4, T4A, PAYG summary, bank statement, payroll register, receipt, invoice, mileage log, engagement letter, photo ID…), period (2025, 2024-25, 2025-12, 2025-11-02), payer or issuer, account last-4, and a suggested name. The firm can keep the suggestion or type its own; the stored file and the client's name are untouched.
+- **Checklist.** Each client has a request list (seeded from `samples/manifest.json`). An item is **Missing** until a document of its type arrives, **Needs review** while any match is in the inbox or flagged, and **Received** after that.
+- **Client share.** **Share with client** makes a link with a random 64-character token (244 random bits); only its SHA-256 is stored, so the link is shown once. Anyone with the link sees that client's checklist (labels and status only), files the firm marked ready, and an upload box; uploads land in the client's inbox marked as sent by the client. A wrong or turned-off link answers "not found". There are no accounts yet, so run the app only where you trust the network.
 - **Global.** Each client has a country (US, UK, CA, AU). Amounts show in the document's currency ($, £, CA$, A$); a bare "$" takes the client's currency. Dates read day-first for UK and Australian clients (`05/04/2025` is 5 April) and display in that country's style. Tax years show as 2025 or 2024–25.
 - **Accessible.** Keyboard reachable throughout, visible focus, live regions for sort progress and rule previews, reduced-motion respected, and the layout works down to phone width.
 
@@ -100,7 +111,7 @@ The demo practice is **Fernhill Tax & Bookkeeping** (fictional). Its clients:
 A static site published to GitHub Pages by `.github/workflows/pages.yml` on every push to `main` that touches `site/`. The workflow builds `site/` and uploads **only `site/dist`**, so the app, the pitch and the rest of the repository are never published. The repository stays private.
 
 - **Landing page** with how it works, pricing, FAQ and an early-access email form.
-- **In-browser demo** with no sign-up: Ortiz Design Studio's pile from precomputed JSON (`site/data/demo.json`), **Sort the pile** animates each file into its folder with reason and confidence, add a rule and watch it override the AI and filter search.
+- **In-browser demo** with no sign-up: Ortiz Design Studio's pile from precomputed JSON (`site/data/demo.json`). **Sort the pile** animates each file into its folder with reason and confidence; add a rule and watch it override the AI and filter search; then see the records, the checklist (1099-INT and Photo ID missing) and **Share with client**, a clearly labelled mock of the client's view with upload, checklist, a ready engagement letter and revoke.
 - **Pricing:** Season Pass $79 one-time (60 days), Solo $19/mo, Practice $49/mo, Firm $129/mo. Every checkout button opens a modal that says checkout isn't live yet and offers early access. No card fields.
 
 Run it locally: `cd site && npm ci && npm run serve` (then http://localhost:8080/). More in [site/README.md](site/README.md).
@@ -114,12 +125,13 @@ Clicks and signups are counted with the free [Abacus](https://abacus.jasoncamero
 | `checkout-season-pass`, `checkout-solo`, `checkout-practice`, `checkout-firm` | Each "Get started" click on that plan |
 | `demo-start` | The first "Sort the pile" press per demo page load |
 | `demo-rule-added` | Each rule added in the demo |
+| `demo-share-open` | Each time the demo's "Share with client" panel opens |
 | `waitlist-signup` | Each valid early-access submit (both forms) |
 
 Open https://0xruangsak.github.io/financial-document-sorter/stats.html (unlinked, `noindex`), or read a key directly; reading never increments it:
 
 ```bash
-for k in checkout-season-pass checkout-solo checkout-practice checkout-firm demo-start demo-rule-added waitlist-signup; do printf '%-22s ' "$k"; curl -s "https://abacus.jasoncameron.dev/get/clerkbox-site/$k"; echo; done
+for k in checkout-season-pass checkout-solo checkout-practice checkout-firm demo-start demo-rule-added demo-share-open waitlist-signup; do printf '%-22s ' "$k"; curl -s "https://abacus.jasoncameron.dev/get/clerkbox-site/$k"; echo; done
 ```
 
 `{"error":"Key not found"}` means 0. Keys expire after six months without a hit, and anyone can hit them, so treat the numbers as a rough signal. Visits from `localhost` are not counted unless the URL has `?count`.
@@ -141,6 +153,8 @@ GitHub Pages  ←  .github/workflows/pages.yml  ←  site/ (static, built with T
 ```
 
 A file is **waiting** (`folder_slug = 'inbox'`, classifier `pending`) after an upload or on first boot, and **filed** after a sort or a manual move. `POST /api/clients/:id/sort` streams each filed document. A sort claims each file before classifying it, so two sorts never file the same document twice, and a crash hands claimed files back to the inbox on the next boot. `POST /api/rules/preview` answers the rules builder's live preview without saving anything.
+
+The vault endpoints: `GET /api/clients/:id/checklist`, `GET|POST /api/clients/:id/shares`, `DELETE /api/shares/:id` (revoke), `PATCH /api/documents/:id/name` and `/ready`, and the client-facing `GET /api/share/:token`, `GET /api/share/:token/files/:id` (ready files only) and `POST /api/share/:token/upload`. Tables are in migration `007_vault.sql` (`checklist_items`, `client_shares`, and `display_name` and `ready_for_client` on documents); earlier migrations are never edited.
 
 Classification, in order:
 
@@ -169,12 +183,12 @@ The seed path never calls Jev, so a cold start does not depend on the network.
 |---|---|
 | `backend/` | Rust crate `clerkbox-api`: HTTP API, classifier, rules, extraction, tests. Migrations in `backend/migrations`, applied on boot. |
 | `frontend/` | Vite, React 19, Tailwind v4, Astryx. Theme in `frontend/themes/clerkbox/`. |
-| `samples/` | Generated English sample documents and `manifest.json` (clients with country, the sorted library, the seeded rules, the Ortiz pile). Regenerate with `python3 scripts/generate_samples.py`. |
+| `samples/` | Generated English sample documents and `manifest.json` (clients with country and checklist, the sorted library, the seeded rules, the Ortiz pile, and `firm/`, the engagement letter the firm shares back). Regenerate with `python3 scripts/generate_samples.py`. |
 | `site/` | Public website and in-browser demo (GitHub Pages). |
 | `pitch/` | The Clerkbox pitch deck, served at `/pitch/`. Arrow keys move, N shows notes, F full screen, print for a PDF. |
 | `landing/` | Early-access page served at `/landing/`. Emails go to `POST /api/signups` and the `signups` table; read them with `docker compose exec db psql -U clerkbox -c "select email, source, plan, created_at from signups"` while `make up` runs (Ctrl+C deletes the database, so copy them out first). |
 | `brand/` | Logo, wordmark, favicon, colours, type, tone of voice. |
-| `docs/` | UX research, competitor notes, market research. |
+| `docs/` | Smart-vault positioning (`smart-vault.md`), UX research, competitor notes, market research. |
 | `scripts/up.sh` | What `make up` runs. |
 
 ## Tests

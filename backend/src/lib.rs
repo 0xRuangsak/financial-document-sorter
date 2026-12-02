@@ -5,6 +5,7 @@ pub mod decide;
 pub mod extract;
 pub mod ingest;
 pub mod jev;
+pub mod records;
 pub mod keywords;
 pub mod rules;
 pub mod taxonomy;

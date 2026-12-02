@@ -935,6 +935,38 @@ def make_retainer(path: Path):
     p.save()
 
 
+def make_engagement_letter(path: Path):
+    """What the firm hands back: shared with the client as 'Ready for you'."""
+    p = Page(path, letter, title="Engagement letter 2025 - Fernhill Tax & Bookkeeping")
+    accent = HexColor("#0F766E")
+    p.fill(0, 0, p.w, 6, accent)
+    letterhead(p, "Fernhill Tax & Bookkeeping", ["Dana Whitfield, Priya Natarajan, Tom Okafor", "hello@fernhill-tax.example"], accent, mark="FT")
+    p.right(p.w - 48, 60, "Engagement letter", size=18, bold=True, color=accent)
+    p.text(48, 140, "Ortiz Design Studio LLC - tax year 2025", size=13, bold=True)
+    p.text(48, 156, "Prepared for Maya Ortiz, 1906 E Cesar Chavez St, Austin, TX 78702", size=9.5, color=GREY)
+    body = [
+        "Dear Maya,",
+        "",
+        "Thank you for choosing Fernhill Tax & Bookkeeping. This letter sets out what we will do for the",
+        "2025 tax year and what we need from you.",
+        "",
+        "We will: organize the documents you send into your client vault; prepare your 2025 federal",
+        "return with Schedule C for Ortiz Design Studio LLC; and review your Q4 payroll filings.",
+        "",
+        "You will: send every tax form you receive, including any 1099-INT from your bank, and a copy",
+        "of a photo ID. Your checklist in the shared vault shows what is still missing.",
+        "",
+        "Our fee for this engagement is $1,450.00, due when the return is ready to file.",
+        "",
+        "Please sign and return a copy, or reply to confirm.",
+        "",
+        "Dana Whitfield, Fernhill Tax & Bookkeeping        Date: January 12, 2026",
+    ]
+    for i, line in enumerate(body):
+        p.text(48, 190 + i * 15, line, size=10)
+    p.save()
+
+
 # ---------------------------------------------------------------- UK/CA/AU forms
 
 
@@ -1348,7 +1380,7 @@ def make_mileage_log(path: Path):
 
 
 def main() -> None:
-    for old in [INBOX, LIBRARY, ROOT / "piles"]:
+    for old in [INBOX, LIBRARY, ROOT / "piles", ROOT / "firm"]:
         if old.exists():
             shutil.rmtree(old)
     INBOX.mkdir(parents=True)
@@ -1370,6 +1402,10 @@ def main() -> None:
         "Hi! Here's everything I could find. The coffee one was a client meeting.\n\nThanks,\nMaya\n",
         encoding="utf-8",
     )
+
+    # What the firm prepared for Ortiz: shared with the client as ready.
+    (ROOT / "firm").mkdir(parents=True)
+    make_engagement_letter(ROOT / "firm" / "Engagement letter 2025 - Fernhill Tax & Bookkeeping.pdf")
 
     # Bramble & Rye Bakery Ltd (UK, tax year 2024-25).
     b = LIBRARY / "bramble"

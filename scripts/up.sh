@@ -116,6 +116,7 @@ cat <<EOF
   App             ${BLUE}${BASE}/${RESET}
   Demo pile       ${BLUE}${BASE}/#/ortiz/inbox${RESET}   ${DIM}Ortiz Design Studio's 13 unsorted files (US)${RESET}
   To check        ${BLUE}${BASE}/#/ortiz/review${RESET}   ${DIM}the review queue, after a sort${RESET}
+  Checklist       ${BLUE}${BASE}/#/ortiz/checklist${RESET}   ${DIM}what Ortiz still owes you; Share with client is top right${RESET}
   Rules           ${BLUE}${BASE}/#/rules${RESET}   ${DIM}write a rule and see what it would match before saving${RESET}
   Pitch deck      ${BLUE}${BASE}/pitch/${RESET}   ${DIM}arrow keys move, N shows speaker notes${RESET}
   Landing page    ${BLUE}${BASE}/landing/${RESET}   ${DIM}early-access sign-up; emails go to the signups table${RESET}

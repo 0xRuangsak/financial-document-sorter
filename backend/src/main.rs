@@ -25,7 +25,10 @@ use clerkbox_api::extract::{self, DocText};
 use clerkbox_api::ingest::{self, is_image};
 use clerkbox_api::jev::JevClient;
 use clerkbox_api::rules::{self, Rule, RuleField, RuleOp};
+use clerkbox_api::records::{self, Record};
 use clerkbox_api::taxonomy::{self, FOLDERS};
+
+mod vault;
 
 const MAX_FILE_BYTES: usize = 12 * 1024 * 1024;
 const MAX_FILES: usize = 25;
@@ -133,6 +136,8 @@ struct DocumentRow {
     sorted_at: Option<DateTime<Utc>>,
     previous: Option<Value>,
     currency: Option<String>,
+    display_name: Option<String>,
+    ready_for_client: bool,
 }
 
 #[derive(Debug, sqlx::FromRow)]
@@ -196,6 +201,13 @@ struct DocumentDto {
     sorted_at: Option<DateTime<Utc>>,
     /// What Clerkbox decided before a preparer moved it, if they did.
     previous: Option<Value>,
+    /// The name the firm chose to keep, if any. `record.suggestedName` is
+    /// Clerkbox's suggestion.
+    display_name: Option<String>,
+    /// Shown to the client as "Ready for you" on a share.
+    ready_for_client: bool,
+    /// The document as a structured record: type, period, payer, account.
+    record: Record,
 }
 
 #[derive(Serialize)]
@@ -268,6 +280,10 @@ struct Manifest {
     /// More than one client can have a pile; `pile` is the older single form.
     #[serde(default)]
     piles: Vec<PileConfig>,
+    /// Files the firm prepared for a client (an engagement letter), filed in
+    /// Other and marked ready for the client's share.
+    #[serde(default)]
+    prepared: Vec<ManifestFile>,
 }
 
 impl Manifest {
@@ -288,6 +304,16 @@ struct ManifestClient {
     tax_year: i32,
     #[serde(default = "default_country")]
     country: String,
+    /// What the firm asks this client for: the client's request list.
+    #[serde(default)]
+    checklist: Vec<ManifestChecklistItem>,
+}
+
+#[derive(Deserialize)]
+struct ManifestChecklistItem {
+    label: String,
+    #[serde(rename = "type")]
+    doc_type: String,
 }
 
 fn default_country() -> String {
@@ -405,6 +431,14 @@ async fn main() {
         .route("/api/documents/:id/file", get(download))
         .route("/api/documents/:id/text", get(document_text))
         .route("/api/documents/:id/decision", axum::routing::put(restore_decision))
+        .route("/api/documents/:id/name", axum::routing::patch(vault::rename_document))
+        .route("/api/documents/:id/ready", axum::routing::patch(vault::set_ready))
+        .route("/api/clients/:id/checklist", get(vault::client_checklist))
+        .route("/api/clients/:id/shares", get(vault::list_shares).post(vault::create_share))
+        .route("/api/shares/:id", axum::routing::delete(vault::revoke_share))
+        .route("/api/share/:token", get(vault::share_view))
+        .route("/api/share/:token/files/:id", get(vault::share_download))
+        .route("/api/share/:token/upload", post(vault::share_upload))
         .layer(DefaultBodyLimit::max(40 * 1024 * 1024))
         .layer(CorsLayer::permissive())
         .layer(TraceLayer::new_for_http())
@@ -780,9 +814,20 @@ async fn list_documents(
 async fn upload(
     State(state): State<AppState>,
     Path(client_id): Path<Uuid>,
-    mut multipart: Multipart,
+    multipart: Multipart,
 ) -> Result<Json<Value>, AppError> {
     ensure_client(&state.db, client_id).await?;
+    Ok(Json(receive_files(&state, client_id, multipart, "upload").await?))
+}
+
+/// Check and store each uploaded file in the client's inbox. Shared by the
+/// firm's upload and the client's share page (origin "client-share").
+async fn receive_files(
+    state: &AppState,
+    client_id: Uuid,
+    mut multipart: Multipart,
+    origin: &str,
+) -> Result<Value, AppError> {
     let mut added = Vec::new();
     let mut duplicates = Vec::new();
     let mut rejected = Vec::new();
@@ -864,7 +909,7 @@ async fn upload(
         .bind(client_id)
         .fetch_optional(&state.db)
         .await?;
-        let dto = store_pending(&state, client_id, &filename, &bytes, "upload").await?;
+        let dto = store_pending(state, client_id, &filename, &bytes, origin).await?;
         if let Some((client_name, their_name)) = elsewhere {
             also_in.push(json!({ "id": dto.id, "filename": filename, "clientName": client_name, "theirFilename": their_name }));
         }
@@ -874,12 +919,12 @@ async fn upload(
     if added.is_empty() && duplicates.is_empty() && rejected.is_empty() {
         return Err(AppError::BadRequest("Choose one or more files to add".into()));
     }
-    Ok(Json(json!({
+    Ok(json!({
         "added": added,
         "duplicates": duplicates,
         "rejected": rejected,
         "alsoIn": also_in,
-    })))
+    }))
 }
 
 #[derive(Deserialize)]
@@ -1430,22 +1475,35 @@ async fn download(
     .fetch_optional(&state.db)
     .await?
     .ok_or(AppError::NotFound)?;
-    let bytes = tokio::fs::read(&row.0).await.map_err(|_| AppError::NotFound)?;
-    // Only types a browser shows without running anything open in the tab.
-    // Everything else (HTML, SVG, scripts, office files) downloads, and the
-    // sandbox policy stops any script in it if a browser renders it anyway.
-    let inline = ingest::safe_inline(&row.1);
+    serve_file(&row.0, &row.1, None).await
+}
+
+/// Send a stored file. Only types a browser shows without running anything
+/// open in the tab; everything else (HTML, SVG, scripts, office files)
+/// downloads, and the sandbox policy stops any script if a browser renders
+/// it anyway. `name` sets the file name the browser saves it under.
+async fn serve_file(storage_path: &str, mime: &str, name: Option<&str>) -> Result<Response, AppError> {
+    let bytes = tokio::fs::read(storage_path).await.map_err(|_| AppError::NotFound)?;
+    let inline = ingest::safe_inline(mime) && name.is_none();
     let mut response = bytes.into_response();
     let headers = response.headers_mut();
-    let content_type = if inline { row.1.as_str() } else { "application/octet-stream" };
+    let content_type = if ingest::safe_inline(mime) { mime } else { "application/octet-stream" };
     headers.insert(
         header::CONTENT_TYPE,
         header::HeaderValue::from_str(content_type)
             .unwrap_or(header::HeaderValue::from_static("application/octet-stream")),
     );
+    let disposition = match name {
+        Some(name) => {
+            let safe: String = name.chars().filter(|c| c.is_ascii_graphic() || *c == ' ').filter(|c| *c != '"' && *c != '\\').collect();
+            format!("attachment; filename=\"{safe}\"")
+        }
+        None if inline => "inline".into(),
+        None => "attachment".into(),
+    };
     headers.insert(
         header::CONTENT_DISPOSITION,
-        header::HeaderValue::from_static(if inline { "inline" } else { "attachment" }),
+        header::HeaderValue::from_str(&disposition).unwrap_or(header::HeaderValue::from_static("attachment")),
     );
     headers.insert(header::X_CONTENT_TYPE_OPTIONS, header::HeaderValue::from_static("nosniff"));
     if !inline {
@@ -1723,6 +1781,15 @@ async fn seed_if_empty(state: &AppState) -> Result<(), AppError> {
         .bind(&client.country)
         .fetch_one(&state.db)
         .await?;
+        for (position, item) in client.checklist.iter().enumerate() {
+            sqlx::query("INSERT INTO checklist_items (client_id, label, doc_type, position) VALUES ($1, $2, $3, $4)")
+                .bind(id)
+                .bind(&item.label)
+                .bind(&item.doc_type)
+                .bind(position as i32)
+                .execute(&state.db)
+                .await?;
+        }
         ids.insert(client.code.clone(), id);
     }
     for rule in &manifest.rules {
@@ -1769,6 +1836,25 @@ async fn seed_if_empty(state: &AppState) -> Result<(), AppError> {
         // depend on the network. Sorting the inbox is the live call.
         store_classified(state, client_id, &filename, &bytes, "seed", &loaded, false).await?;
     }
+    for file in &manifest.prepared {
+        let client_id = *ids
+            .get(&file.client)
+            .ok_or_else(|| AppError::BadRequest(format!("Unknown client {}", file.client)))?;
+        let path = state.samples_dir.join(&file.file);
+        let bytes = tokio::fs::read(&path).await.map_err(|_| {
+            AppError::BadRequest(format!("Missing sample {}", path.display()))
+        })?;
+        let filename = clean_filename(&file.file);
+        let dto = store_pending(state, client_id, &filename, &bytes, "firm").await?;
+        sqlx::query(
+            "UPDATE documents SET folder_slug = 'other', classifier = 'manual', confidence = 1, needs_review = false,
+                    detail = 'Prepared by your firm for the client', ready_for_client = true, sorted_at = now()
+             WHERE id = $1",
+        )
+        .bind(dto.id)
+        .execute(&state.db)
+        .await?;
+    }
     tracing::info!(clients = ids.len(), "seeded demo firm");
     Ok(())
 }
@@ -1814,7 +1900,7 @@ async fn recover_and_bootstrap(state: &AppState) -> Result<(), AppError> {
         else {
             continue;
         };
-        let existing = sqlx::query_scalar::<_, i64>("SELECT COUNT(*) FROM documents WHERE client_id = $1")
+        let existing = sqlx::query_scalar::<_, i64>("SELECT COUNT(*) FROM documents WHERE client_id = $1 AND origin <> 'firm'")
             .bind(client_id)
             .fetch_one(&state.db)
             .await?;
@@ -1935,7 +2021,22 @@ fn document_dto(row: &DocumentRow) -> DocumentDto {
         created_at: row.created_at,
         sorted_at: row.sorted_at,
         previous: row.previous.clone(),
+        display_name: row.display_name.clone(),
+        ready_for_client: row.ready_for_client,
+        record: record_of(row, None),
     }
+}
+
+/// The record view of a stored document. `tax_year` is the client's, when known.
+fn record_of(row: &DocumentRow, tax_year: Option<i32>) -> Record {
+    records::record(&records::Source {
+        filename: &row.filename,
+        text: &row.text_content,
+        vendor: row.vendor.as_deref(),
+        folder: &row.folder_slug,
+        doc_date: row.doc_date,
+        tax_year,
+    })
 }
 
 fn client_dto(row: ClientSummaryRow, piles: &[PileConfig]) -> ClientDto {

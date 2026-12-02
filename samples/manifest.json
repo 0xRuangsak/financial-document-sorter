@@ -5,28 +5,136 @@
       "name": "Ortiz Design Studio LLC",
       "preparer": "Dana",
       "taxYear": 2025,
-      "country": "US"
+      "country": "US",
+      "checklist": [
+        {
+          "label": "W-2 from each employer",
+          "type": "W-2"
+        },
+        {
+          "label": "1099-NEC from clients",
+          "type": "1099-NEC"
+        },
+        {
+          "label": "1099-MISC (rent and other income)",
+          "type": "1099-MISC"
+        },
+        {
+          "label": "1099-INT from your bank",
+          "type": "1099-INT"
+        },
+        {
+          "label": "December bank statement",
+          "type": "Bank statement"
+        },
+        {
+          "label": "Payroll register (Q4)",
+          "type": "Payroll register"
+        },
+        {
+          "label": "Business receipts",
+          "type": "Receipt"
+        },
+        {
+          "label": "Mileage log",
+          "type": "Mileage log"
+        },
+        {
+          "label": "Photo ID (driver's license or passport)",
+          "type": "Photo ID"
+        }
+      ]
     },
     {
       "code": "bramble",
       "name": "Bramble & Rye Bakery Ltd",
       "preparer": "Priya",
       "taxYear": 2025,
-      "country": "UK"
+      "country": "UK",
+      "checklist": [
+        {
+          "label": "P60 for each employee",
+          "type": "P60"
+        },
+        {
+          "label": "Bank statements to 5 April 2025",
+          "type": "Bank statement"
+        },
+        {
+          "label": "Supplier invoices",
+          "type": "Invoice"
+        },
+        {
+          "label": "Payroll summaries",
+          "type": "Payroll summary"
+        },
+        {
+          "label": "Business receipts",
+          "type": "Receipt"
+        },
+        {
+          "label": "P45 for anyone who left",
+          "type": "P45"
+        }
+      ]
     },
     {
       "code": "northpine",
       "name": "North Pine Plumbing Inc.",
       "preparer": "Tom",
       "taxYear": 2025,
-      "country": "CA"
+      "country": "CA",
+      "checklist": [
+        {
+          "label": "T4 slips",
+          "type": "T4"
+        },
+        {
+          "label": "Year-end credit union statement",
+          "type": "Bank statement"
+        },
+        {
+          "label": "Customer invoices",
+          "type": "Invoice"
+        },
+        {
+          "label": "Supplier receipts",
+          "type": "Receipt"
+        },
+        {
+          "label": "T4A slips",
+          "type": "T4A"
+        }
+      ]
     },
     {
       "code": "saltwater",
       "name": "Saltwater Physio Pty Ltd",
       "preparer": "Priya",
       "taxYear": 2025,
-      "country": "AU"
+      "country": "AU",
+      "checklist": [
+        {
+          "label": "PAYG payment summaries",
+          "type": "PAYG summary"
+        },
+        {
+          "label": "Bank statement to 30 June 2025",
+          "type": "Bank statement"
+        },
+        {
+          "label": "Invoices issued",
+          "type": "Invoice"
+        },
+        {
+          "label": "Supplies receipts",
+          "type": "Receipt"
+        },
+        {
+          "label": "Payroll summaries",
+          "type": "Payroll summary"
+        }
+      ]
     }
   ],
   "library": [
@@ -116,6 +224,12 @@
     {
       "client": "ortiz",
       "dir": "inbox"
+    }
+  ],
+  "prepared": [
+    {
+      "client": "ortiz",
+      "file": "firm/Engagement letter 2025 - Fernhill Tax & Bookkeeping.pdf"
     }
   ]
 }

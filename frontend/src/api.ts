@@ -67,6 +67,61 @@ export interface DocumentRow {
   createdAt: string;
   sortedAt: string | null;
   previous: PreviousDecision | null;
+  /** The name the firm chose to keep; null shows the original name. */
+  displayName: string | null;
+  /** Shown to the client under "Ready for you" on a share. */
+  readyForClient: boolean;
+  /** The document as a structured record. */
+  record: DocRecord;
+}
+
+export interface DocRecord {
+  /** "W-2", "1099-NEC", "Bank statement", "Receipt" … or null when unsure. */
+  docType: string | null;
+  /** "2025", "2024-25", "2025-12" or "2025-11-02". */
+  period: string | null;
+  accountLast4: string | null;
+  /** Vendor, employer, payer, bank or payroll provider. */
+  payer: string | null;
+  /** `2025_W2_LakeviewCreativeAgency.pdf` */
+  suggestedName: string;
+}
+
+export type ChecklistStatus = 'received' | 'needs_review' | 'missing';
+
+export interface ChecklistItem {
+  id: string;
+  label: string;
+  docType: string;
+  status: ChecklistStatus;
+  files: { id: string; filename: string; needsReview: boolean; filed: boolean }[];
+}
+
+export interface ChecklistCounts {
+  received: number;
+  needsReview: number;
+  missing: number;
+}
+
+export interface Share {
+  id: string;
+  createdAt: string;
+  revokedAt: string | null;
+  lastOpenedAt: string | null;
+  active: boolean;
+  /** Only in the answer that made the link. */
+  token?: string;
+  path?: string;
+}
+
+export interface SharedVault {
+  clientName: string;
+  firmName: string;
+  taxYear: number;
+  checklist: { label: string; status: ChecklistStatus }[];
+  counts: ChecklistCounts;
+  ready: { id: string; name: string; byteSize: number }[];
+  sentCount: number;
 }
 
 /** Where unsorted files wait. Not one of the work folders. */
@@ -298,4 +353,52 @@ export function previewRule(
   signal?: AbortSignal,
 ) {
   return api<RulePreview>('/api/rules/preview', { method: 'POST', body: JSON.stringify(input), signal });
+}
+
+export function getChecklist(clientId: string) {
+  return api<{ items: ChecklistItem[]; counts: ChecklistCounts }>(`/api/clients/${clientId}/checklist`);
+}
+
+/** Keep a name for the file (null goes back to the original). */
+export function renameDocument(id: string, displayName: string | null) {
+  return api<DocumentRow>(`/api/documents/${id}/name`, { method: 'PATCH', body: JSON.stringify({ displayName }) });
+}
+
+export function setReadyForClient(id: string, ready: boolean) {
+  return api<DocumentRow>(`/api/documents/${id}/ready`, { method: 'PATCH', body: JSON.stringify({ ready }) });
+}
+
+export function listShares(clientId: string) {
+  return api<{ shares: Share[] }>(`/api/clients/${clientId}/shares`);
+}
+
+export function createShare(clientId: string) {
+  return api<Share>(`/api/clients/${clientId}/shares`, { method: 'POST' });
+}
+
+export function revokeShare(id: string) {
+  return api<Share>(`/api/shares/${id}`, { method: 'DELETE' });
+}
+
+/** The client's view of a share. Throws for a wrong or revoked link. */
+export function getSharedVault(token: string) {
+  return api<SharedVault>(`/api/share/${encodeURIComponent(token)}`);
+}
+
+export function shareFileUrl(token: string, id: string) {
+  return `/api/share/${encodeURIComponent(token)}/files/${id}`;
+}
+
+export function uploadToShare(token: string, files: File[]) {
+  const body = new FormData();
+  for (const file of files) body.append('files', file);
+  return api<{ added: number; alreadySent: number; rejected: { filename: string; reason: string }[] }>(
+    `/api/share/${encodeURIComponent(token)}/upload`,
+    { method: 'POST', body },
+  );
+}
+
+/** The address a client opens: this app's origin plus the share's path. */
+export function shareLink(share: Pick<Share, 'path'>): string {
+  return share.path ? `${window.location.origin}${share.path}` : '';
 }
