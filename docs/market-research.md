@@ -1,13 +1,12 @@
 # Market research: year-end document sorting
 
-> **Correction, 1 December 2026 (later the same day).** Two claims below did not survive closer research. Sorting client uploads into folders is already a bundled feature in the US (Financial Cents AI File Routing on every plan; SurePrep, GruntWorx, StanfordTax, and TaxCaddy for 1040s), and Canopy's Smart Intake sorts "using global firm rules". So "None of the pages above offer a preparer-written rule" is wrong for Canopy. See [problem-solution-fit.md](problem-solution-fit.md) for the evidence, the Thai market, and the fit verdict. This note is kept as written for the price figures.
+> **Correction, 1 December 2026 (later the same day).** Two claims below did not survive closer research. Sorting client uploads into folders is already a bundled feature in the US (Financial Cents AI File Routing on every plan; SurePrep, GruntWorx, StanfordTax, and TaxCaddy for 1040s), and Canopy's Smart Intake sorts "using global firm rules". So "None of the pages above offer a preparer-written rule" is wrong for Canopy. Newer notes, including Sortio and the venture-backed AI tax-prep players, are in [competitors-2026.md](competitors-2026.md). This note is kept for the price figures.
 
 
-Checked 1 December 2026 for an internal Paypers pitch. Prices are what the linked pages published that day, in the currency the page used, and they move. This note does not estimate a market size.
+Checked 1 December 2026. Prices are what the linked pages published that day, in the currency the page used, and they move. This note does not estimate a market size.
 
-Paypers today is the LINE capture product at [paypers.ai](https://paypers.ai/): a freelancer or small business sends a slip in chat, Paypers reads it, and the file lands in the customer's own Google Drive. The public guide lists Free at 0 baht (8 documents a month), Lite at 189 baht a month (30 documents), Pro at 299, and Scale at 1,259 ([feature comparison](https://paypers.ai/guide/features/)). The homepage, the same day, published 32,965+ businesses, 1,611,296+ financial documents read, and 3,222,592+ minutes saved. Those are the site's figures, not a new claim.
 
-The firm on the other side of that relationship still gets a pile. Vault is for that pile. The products below are the ones a firm already gets pitched.
+A practice at year end still gets a pile from each client. Clerkbox is for that pile. The products below are the ones a practice already gets pitched.
 
 ## Capture tools (the document becomes a ledger line)
 
@@ -42,11 +41,11 @@ A firm that owns Karbon or TaxDome can store a PDF. It still has a person openin
 | [Docsumo](https://www.docsumo.com/pricing) | Document AI for operations teams | Free trial, 14 days, up to 1,000 pages, 10 users, pretrained models, field and table extraction. Business and Enterprise are custom quotes on page volume. Business adds auto-classification and splitting. | Classification is a paid step above the trial, quoted. | Analytics on Enterprise. |
 | [Rossum](https://rossum.ai/pricing/) | End-to-end document automation, aimed at AP | Starter from USD 18,000 / year: unlimited seats, ingestion, Aurora extraction, a validation screen, 12 months of archive and search, API. Business and above are quoted. One-year minimum on Starter. | Extraction plus a human validation screen. | A 12-month archive on Starter. The buyer is an accounts-payable team, not a 4-person tax firm. |
 
-## The gap Vault is for
+## The gap Clerkbox is for
 
 1. **The unit of work is wrong.** Capture tools meter pages and credits on the way into a ledger. The preparer's November is a pile that has to become eight folders before anyone codes a line. SmartRequestAI is the closest product move, and it is priced per return on top of a per-user document system.
 2. **The model is not allowed to lose.** None of the pages above offer a preparer-written rule ("vendor contains Staples → Expenses", "filename matches a W-2 → Tax Forms") that runs first and skips the model. Corrections are training data or a validation screen, not a rule the firm can also save as a search.
 3. **Search is an archive, not the same object as the rule.** Firms can store files. They cannot write "payroll register" once and have it both file the next document and find the ones already filed.
-4. **The price climbs away from the firm of three.** Rossum starts at eighteen thousand dollars. Veryfi's reported floor is five hundred a month before a small firm has volume. Dext's partner plan starts at ten clients and does not print the rate. Vault's slice is the sort desk, on the firm's laptop for this pitch, next to Paypers rather than instead of Xero.
+4. **The price climbs away from the firm of three.** Rossum starts at eighteen thousand dollars. Veryfi's reported floor is five hundred a month before a small firm has volume. Dext's partner plan starts at ten clients and does not print the rate. Clerkbox's slice is the sort desk, next to the ledger and the practice-management tool rather than instead of them.
 
-What Vault does not do, and should not pretend to do in the room: publish to a ledger, chase clients for missing documents, e-sign, or replace Karbon. Those are real products with real prices. The opening is the hour before any of them are useful, when the pile is still a pile.
+What Clerkbox does not do, and should not pretend to do in the room: publish to a ledger, chase clients for missing documents, e-sign, or replace Karbon. Those are real products with real prices. The opening is the hour before any of them are useful, when the pile is still a pile.

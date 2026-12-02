@@ -1,0 +1,314 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Clerkbox — Drop the pile. Get client-ready folders.</title>
+  <meta name="description" content="Clerkbox sorts a client's year-end pile of PDFs and phone photos into eight standard folders. Your rules first, AI second, and a reason and confidence score on every document.">
+  <link rel="canonical" href="https://0xruangsak.github.io/financial-document-sorter/">
+  <link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+  <meta name="theme-color" content="#0F766E">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Clerkbox">
+  <meta property="og:title" content="Clerkbox — Drop the pile. Get client-ready folders.">
+  <meta property="og:description" content="Your rules and AI file a client's year-end documents into standard folders, and you see why each one went where.">
+  <meta property="og:url" content="https://0xruangsak.github.io/financial-document-sorter/">
+  <meta property="og:image" content="https://0xruangsak.github.io/financial-document-sorter/img/og-image.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="Clerkbox: a pile of client documents filed into folders, each with a reason and a confidence score.">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Clerkbox — Drop the pile. Get client-ready folders.">
+  <meta name="twitter:description" content="Your rules and AI file a client's year-end documents into standard folders, and you see why each one went where.">
+  <meta name="twitter:image" content="https://0xruangsak.github.io/financial-document-sorter/img/og-image.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600&display=swap">
+  <link rel="stylesheet" href="css/site.css">
+  <script type="module" src="js/main.js"></script>
+</head>
+<body>
+  <a href="#main" class="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded-lg focus:bg-white focus:px-4 focus:py-2 focus:shadow">Skip to content</a>
+
+  <header class="sticky top-0 z-40 border-b border-line bg-paper/90 backdrop-blur">
+    <div class="mx-auto flex h-16 max-w-6xl items-center justify-between gap-4 px-4 sm:px-6">
+      <a href="./" class="shrink-0" aria-label="Clerkbox home"><img src="img/wordmark.svg" alt="Clerkbox" width="112" height="32" class="h-8 w-auto"></a>
+      <nav aria-label="Main" class="hidden items-center gap-1 text-sm font-medium text-slate md:flex">
+        <a href="#how" class="rounded-lg px-3 py-2 hover:text-ink">How it works</a>
+        <a href="demo.html" class="rounded-lg px-3 py-2 hover:text-ink">Demo</a>
+        <a href="#pricing" class="rounded-lg px-3 py-2 hover:text-ink">Pricing</a>
+        <a href="#faq" class="rounded-lg px-3 py-2 hover:text-ink">FAQ</a>
+        <a href="demo.html" class="btn-primary ml-2">Try the demo</a>
+      </nav>
+      <button type="button" class="btn-secondary px-3 md:hidden" data-menu-toggle aria-expanded="false" aria-controls="mobile-menu">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+        <span>Menu</span>
+      </button>
+    </div>
+    <nav id="mobile-menu" aria-label="Main" class="border-t border-line bg-paper px-4 pb-4 md:hidden" hidden>
+      <a href="#how" class="block border-b border-line py-3 font-medium">How it works</a>
+      <a href="demo.html" class="block border-b border-line py-3 font-medium">Demo</a>
+      <a href="#pricing" class="block border-b border-line py-3 font-medium">Pricing</a>
+      <a href="#faq" class="block py-3 font-medium">FAQ</a>
+    </nav>
+  </header>
+
+  <main id="main">
+    <!-- Hero -->
+    <section class="mx-auto grid max-w-6xl items-center gap-12 px-4 pb-16 pt-12 sm:px-6 md:pt-20 lg:grid-cols-[1.05fr_1fr]">
+      <div>
+        <p class="eyebrow">For tax preparers and practices of 1–10 people</p>
+        <h1 class="mt-3 text-4xl font-bold leading-[1.08] sm:text-5xl lg:text-[3.4rem]">Drop the pile. Get client-ready folders.</h1>
+        <p class="mt-5 max-w-xl text-lg leading-relaxed text-slate">Upload a client's year-end dump of PDFs and phone photos. Your rules and AI file every document into standard folders, and you see why each one went where.</p>
+        <div class="mt-8 flex flex-wrap gap-3">
+          <a href="demo.html" class="btn-primary px-5 py-3 text-base">Try the demo</a>
+          <a href="#pricing" class="btn-secondary px-5 py-3 text-base">See pricing</a>
+        </div>
+        <p class="mt-4 text-sm text-slate">The demo runs in your browser with 13 sample files. No sign-up.</p>
+      </div>
+
+      <figure class="card overflow-hidden shadow-[0_20px_50px_-20px_rgba(11,31,51,.25)]" aria-label="Example: four documents from a client's pile, filed with reasons">
+        <div class="flex items-center justify-between border-b border-line bg-white px-4 py-3">
+          <div class="min-w-0">
+            <p class="truncate text-sm font-semibold">Ortiz Design Studio LLC</p>
+            <p class="text-xs text-slate">Tax year 2025 · 13 files sorted</p>
+          </div>
+          <span class="badge-check">4 to check</span>
+        </div>
+        <ul class="divide-y divide-line text-sm">
+          <li class="px-4 py-3">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <span class="truncate font-mono text-[13px]">W2_2025_Maya_Ortiz.pdf</span>
+              <span class="badge-sure">Sure 100%</span>
+            </div>
+            <p class="mt-1 text-xs text-slate"><span class="font-semibold text-ink">Tax Forms</span> · Filed by your rule “Tax forms by filename”: the name contains “W2”.</p>
+          </li>
+          <li class="px-4 py-3">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <span class="truncate font-mono text-[13px]">Staples receipt.pdf</span>
+              <span class="badge-sure">Sure 100%</span>
+            </div>
+            <p class="mt-1 text-xs text-slate"><span class="font-semibold text-ink">Expenses</span> · By your rule “Staples is always Expenses”. The AI would have said Receipts.</p>
+          </li>
+          <li class="px-4 py-3">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <span class="truncate font-mono text-[13px]">chase_stmt_dec2025.pdf</span>
+              <span class="badge-sure">Sure 94%</span>
+            </div>
+            <p class="mt-1 text-xs text-slate"><span class="font-semibold text-ink">Bank Statements</span> · AI: checking statement for Dec 1–31, 2025, with an ending balance.</p>
+          </li>
+          <li class="bg-check/[0.04] px-4 py-3">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <span class="truncate font-mono text-[13px]">IMG_4471.jpg</span>
+              <span class="badge-check">Check 58%</span>
+            </div>
+            <p class="mt-1 text-xs text-slate"><span class="font-semibold text-ink">To check</span> · Phone photo of a crumpled receipt; the total is faint.</p>
+          </li>
+        </ul>
+      </figure>
+    </section>
+
+    <!-- Benefits -->
+    <section aria-labelledby="benefits-title" class="border-y border-line bg-white">
+      <div class="mx-auto max-w-6xl px-4 py-16 sm:px-6">
+        <h2 id="benefits-title" class="sr-only">Why Clerkbox</h2>
+        <div class="grid gap-10 md:grid-cols-3">
+          <div>
+            <div class="flex h-10 w-10 items-center justify-center rounded-lg bg-teal-50 text-teal" aria-hidden="true">
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h16M4 12h10M4 18h6"/><path d="M17 15l2 2 4-4"/></svg>
+            </div>
+            <h3 class="mt-4 text-lg font-bold">Your rules beat the AI.</h3>
+            <p class="mt-2 leading-relaxed text-slate">Write “Staples is always Expenses” once. Your rules run first; the AI only files what no rule covers. When you move a document yourself, it stays moved.</p>
+          </div>
+          <div>
+            <div class="flex h-10 w-10 items-center justify-center rounded-lg bg-teal-50 text-teal" aria-hidden="true">
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
+            </div>
+            <h3 class="mt-4 text-lg font-bold">Nothing is silently misfiled.</h3>
+            <p class="mt-2 leading-relaxed text-slate">Every document shows where it went, a one-sentence reason and a confidence score: Sure, Likely or Check. Low-confidence files wait in a To check queue for you.</p>
+          </div>
+          <div>
+            <div class="flex h-10 w-10 items-center justify-center rounded-lg bg-teal-50 text-teal" aria-hidden="true">
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5L21 21"/></svg>
+            </div>
+            <h3 class="mt-4 text-lg font-bold">One rule files and searches.</h3>
+            <p class="mt-2 leading-relaxed text-slate">The rule that files new uploads is also a saved search. Click “vendor contains Adobe” and see every Adobe document across the client, already filed or not.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- How it works -->
+    <section id="how" aria-labelledby="how-title" class="mx-auto max-w-6xl scroll-mt-20 px-4 py-20 sm:px-6">
+      <p class="eyebrow">How it works</p>
+      <h2 id="how-title" class="mt-2 text-3xl font-bold sm:text-4xl">From one messy pile to eight clean folders</h2>
+      <ol class="mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <li class="card p-5">
+          <span class="flex h-8 w-8 items-center justify-center rounded-full bg-manila text-sm font-bold text-ink">1</span>
+          <h3 class="mt-4 font-bold">Drop</h3>
+          <p class="mt-1.5 text-sm leading-relaxed text-slate">Upload everything the client sent: PDFs, phone photos, spreadsheets, the note on top.</p>
+        </li>
+        <li class="card p-5">
+          <span class="flex h-8 w-8 items-center justify-center rounded-full bg-manila text-sm font-bold text-ink">2</span>
+          <h3 class="mt-4 font-bold">Sort</h3>
+          <p class="mt-1.5 text-sm leading-relaxed text-slate">Your rules file what they match. The AI files the rest into Income, Expenses, Payroll, Bank Statements, Tax Forms, Invoices, Receipts or Other.</p>
+        </li>
+        <li class="card p-5">
+          <span class="flex h-8 w-8 items-center justify-center rounded-full bg-manila text-sm font-bold text-ink">3</span>
+          <h3 class="mt-4 font-bold">Check the few it's unsure about</h3>
+          <p class="mt-1.5 text-sm leading-relaxed text-slate">Low-confidence files wait in To check with the reason. Keep them, move them, or make it a rule.</p>
+        </li>
+        <li class="card p-5">
+          <span class="flex h-8 w-8 items-center justify-center rounded-full bg-manila text-sm font-bold text-ink">4</span>
+          <h3 class="mt-4 font-bold">Hand over client-ready folders</h3>
+          <p class="mt-1.5 text-sm leading-relaxed text-slate">Every document sits in a standard folder with a note on why. Start the return from there.</p>
+        </li>
+      </ol>
+    </section>
+
+    <!-- Demo CTA -->
+    <section aria-labelledby="demo-cta-title" class="bg-ink text-white">
+      <div class="mx-auto flex max-w-6xl flex-col items-start gap-6 px-4 py-14 sm:px-6 md:flex-row md:items-center md:justify-between">
+        <div class="max-w-2xl">
+          <h2 id="demo-cta-title" class="text-2xl font-bold sm:text-3xl">Watch it sort a real-looking pile</h2>
+          <p class="mt-2 leading-relaxed text-white/75">13 files from a fictional client, Ortiz Design Studio LLC: a W-2, two 1099s, a bank statement, a crumpled receipt photo and more. Press sort, check the four it's unsure about, and add a rule of your own.</p>
+        </div>
+        <a href="demo.html" class="btn shrink-0 bg-teal-300 px-5 py-3 text-base text-ink hover:bg-white">Open the demo</a>
+      </div>
+    </section>
+
+    <!-- Pricing -->
+    <section id="pricing" aria-labelledby="pricing-title" class="mx-auto max-w-6xl scroll-mt-20 px-4 py-20 sm:px-6">
+      <p class="eyebrow">Pricing</p>
+      <h2 id="pricing-title" class="mt-2 text-3xl font-bold sm:text-4xl">Priced for a small practice</h2>
+      <p class="mt-3 max-w-2xl text-slate">Pay for one tax season, or month to month. Every plan has rules, AI filing, reasons and confidence on every document, and the To check queue.</p>
+      <div class="mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <article class="card relative flex flex-col border-2 border-manila p-6">
+          <p class="absolute -top-3 left-5 rounded-full bg-manila px-2.5 py-0.5 text-xs font-semibold text-ink">For this tax season</p>
+          <h3 class="text-lg font-bold">Season Pass</h3>
+          <p class="mt-3"><span class="tnum text-4xl font-bold">$79</span> <span class="text-sm text-slate">one-time</span></p>
+          <p class="mt-1 text-sm text-slate">60 days, no subscription</p>
+          <ul class="mt-5 flex-1 space-y-2 text-sm">
+            <li class="flex gap-2"><span class="text-teal" aria-hidden="true">✓</span>1 preparer</li>
+            <li class="flex gap-2"><span class="text-teal" aria-hidden="true">✓</span>Unlimited clients for 60 days</li>
+            <li class="flex gap-2"><span class="text-teal" aria-hidden="true">✓</span>Your own rules</li>
+          </ul>
+          <button type="button" class="btn-primary mt-6 w-full" data-checkout="season-pass">Get started</button>
+        </article>
+        <article class="card flex flex-col p-6">
+          <h3 class="text-lg font-bold">Solo</h3>
+          <p class="mt-3"><span class="tnum text-4xl font-bold">$19</span> <span class="text-sm text-slate">/month</span></p>
+          <p class="mt-1 text-sm text-slate">For one preparer, all year</p>
+          <ul class="mt-5 flex-1 space-y-2 text-sm">
+            <li class="flex gap-2"><span class="text-teal" aria-hidden="true">✓</span>1 user</li>
+            <li class="flex gap-2"><span class="text-teal" aria-hidden="true">✓</span>Your own rules</li>
+            <li class="flex gap-2"><span class="text-teal" aria-hidden="true">✓</span>Rules as saved searches</li>
+          </ul>
+          <button type="button" class="btn-secondary mt-6 w-full" data-checkout="solo">Get started</button>
+        </article>
+        <article class="card flex flex-col p-6">
+          <h3 class="text-lg font-bold">Practice</h3>
+          <p class="mt-3"><span class="tnum text-4xl font-bold">$49</span> <span class="text-sm text-slate">/month</span></p>
+          <p class="mt-1 text-sm text-slate">For a small team</p>
+          <ul class="mt-5 flex-1 space-y-2 text-sm">
+            <li class="flex gap-2"><span class="text-teal" aria-hidden="true">✓</span>Up to 5 users</li>
+            <li class="flex gap-2"><span class="text-teal" aria-hidden="true">✓</span>Shared rules across the practice</li>
+            <li class="flex gap-2"><span class="text-teal" aria-hidden="true">✓</span>Rules as saved searches</li>
+          </ul>
+          <button type="button" class="btn-secondary mt-6 w-full" data-checkout="practice">Get started</button>
+        </article>
+        <article class="card flex flex-col p-6">
+          <h3 class="text-lg font-bold">Firm</h3>
+          <p class="mt-3"><span class="tnum text-4xl font-bold">$129</span> <span class="text-sm text-slate">/month</span></p>
+          <p class="mt-1 text-sm text-slate">For a firm of up to 10</p>
+          <ul class="mt-5 flex-1 space-y-2 text-sm">
+            <li class="flex gap-2"><span class="text-teal" aria-hidden="true">✓</span>Up to 10 users</li>
+            <li class="flex gap-2"><span class="text-teal" aria-hidden="true">✓</span>Firm-wide rules</li>
+            <li class="flex gap-2"><span class="text-teal" aria-hidden="true">✓</span>Priority support</li>
+          </ul>
+          <button type="button" class="btn-secondary mt-6 w-full" data-checkout="firm">Get started</button>
+        </article>
+      </div>
+      <p class="mt-6 text-sm text-slate">Prices in US dollars. Checkout isn't live yet: “Get started” opens an early-access form. No card is asked for and nothing is charged.</p>
+    </section>
+
+    <!-- FAQ -->
+    <section id="faq" aria-labelledby="faq-title" class="border-t border-line bg-white">
+      <div class="mx-auto max-w-3xl scroll-mt-20 px-4 py-20 sm:px-6">
+        <p class="eyebrow">FAQ</p>
+        <h2 id="faq-title" class="mt-2 text-3xl font-bold sm:text-4xl">Questions preparers ask</h2>
+        <div class="mt-8 divide-y divide-line border-y border-line">
+          <details class="group py-4">
+            <summary class="flex cursor-pointer list-none items-center justify-between gap-4 font-semibold [&::-webkit-details-marker]:hidden">Who is Clerkbox for?<span class="text-teal transition-transform group-open:rotate-45" aria-hidden="true">+</span></summary>
+            <p class="mt-3 leading-relaxed text-slate">Tax preparers and small bookkeeping and tax practices, 1 to 10 people, in the US, UK, Canada and Australia. If clients hand you their whole year as one folder of PDFs and phone photos, it's for you.</p>
+          </details>
+          <details class="group py-4">
+            <summary class="flex cursor-pointer list-none items-center justify-between gap-4 font-semibold [&::-webkit-details-marker]:hidden">Which documents does it sort?<span class="text-teal transition-transform group-open:rotate-45" aria-hidden="true">+</span></summary>
+            <p class="mt-3 leading-relaxed text-slate">PDFs, phone photos of receipts, spreadsheets and plain notes. It knows each country's own forms: W-2 and 1099s, P60 and P45, T4, T4A and T5, PAYG income statements. Everything lands in one of eight folders: Income, Expenses, Payroll, Bank Statements, Tax Forms, Invoices (asks to be paid), Receipts (proof something was paid) and Other.</p>
+          </details>
+          <details class="group py-4">
+            <summary class="flex cursor-pointer list-none items-center justify-between gap-4 font-semibold [&::-webkit-details-marker]:hidden">What happens when the AI isn't sure?<span class="text-teal transition-transform group-open:rotate-45" aria-hidden="true">+</span></summary>
+            <p class="mt-3 leading-relaxed text-slate">The document goes to the To check queue with its reason, for example “phone photo, faint total”. Confidence always shows as a word and a number: Sure (90% and up), Likely (72–89%) or Check (under 72%). Nothing is filed quietly.</p>
+          </details>
+          <details class="group py-4">
+            <summary class="flex cursor-pointer list-none items-center justify-between gap-4 font-semibold [&::-webkit-details-marker]:hidden">Can I override where something went?<span class="text-teal transition-transform group-open:rotate-45" aria-hidden="true">+</span></summary>
+            <p class="mt-3 leading-relaxed text-slate">Yes. Move any document and the move sticks: neither a rule nor the AI will move it back. If it should always go that way, make it a rule; the same rule also works as a saved search.</p>
+          </details>
+          <details class="group py-4">
+            <summary class="flex cursor-pointer list-none items-center justify-between gap-4 font-semibold [&::-webkit-details-marker]:hidden">Does it prepare the return?<span class="text-teal transition-transform group-open:rotate-45" aria-hidden="true">+</span></summary>
+            <p class="mt-3 leading-relaxed text-slate">No. Clerkbox sorts and explains the client's documents so you can start the return from clean folders. The return stays your work.</p>
+          </details>
+          <details class="group py-4">
+            <summary class="flex cursor-pointer list-none items-center justify-between gap-4 font-semibold [&::-webkit-details-marker]:hidden">Is checkout live?<span class="text-teal transition-transform group-open:rotate-45" aria-hidden="true">+</span></summary>
+            <p class="mt-3 leading-relaxed text-slate">Not yet. We're opening soon. The “Get started” buttons open an early-access form instead of a checkout; no card is asked for and nothing is charged.</p>
+          </details>
+          <details class="group py-4">
+            <summary class="flex cursor-pointer list-none items-center justify-between gap-4 font-semibold [&::-webkit-details-marker]:hidden">What about my clients' data?<span class="text-teal transition-transform group-open:rotate-45" aria-hidden="true">+</span></summary>
+            <div class="mt-3 space-y-3 leading-relaxed text-slate">
+              <p>Clerkbox is an early product, and we'd rather say that plainly. We'll publish exactly where documents are stored, how they are processed and who can see them before checkout opens. Until then, please don't send us real client documents.</p>
+              <p>The demo on this site uses fictional sample files and runs in your browser; nothing you do in it is uploaded. This site counts a few anonymous clicks (demo starts, “Get started” buttons, sign-ups) with a public counter. It sets no cookies, and we only get your email if you type it in.</p>
+            </div>
+          </details>
+        </div>
+      </div>
+    </section>
+
+    <!-- Waitlist -->
+    <section id="early-access" aria-labelledby="waitlist-title" class="mx-auto max-w-6xl px-4 py-20 sm:px-6">
+      <div class="card grid gap-8 p-6 sm:p-10 md:grid-cols-[1fr_1.1fr] md:items-center">
+        <div>
+          <h2 id="waitlist-title" class="text-2xl font-bold sm:text-3xl">Get early access</h2>
+          <p class="mt-2 leading-relaxed text-slate">Leave your email and we'll tell you when checkout opens. One email when it's ready; no newsletter.</p>
+        </div>
+        <form data-waitlist data-source="landing-waitlist" novalidate>
+          <input type="hidden" name="tier" value="">
+          <div class="absolute -left-[9999px]" aria-hidden="true">
+            <label>Leave this empty <input type="text" name="_gotcha" tabindex="-1" autocomplete="off"></label>
+          </div>
+          <label for="waitlist-email" class="block text-sm font-medium">Work email</label>
+          <div class="mt-1.5 flex flex-col gap-2 sm:flex-row">
+            <input id="waitlist-email" name="email" type="email" autocomplete="email" required class="field" placeholder="you@yourpractice.com">
+            <button type="submit" class="btn-primary shrink-0">Get early access</button>
+          </div>
+          <p data-status role="status" aria-live="polite" hidden></p>
+        </form>
+      </div>
+    </section>
+  </main>
+
+  <footer class="border-t border-line">
+    <div class="mx-auto flex max-w-6xl flex-col gap-4 px-4 py-8 text-sm text-slate sm:flex-row sm:items-center sm:justify-between sm:px-6">
+      <div class="flex items-center gap-3">
+        <img src="img/mark.svg" alt="" width="24" height="24" class="h-6 w-6">
+        <span>© 2026 Clerkbox. An early product: checkout isn't live yet.</span>
+      </div>
+      <nav aria-label="Footer" class="flex gap-4">
+        <a href="demo.html" class="hover:text-ink">Demo</a>
+        <a href="#pricing" class="hover:text-ink">Pricing</a>
+        <a href="#faq" class="hover:text-ink">FAQ</a>
+        <a href="#early-access" class="hover:text-ink">Early access</a>
+      </nav>
+    </div>
+  </footer>
+</body>
+</html>

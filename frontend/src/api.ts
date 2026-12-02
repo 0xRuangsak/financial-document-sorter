@@ -4,6 +4,8 @@ export interface Client {
   name: string;
   preparer: string;
   taxYear: number;
+  /** US, UK, CA or AU: sets the currency and how dates read. */
+  country: Country;
   inboxCount: number;
   filedCount: number;
   reviewCount: number;
@@ -12,6 +14,9 @@ export interface Client {
   /** When a file of this client was last sorted or changed. */
   lastWorked: string | null;
 }
+
+export type Country = 'US' | 'UK' | 'CA' | 'AU';
+export type Currency = 'USD' | 'GBP' | 'CAD' | 'AUD';
 
 export interface Folder {
   slug: string;
@@ -22,7 +27,7 @@ export interface Folder {
   criteria: string;
 }
 
-/** What Faem decided before a preparer moved the file. */
+/** What Clerkbox decided before a preparer moved the file. */
 export interface PreviousDecision {
   folderSlug: string;
   classifier: string;
@@ -45,8 +50,8 @@ export interface DocumentRow {
   byteSize: number;
   vendor: string | null;
   amountCents: number | null;
-  /** "THB" when the document prices in baht, else "USD". */
-  currency: 'THB' | 'USD';
+  /** From a marker in the text (£, C$, A$ …), else the client's currency. */
+  currency: Currency;
   docDate: string | null;
   confidence: number;
   classifier: string;
@@ -180,7 +185,7 @@ export function restoreDocument(doc: DocumentRow) {
   });
 }
 
-/** Put a document back to a recorded decision, such as Faem's own before a hand move. */
+/** Put a document back to a recorded decision, such as Clerkbox's own before a hand move. */
 export function restoreDecision(id: string, decision: PreviousDecision) {
   return api<DocumentRow>(`/api/documents/${id}/decision`, {
     method: 'PUT',
@@ -261,17 +266,36 @@ export function fileUrl(id: string) {
   return `/api/documents/${id}/file`;
 }
 
-/** The words Faem read from a file, as plain text. */
+/** The words Clerkbox read from a file, as plain text. */
 export function textUrl(id: string) {
   return `/api/documents/${id}/text`;
 }
 
-const money = {
+const money: Record<Currency, Intl.NumberFormat> = {
   USD: new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' }),
-  THB: new Intl.NumberFormat('en-US', { style: 'currency', currency: 'THB', currencyDisplay: 'narrowSymbol' }),
+  GBP: new Intl.NumberFormat('en-GB', { style: 'currency', currency: 'GBP' }),
+  CAD: new Intl.NumberFormat('en-US', { style: 'currency', currency: 'CAD' }),
+  AUD: new Intl.NumberFormat('en-US', { style: 'currency', currency: 'AUD' }),
 };
 
-/** $86.40 or ฿1,070.00, in the document's own currency. */
-export function formatMoney(cents: number | null, currency: DocumentRow['currency'] = 'USD'): string | null {
+/** $86.40, £1,284.60, CA$212.40 or A$189.00: the document's own currency. */
+export function formatMoney(cents: number | null, currency: Currency = 'USD'): string | null {
   return cents == null ? null : (money[currency] ?? money.USD).format(cents / 100);
+}
+
+export interface RulePreview {
+  matched: number;
+  wouldMove: number;
+  keptByHand: number;
+  waiting: number;
+  error?: string;
+  documents: (DocumentRow & { effect: 'waiting' | 'already' | 'kept' | 'move' })[];
+}
+
+/** What a rule would match and move, before it is saved. */
+export function previewRule(
+  input: { clientId: string | null; field: string; operator: string; pattern: string; folderSlug: string },
+  signal?: AbortSignal,
+) {
+  return api<RulePreview>('/api/rules/preview', { method: 'POST', body: JSON.stringify(input), signal });
 }

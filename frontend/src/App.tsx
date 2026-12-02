@@ -40,7 +40,8 @@ import { DocumentDrawer, type RuleOffer } from './DocumentDrawer';
 import { DocumentTable } from './DocumentTable';
 import { FolderGrid } from './FolderGrid';
 import { Inbox, type SortRun } from './Inbox';
-import { plural } from './labels';
+import { countryName, plural, sortedBy, taxYearLabel } from './labels';
+import { Token } from '@astryxdesign/core/Token';
 import { formatRoute, parseRoute, useRoute, type View } from './route';
 import { RulesPage, type NewRule } from './RulesPage';
 import { CompactNav, Sidebar } from './Sidebar';
@@ -53,7 +54,7 @@ function defaultView(client: Client): View {
   return client.inboxCount > 0 || client.filedCount === 0 ? { kind: 'inbox' } : { kind: 'all' };
 }
 
-const LAST_PAGE = 'vault:last-page';
+const LAST_PAGE = 'clerkbox:last-page';
 
 function rememberPage(hash: string) {
   try {
@@ -226,7 +227,7 @@ export function App() {
   }
 
   return (
-    <VStack minHeight="100dvh" className="bg-surface">
+    <VStack minHeight="100dvh" className="bg-body">
       <Header
         tab={route.tab}
         aiOn={aiOn}
@@ -243,7 +244,7 @@ export function App() {
         {loadError && (
           <Banner
             status="error"
-            title="Faem cannot reach its API"
+            title="Clerkbox cannot reach its API"
             description={`${loadError} Check that the api container is running, then try again.`}
             endContent={<Button label="Try again" size="sm" onClick={() => void load()} />}
             collapsible={false}
@@ -301,7 +302,7 @@ export function App() {
               confirmDelete={(doc, run, note) =>
                 confirm.show({
                   title: `Delete ${client.name}'s copy of ${doc.filename}?`,
-                  description: note ?? 'The file is removed from Faem for good. The client still has their own copy.',
+                  description: note ?? 'The file is removed from Clerkbox for good. The client still has their own copy.',
                   actionLabel: 'Delete file',
                   onAction: async () => {
                     await run();
@@ -329,30 +330,25 @@ function Header({
   return (
     <header className="border-b border-border bg-surface">
       <HStack gap={6} vAlign="center" wrap="wrap" className="mx-auto max-w-screen-2xl px-4 py-3 md:px-8">
-        <HStack gap={3} vAlign="center">
-          <img src="/mark.svg" alt="" width={40} height={40} className="size-10 shrink-0" />
-          <VStack gap={0}>
-            <Text weight="bold" size="lg" display="block">
-              Faem
-            </Text>
-            <Text type="supporting" color="secondary" display="block">
-              Sorts your clients' documents into folders
-            </Text>
-          </VStack>
-        </HStack>
+        <a href="#/" className="shrink-0 rounded-md outline-offset-4 focus-visible:outline-2 focus-visible:outline-accent" aria-label="Clerkbox home">
+          <img src="/wordmark.svg" alt="Clerkbox" width={140} height={40} className="h-8 w-auto" />
+        </a>
         <TabList value={tab} onChange={(value) => onTab(value as 'documents' | 'rules')}>
-          <Tab value="documents" label="Documents" />
+          <Tab value="documents" label="Clients" />
           <Tab value="rules" label="Rules" />
         </TabList>
         {aiOn != null && (
-          <Text
-            type="supporting"
-            color="secondary"
-            className="ml-auto"
-            id="ai-status"
-          >
-            Northline Ledger{aiOn ? ' · AI sorting on' : ''}
-          </Text>
+          <HStack gap={3} vAlign="center" className="ml-auto" id="ai-status">
+            <Text type="supporting" color="secondary" className="hidden sm:inline">
+              Fernhill Tax &amp; Bookkeeping
+            </Text>
+            <Token
+              size="sm"
+              color={aiOn ? 'teal' : 'gray'}
+              label={aiOn ? 'Rules + AI' : 'Rules + keywords'}
+              description={aiOn ? 'Your rules run first; the AI files what no rule covers.' : 'AI is off. Your rules run first; keywords file the rest.'}
+            />
+          </HStack>
         )}
       </HStack>
     </header>
@@ -465,18 +461,18 @@ function DocumentsPage(props: PageProps) {
   // phone's back gesture) closes the panel instead of leaving the page.
   useEffect(() => {
     if (selected && !drawerEntry.current) {
-      window.history.pushState({ vaultFile: true }, '', window.location.href);
+      window.history.pushState({ clerkboxFile: true }, '', window.location.href);
       drawerEntry.current = true;
     } else if (!selected && drawerEntry.current) {
       drawerEntry.current = false;
-      if (window.history.state?.vaultFile) window.history.back();
+      if (window.history.state?.clerkboxFile) window.history.back();
     }
     // A note about a change belongs to the panel it was shown in.
     if (!selected) setNotice(null);
   }, [selected]);
   useEffect(() => {
     const onPop = () => {
-      if (drawerEntry.current && !window.history.state?.vaultFile) {
+      if (drawerEntry.current && !window.history.state?.clerkboxFile) {
         drawerEntry.current = false;
         closePanelRef.current();
       }
@@ -571,6 +567,21 @@ function DocumentsPage(props: PageProps) {
     if (arriving) onArrived();
   }, [arriving, onArrived]);
 
+  // "/" jumps to the search box from anywhere on the page.
+  useEffect(() => {
+    function onSlash(event: KeyboardEvent) {
+      if (event.key !== '/' || event.ctrlKey || event.metaKey || event.altKey) return;
+      const target = event.target as HTMLElement | null;
+      if (target?.closest('input, textarea, select, [contenteditable="true"]')) return;
+      const box = document.querySelector<HTMLInputElement>('input[type="search"]');
+      if (!box) return;
+      event.preventDefault();
+      box.focus();
+    }
+    window.addEventListener('keydown', onSlash);
+    return () => window.removeEventListener('keydown', onSlash);
+  }, []);
+
   // Ctrl+Z (or Cmd+Z) undoes the last keep or move, as long as no text box has focus.
   useEffect(() => {
     function onKey(event: KeyboardEvent) {
@@ -600,7 +611,32 @@ function DocumentsPage(props: PageProps) {
       : run && running
         ? run.snapshot.filter((doc) => !run.filed.some((item) => item.id === doc.id))
         : docs.filter((doc) => doc.folderSlug === INBOX);
-  const filedDocs = view.kind === 'all' && !searching ? docs.filter((doc) => doc.folderSlug !== INBOX) : docs;
+  const [filterFolder, setFilterFolder] = useState<string | null>(null);
+  const [filterMethod, setFilterMethod] = useState<string | null>(null);
+  const [filterCheck, setFilterCheck] = useState(false);
+  useEffect(() => {
+    setFilterFolder(null);
+    setFilterMethod(null);
+    setFilterCheck(false);
+  }, [debounced]);
+  const resultsAll = searching ? docs : [];
+  const tallyBy = (key: (doc: DocumentRow) => string) =>
+    [...resultsAll.reduce((map, doc) => map.set(key(doc), (map.get(key(doc)) ?? 0) + 1), new Map<string, number>())].sort(
+      (a, b) => b[1] - a[1],
+    );
+  const resultFolders = tallyBy((doc) => doc.folderSlug);
+  const resultMethods = tallyBy((doc) => sortedBy(doc));
+  const filedDocs =
+    view.kind === 'all' && !searching
+      ? docs.filter((doc) => doc.folderSlug !== INBOX)
+      : searching
+        ? docs.filter(
+            (doc) =>
+              (!filterFolder || doc.folderSlug === filterFolder) &&
+              (!filterMethod || sortedBy(doc) === filterMethod) &&
+              (!filterCheck || doc.needsReview),
+          )
+        : docs;
   // On the inbox screen the folders sit under the pile and fill as the sort plays.
   const deskDocs =
     run && running ? [...run.filed, ...run.baseFiled] : view.kind === 'inbox' ? docs.filter((doc) => doc.folderSlug !== INBOX) : [];
@@ -650,7 +686,7 @@ function DocumentsPage(props: PageProps) {
 
   /**
    * Offer to remember a hand correction as a rule: the preparer moved this file
-   * away from Faem's choice, its vendor is known, and no rule covers it yet.
+   * away from Clerkbox's choice, its vendor is known, and no rule covers it yet.
    */
   function offerFor(doc: DocumentRow | null): RuleOffer | null {
     if (!doc || doc.classifier !== 'manual' || doc.folderSlug === INBOX) return null;
@@ -980,7 +1016,7 @@ function DocumentsPage(props: PageProps) {
     }
   }
 
-  /** Put a hand-moved file back where Faem had filed it. */
+  /** Put a hand-moved file back where Clerkbox had filed it. */
   async function onPutBack(doc: DocumentRow) {
     if (!doc.previous) return;
     try {
@@ -1072,7 +1108,7 @@ function DocumentsPage(props: PageProps) {
   const descriptions: Record<View['kind'], string | undefined> = {
     inbox: undefined,
     all: 'Every sorted file, by folder. Open a folder, or scan the full list below.',
-    review: 'Faem was not sure where these go. Keep each one where it is, or open it to move it.',
+    review: 'Clerkbox was not sure where these go. Keep each one where it is, or open it to move it.',
     changed: 'Every file you moved or checked, newest first. Open one to move it back.',
     folder: view.kind === 'folder' ? folders.find((item) => item.slug === view.slug)?.description : undefined,
     saved: 'Every file this rule matches, wherever it is filed.',
@@ -1107,7 +1143,7 @@ function DocumentsPage(props: PageProps) {
         <Banner
           status="warning"
           title={`Next: ${plural(reviewCount, 'file')} to check`}
-          description="Faem was not sure where these go. Keep each one, or move it. One click each."
+          description="Clerkbox was not sure where these go. Keep each one, or move it. One click each."
           collapsible={false}
           endContent={<Button label={`Check ${plural(reviewCount, 'file')}`} size="sm" variant="primary" onClick={startReview} />}
         />
@@ -1162,7 +1198,7 @@ function DocumentsPage(props: PageProps) {
           <VStack gap={0.5}>
             <Heading level={1}>{client.name}</Heading>
             <Text color="secondary" display="block">
-              Tax year {client.taxYear}, prepared by {client.preparer}
+              {countryName[client.country] ?? client.country} · Tax year {taxYearLabel(client)} · Prepared by {client.preparer}
             </Text>
           </VStack>
           <TextInput
@@ -1170,7 +1206,7 @@ function DocumentsPage(props: PageProps) {
             isLabelHidden
             type="search"
             startIcon="search"
-            placeholder={`Search ${client.name}'s files`}
+            placeholder={`Search ${client.name}'s files (press /)`}
             value={query}
             onChange={setQuery}
             hasClear
@@ -1180,6 +1216,51 @@ function DocumentsPage(props: PageProps) {
         </HStack>
 
         <CompactNav {...navProps} />
+
+        {searching && resultsAll.length > 0 && (
+          <HStack gap={2} wrap="wrap" vAlign="center" role="group" aria-label="Filter results">
+            <Text type="supporting" color="secondary" weight="medium">
+              Filter:
+            </Text>
+            <Token
+              size="sm"
+              label={`All ${resultsAll.length}`}
+              color={!filterFolder && !filterMethod && !filterCheck ? 'teal' : 'default'}
+              onClick={() => {
+                setFilterFolder(null);
+                setFilterMethod(null);
+                setFilterCheck(false);
+              }}
+            />
+            {resultFolders.map(([slug, n]) => (
+              <Token
+                key={slug}
+                size="sm"
+                label={`${folderName(slug)} ${n}`}
+                color={filterFolder === slug ? 'teal' : 'default'}
+                onClick={() => setFilterFolder(filterFolder === slug ? null : slug)}
+              />
+            ))}
+            {resultMethods.length > 1 &&
+              resultMethods.map(([method, n]) => (
+                <Token
+                  key={method}
+                  size="sm"
+                  label={`By ${method.toLowerCase()} ${n}`}
+                  color={filterMethod === method ? 'teal' : 'default'}
+                  onClick={() => setFilterMethod(filterMethod === method ? null : method)}
+                />
+              ))}
+            {resultsAll.some((doc) => doc.needsReview) && (
+              <Token
+                size="sm"
+                label={`To check ${resultsAll.filter((doc) => doc.needsReview).length}`}
+                color={filterCheck ? 'teal' : 'default'}
+                onClick={() => setFilterCheck(!filterCheck)}
+              />
+            )}
+          </HStack>
+        )}
 
         {listError && (
           <Banner
@@ -1252,6 +1333,7 @@ function DocumentsPage(props: PageProps) {
             <DocumentTable
               docs={filedDocs}
               showFolder={view.kind !== 'folder' || searching}
+              country={client.country}
               folderName={folderName}
               onOpen={openFile}
               onKeep={reviewing ? (doc) => void onConfirm(doc) : undefined}
@@ -1373,6 +1455,7 @@ function DocumentsPage(props: PageProps) {
         onDismissOffer={() => selected && setDismissed((current) => new Set(current).add(selected.id))}
         onPutBack={(doc) => void onPutBack(doc)}
         clientName={client.name}
+        country={client.country}
         aiOn={aiOn}
         onNext={selected && !selected.needsReview && nextAfterSelected ? () => advance(selected.id) : null}
       />

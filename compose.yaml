@@ -1,18 +1,18 @@
 # One project name, so `make up`, `make down`, and cleanup all find the same
 # containers and volumes wherever the repository is cloned.
-name: vault
+name: clerkbox
 
 services:
   db:
     image: postgres:16-alpine
     environment:
-      POSTGRES_USER: vault
-      POSTGRES_PASSWORD: vault
-      POSTGRES_DB: vault
+      POSTGRES_USER: clerkbox
+      POSTGRES_PASSWORD: clerkbox
+      POSTGRES_DB: clerkbox
     volumes:
       - pgdata:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U vault -d vault"]
+      test: ["CMD-SHELL", "pg_isready -U clerkbox -d clerkbox"]
       interval: 2s
       timeout: 3s
       retries: 30
@@ -25,7 +25,7 @@ services:
       - path: .env
         required: false
     environment:
-      DATABASE_URL: postgres://vault:vault@db:5432/vault?sslmode=disable
+      DATABASE_URL: postgres://clerkbox:clerkbox@db:5432/clerkbox?sslmode=disable
       DATA_DIR: /data
       SAMPLES_DIR: /samples
       JEV_API_KEY: ${JEV_API_KEY:-}
@@ -41,7 +41,7 @@ services:
       context: ./frontend
       dockerfile: Dockerfile
     ports:
-      - "${VAULT_PORT:-8080}:80"
+      - "${CLERKBOX_PORT:-8080}:80"
     volumes:
       # The pitch deck is served beside the app at /pitch/.
       - ./pitch:/usr/share/nginx/html/pitch:ro

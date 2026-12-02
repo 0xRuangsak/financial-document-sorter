@@ -1,8 +1,8 @@
 [package]
-name = "vault-api"
+name = "clerkbox-api"
 version = "0.1.0"
 edition = "2021"
-description = "Paypers Vault API: sort and search a firm's year-end document pile"
+description = "Clerkbox API: sort and search a client's year-end document pile"
 license = "UNLICENSED"
 
 [dependencies]
@@ -30,5 +30,5 @@ tracing-subscriber = { version = "0.3", features = ["env-filter"] }
 uuid = { version = "1", features = ["serde", "v4"] }
 
 [lib]
-name = "vault_api"
+name = "clerkbox_api"
 path = "src/lib.rs"

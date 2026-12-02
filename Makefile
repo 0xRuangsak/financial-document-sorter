@@ -16,3 +16,4 @@ clean:
 
 test:
 	cargo test --manifest-path backend/Cargo.toml --locked
+	cd frontend && { [ -d node_modules ] || npm ci; } && npm run build
