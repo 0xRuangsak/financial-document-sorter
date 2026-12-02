@@ -44,6 +44,21 @@ pub fn classify(filename: &str, text: &str) -> KeywordHit {
             "tax_forms",
             0.9,
         ),
+        // Before payroll: a statement lists salary transfers.
+        (
+            &[
+                "bank statement",
+                "account statement",
+                "checking account",
+                "card statement",
+                "transaction listing",
+                "รายการเดินบัญชี",
+                "รายการเคลื่อนไหวบัญชี",
+                "ยอดยกมา",
+            ],
+            "bank_statements",
+            0.88,
+        ),
         (
             &[
                 "payroll register",
@@ -60,20 +75,6 @@ pub fn classify(filename: &str, text: &str) -> KeywordHit {
                 "ประกันสังคม",
             ],
             "payroll",
-            0.88,
-        ),
-        (
-            &[
-                "bank statement",
-                "account statement",
-                "checking account",
-                "card statement",
-                "transaction listing",
-                "รายการเดินบัญชี",
-                "รายการเคลื่อนไหวบัญชี",
-                "ยอดยกมา",
-            ],
-            "bank_statements",
             0.88,
         ),
         // A Thai receipt is often a receipt and tax invoice in one
@@ -161,6 +162,7 @@ mod tests {
             ("p.pdf", "สลิปเงินเดือน ประจำเดือน ธันวาคม 2568", "payroll"),
             ("p.pdf", "แบบ สปส. 1-10 เงินสมทบประกันสังคม", "payroll"),
             ("b.pdf", "รายการเดินบัญชี ออมทรัพย์\nยอดยกมา 12,000.00", "bank_statements"),
+            ("b.pdf", "รายการเดินบัญชี\nโอนออก เงินเดือนพนักงาน 26,600.00", "bank_statements"),
             ("s.jpg", "โอนเงินสำเร็จ\n฿ 450.00", "receipts"),
             ("e.pdf", "ใบสำคัญจ่าย ค่าน้ำมัน", "expenses"),
             ("n.pdf", "สรุปยอดขาย เดือนพฤศจิกายน", "income"),

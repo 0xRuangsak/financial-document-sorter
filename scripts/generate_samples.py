@@ -46,7 +46,7 @@ def pdf_bytes(lines: list[str]) -> bytes:
     return bytes(out)
 
 
-def write_xlsx(path: Path, rows: list[list]) -> None:
+def write_xlsx(path: Path, rows: list[list], sheet: str = "Floor plan") -> None:
     """A minimal .xlsx: one sheet, shared strings, fixed timestamps so the
     bytes are the same on every run."""
     import zipfile
@@ -75,7 +75,7 @@ def write_xlsx(path: Path, rows: list[list]) -> None:
     parts = {
         "[Content_Types].xml": f'<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="{pkg}/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/xl/sharedStrings.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sharedStrings+xml"/></Types>',
         "_rels/.rels": f'<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="{pkg}/relationships"><Relationship Id="rId1" Type="{rel}/officeDocument" Target="xl/workbook.xml"/></Relationships>',
-        "xl/workbook.xml": f'<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook xmlns="{main}" xmlns:r="{rel}"><sheets><sheet name="Floor plan" sheetId="1" r:id="rId1"/></sheets></workbook>',
+        "xl/workbook.xml": f'<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook xmlns="{main}" xmlns:r="{rel}"><sheets><sheet name="{escape(sheet)}" sheetId="1" r:id="rId1"/></sheets></workbook>',
         "xl/_rels/workbook.xml.rels": f'<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="{pkg}/relationships"><Relationship Id="rId1" Type="{rel}/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="{rel}/sharedStrings" Target="sharedStrings.xml"/></Relationships>',
         "xl/worksheets/sheet1.xml": f'<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="{main}"><sheetData>{"".join(body)}</sheetData></worksheet>',
     }
@@ -281,6 +281,24 @@ def main() -> None:
     write_xlsx(
         ROOT / "inbox" / "studio-floorplan.xlsx",
         [["Floor plan, Paypers Studio office"], ["Room", "Area (sq m)"], ["Studio A", 42], ["Studio B", 36], ["Storage", 12]],
+    )
+    # The Thai café's pile: its PDFs come from generate_thai_samples.cjs.
+    cafe = ROOT / "piles" / "baansuan"
+    write_xlsx(
+        cafe / "เงินเดือน พย.xlsx",
+        [
+            ["ทะเบียนเงินเดือน ร้านกาแฟบ้านสวน เดือนพฤศจิกายน 2568"],
+            ["พนักงาน", "เงินเดือน", "ประกันสังคม", "รับสุทธิ"],
+            ["มายด์", 15000, 750, 14250],
+            ["ต้น", 13000, 650, 12350],
+            ["รวม", 28000, 1400, 26600],
+        ],
+        sheet="เงินเดือน",
+    )
+    (cafe / "ฝากบอกพี่.txt").write_text(
+        "พี่คะ เดือนหน้าร้านจะปิดซ่อมหลังคา 3 วันนะคะ\n"
+        "ถ้าต้องใช้เอกสารอะไรเพิ่ม ทักมาในไลน์ได้เลยค่ะ\n",
+        encoding="utf-8",
     )
     print(f"wrote samples under {ROOT}")
 

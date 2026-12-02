@@ -36,11 +36,11 @@ struct AppState {
     jev: Option<JevClient>,
     data_dir: PathBuf,
     samples_dir: PathBuf,
-    /// The fictional year-end pile, if the samples ship one.
-    pile: Option<PileConfig>,
+    /// The fictional sample piles, one per client that has one.
+    piles: Vec<PileConfig>,
 }
 
-/// Which client gets the sample pile in its inbox, and where the files are.
+/// Which client gets a sample pile in its inbox, and where the files are.
 #[derive(Clone, Debug, Deserialize)]
 struct PileConfig {
     client: String,
@@ -262,6 +262,18 @@ struct Manifest {
     rules: Vec<ManifestRule>,
     #[serde(default)]
     pile: Option<PileConfig>,
+    /// More than one client can have a pile; `pile` is the older single form.
+    #[serde(default)]
+    piles: Vec<PileConfig>,
+}
+
+impl Manifest {
+    fn all_piles(&self) -> Vec<PileConfig> {
+        if !self.piles.is_empty() {
+            return self.piles.clone();
+        }
+        vec![self.pile.clone().unwrap_or_default()]
+    }
 }
 
 #[derive(Deserialize)]
@@ -324,11 +336,11 @@ async fn main() {
         .run(&db)
         .await
         .expect("run migrations");
-    let pile = match read_manifest(&samples_dir).await {
-        Ok(manifest) => Some(manifest.pile.unwrap_or_default()),
+    let piles = match read_manifest(&samples_dir).await {
+        Ok(manifest) => manifest.all_piles(),
         Err(err) => {
             tracing::warn!(error = %err, "no sample manifest; the inbox starts empty");
-            None
+            Vec::new()
         }
     };
     let state = AppState {
@@ -336,7 +348,7 @@ async fn main() {
         jev: jev_key.map(|key| JevClient::new(key, jev_model)),
         data_dir,
         samples_dir,
-        pile,
+        piles,
     };
     if let Err(err) = seed_if_empty(&state).await {
         tracing::error!(error = %err, "seed failed");
@@ -483,10 +495,9 @@ async fn list_clients(State(state): State<AppState>) -> Result<Json<Vec<ClientDt
     )
     .fetch_all(&state.db)
     .await?;
-    let pile_client = state.pile.as_ref().map(|p| p.client.as_str());
     Ok(Json(
         rows.into_iter()
-            .map(|row| client_dto(row, pile_client))
+            .map(|row| client_dto(row, &state.piles))
             .collect(),
     ))
 }
@@ -1055,9 +1066,9 @@ async fn restore_sample_pile(
 ) -> Result<Json<Value>, AppError> {
     let client = ensure_client(&state.db, client_id).await?;
     let pile = state
-        .pile
-        .as_ref()
-        .filter(|pile| pile.client == client.code)
+        .piles
+        .iter()
+        .find(|pile| pile.client == client.code)
         .ok_or_else(|| AppError::BadRequest(format!("{} has no sample pile", client.name)))?;
     let old = sqlx::query_scalar::<_, String>(
         "DELETE FROM documents WHERE client_id = $1 AND origin = 'sample-pile' RETURNING storage_path",
@@ -1670,23 +1681,22 @@ async fn recover_and_bootstrap(state: &AppState) -> Result<(), AppError> {
                 .await?;
         }
     }
-    let Some(pile) = &state.pile else {
-        return Ok(());
-    };
-    let Some(client_id) = sqlx::query_scalar::<_, Uuid>("SELECT id FROM clients WHERE code = $1")
-        .bind(&pile.client)
-        .fetch_optional(&state.db)
-        .await?
-    else {
-        return Ok(());
-    };
-    let existing = sqlx::query_scalar::<_, i64>("SELECT COUNT(*) FROM documents WHERE client_id = $1")
-        .bind(client_id)
-        .fetch_one(&state.db)
-        .await?;
-    if existing == 0 {
-        let added = load_pile(state, client_id, pile).await?;
-        tracing::info!(client = %pile.client, added, "year-end pile is waiting in the inbox");
+    for pile in &state.piles {
+        let Some(client_id) = sqlx::query_scalar::<_, Uuid>("SELECT id FROM clients WHERE code = $1")
+            .bind(&pile.client)
+            .fetch_optional(&state.db)
+            .await?
+        else {
+            continue;
+        };
+        let existing = sqlx::query_scalar::<_, i64>("SELECT COUNT(*) FROM documents WHERE client_id = $1")
+            .bind(client_id)
+            .fetch_one(&state.db)
+            .await?;
+        if existing == 0 {
+            let added = load_pile(state, client_id, pile).await?;
+            tracing::info!(client = %pile.client, added, "a sample pile is waiting in the inbox");
+        }
     }
     Ok(())
 }
@@ -1792,9 +1802,9 @@ fn document_dto(row: &DocumentRow) -> DocumentDto {
     }
 }
 
-fn client_dto(row: ClientSummaryRow, pile_client: Option<&str>) -> ClientDto {
+fn client_dto(row: ClientSummaryRow, piles: &[PileConfig]) -> ClientDto {
     ClientDto {
-        has_sample_pile: pile_client == Some(row.code.as_str()),
+        has_sample_pile: piles.iter().any(|pile| pile.client == row.code),
         id: row.id,
         code: row.code,
         name: row.name,
@@ -1867,10 +1877,13 @@ mod tests {
         let samples = FsPath::new(env!("CARGO_MANIFEST_DIR")).join("../samples");
         let raw = std::fs::read_to_string(samples.join("manifest.json")).expect("manifest");
         let manifest: Manifest = serde_json::from_str(&raw).expect("manifest parses");
-        let pile = manifest.pile.expect("manifest names the sample pile");
-        assert!(manifest.clients.iter().any(|c| c.code == pile.client));
-        let files = std::fs::read_dir(samples.join(&pile.dir)).expect("pile dir").count();
-        assert!(files >= 5, "the pile should look like a pile, found {files}");
+        let piles = manifest.all_piles();
+        assert!(piles.len() >= 2, "Paypers Studio and the Thai café each have a pile");
+        for pile in &piles {
+            assert!(manifest.clients.iter().any(|c| c.code == pile.client));
+            let files = std::fs::read_dir(samples.join(&pile.dir)).expect("pile dir").count();
+            assert!(files >= 5, "the pile should look like a pile, found {files}");
+        }
         for file in &manifest.library {
             assert!(samples.join(&file.file).is_file(), "missing {}", file.file);
         }
