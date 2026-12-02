@@ -29,3 +29,19 @@ jobs:
       - run: npm ci
       - name: Type-check and build
         run: npm run build
+
+  site:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: site
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: site/package-lock.json
+      - run: npm ci
+      - name: Build the public site (what Pages deploys)
+        run: npm run build

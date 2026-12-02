@@ -43,7 +43,7 @@ The first run copies `.env.example` to `.env`, builds the images (a few minutes,
 | `make up` | Build, start, print the links, follow the API log. Ctrl+C cleans up. |
 | `make down` | Remove a stack started some other way (for example `docker compose up -d`), volumes included. |
 | `make clean` | Everything `make down` removes, plus the images this project built. |
-| `make test` | Backend tests (no database, no network) and a frontend type-check and build. |
+| `make test` | Backend tests (no database, no network), a frontend type-check and build, and a build of the public site. |
 | `CLERKBOX_PORT=8090 make up` | Use another port when 8080 is taken. |
 
 Put a Jev key in `.env` (`JEV_API_KEY=…`) for live AI filing. Without it, rules and keyword reading file every sample, so the demo always completes.
@@ -103,7 +103,30 @@ A static site published to GitHub Pages by `.github/workflows/pages.yml` on ever
 - **In-browser demo** with no sign-up: Ortiz Design Studio's pile from precomputed JSON (`site/data/demo.json`), **Sort the pile** animates each file into its folder with reason and confidence, add a rule and watch it override the AI and filter search.
 - **Pricing:** Season Pass $79 one-time (60 days), Solo $19/mo, Practice $49/mo, Firm $129/mo. Every checkout button opens a modal that says checkout isn't live yet and offers early access. No card fields.
 
-Run it locally, read the click and waitlist counts, and switch on email capture: see [site/README.md](site/README.md).
+Run it locally: `cd site && npm ci && npm run serve` (then http://localhost:8080/). More in [site/README.md](site/README.md).
+
+### Reading the counts
+
+Clicks and signups are counted with the free [Abacus](https://abacus.jasoncameron.dev) counter API, namespace `clerkbox-site` (set in `site/src/config.js`). No personal data is sent.
+
+| Key | Counts |
+|---|---|
+| `checkout-season-pass`, `checkout-solo`, `checkout-practice`, `checkout-firm` | Each "Get started" click on that plan |
+| `demo-start` | The first "Sort the pile" press per demo page load |
+| `demo-rule-added` | Each rule added in the demo |
+| `waitlist-signup` | Each valid early-access submit (both forms) |
+
+Open https://0xruangsak.github.io/financial-document-sorter/stats.html (unlinked, `noindex`), or read a key directly; reading never increments it:
+
+```bash
+for k in checkout-season-pass checkout-solo checkout-practice checkout-firm demo-start demo-rule-added waitlist-signup; do printf '%-22s ' "$k"; curl -s "https://abacus.jasoncameron.dev/get/clerkbox-site/$k"; echo; done
+```
+
+`{"error":"Key not found"}` means 0. Keys expire after six months without a hit, and anyone can hit them, so treat the numbers as a rough signal. Visits from `localhost` are not counted unless the URL has `?count`.
+
+### Where waitlist emails land
+
+Both early-access forms (the section on the landing page and the checkout modal) post to the owner's **Google Form**, so emails land in that form's **Responses** tab (and its linked Google Sheet, if one is connected). Each response has the email (`entry.475114912`) and the plan whose "Get started" was clicked (`season-pass`, `solo`, `practice`, `firm`), or `waitlist` for the landing-page section (`entry.1042310679`). The endpoint and field ids are in `site/src/config.js`. The in-app `/landing/` page is separate: its emails go to the app's own `signups` table (see Layout below).
 
 ## Architecture
 
@@ -156,7 +179,7 @@ The seed path never calls Jev, so a cold start does not depend on the network.
 
 ## Tests
 
-`make test` runs the backend tests and type-checks and builds the frontend. The backend tests cover rule priority, a rule outranking a confident AI answer, keyword folders for US/UK/CA/AU documents, money in USD/GBP/CAD/AUD, US and day-first dates, currency fallback to the client's country, filename patterns, client-scoped rules, broken regular expressions, PDF text layers, spreadsheets, the sample photo's embedded text, file-type safety, review flags and their reasons, the landing page's email check, and an end-to-end check that every shipped sample lands in its intended folder with the seeded rules. They do not call Jev and do not need Postgres. CI (`.github/workflows/test.yml`) runs the same on every pull request.
+`make test` runs the backend tests, type-checks and builds the frontend, and builds the public site (`site/`), so a change that would break the Pages deploy fails locally and in CI. The backend tests cover rule priority, a rule outranking a confident AI answer, keyword folders for US/UK/CA/AU documents, money in USD/GBP/CAD/AUD, US and day-first dates, currency fallback to the client's country, filename patterns, client-scoped rules, broken regular expressions, PDF text layers, spreadsheets, the sample photo's embedded text, file-type safety, review flags and their reasons, the landing page's email check, and an end-to-end check that every shipped sample lands in its intended folder with the seeded rules. They do not call Jev and do not need Postgres. CI (`.github/workflows/test.yml`) runs the same on every pull request.
 
 ## Open issues
 

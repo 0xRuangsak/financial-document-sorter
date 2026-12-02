@@ -1,5 +1,5 @@
 // Shared page behaviour: mobile menu, checkout modal, waitlist forms.
-import { COUNTER_KEYS, WAITLIST_ENDPOINT } from './config.js';
+import { COUNTER_KEYS, WAITLIST_ENDPOINT, WAITLIST_FIELDS } from './config.js';
 import { hit } from './counter.js';
 
 export const TIERS = {
@@ -46,7 +46,6 @@ export function wireWaitlistForm(form) {
     e.preventDefault();
     const email = input.value.trim();
     const tier = form.elements.tier?.value || '';
-    const source = form.dataset.source || 'site';
 
     if (!EMAIL_RE.test(email)) {
       input.setAttribute('aria-invalid', 'true');
@@ -62,23 +61,22 @@ export function wireWaitlistForm(form) {
 
     hit(COUNTER_KEYS.waitlistSignup);
 
-    if (!WAITLIST_ENDPOINT) {
-      setStatus(status, 'info', "Thanks — you're counted. Our email list opens in a few days, so we haven't stored your address yet. If you'd like a reply sooner, check back here.");
-      button.disabled = true;
-      return;
-    }
-
     button.disabled = true;
     const label = button.textContent;
     button.textContent = 'Sending…';
     try {
-      const res = await fetch(WAITLIST_ENDPOINT, {
+      // Google Forms sends no CORS headers, so the response is opaque: if the
+      // request resolves, the form received it.
+      await fetch(WAITLIST_ENDPOINT, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-        body: JSON.stringify({ email, tier, source }),
+        mode: 'no-cors',
+        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+        body: new URLSearchParams({
+          [WAITLIST_FIELDS.email]: email,
+          [WAITLIST_FIELDS.plan]: tier || 'waitlist',
+        }).toString(),
       });
-      if (!res.ok) throw new Error(String(res.status));
-      setStatus(status, 'ok', `You're on the list. We'll email ${email} when checkout opens.`);
+      setStatus(status, 'ok', "You're on the list. We'll email you when checkout opens.");
       button.textContent = 'Saved';
     } catch {
       setStatus(status, 'error', "That didn't go through. Please check your connection and try again.");
@@ -116,6 +114,7 @@ function buildModal() {
           <input id="checkout-email" name="email" type="email" autocomplete="email" required class="field" placeholder="you@yourpractice.com">
           <button type="submit" class="btn-primary shrink-0">Get early access</button>
         </div>
+        <p class="mt-2 text-xs text-slate">We'll only use this to tell you when Clerkbox opens.</p>
         <p data-status role="status" aria-live="polite" hidden></p>
       </form>
     </div>`;
