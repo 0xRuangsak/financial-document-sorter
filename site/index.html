@@ -55,7 +55,7 @@
 
   <main id="main">
     <!-- Hero -->
-    <section class="mx-auto grid max-w-6xl items-center gap-12 px-4 pb-16 pt-12 sm:px-6 md:pt-20 lg:grid-cols-[1.05fr_1fr]">
+    <section id="hero" data-track-section="hero" class="mx-auto grid max-w-6xl items-center gap-12 px-4 pb-16 pt-12 sm:px-6 md:pt-20 lg:grid-cols-[1.05fr_1fr]">
       <div>
         <p class="eyebrow">For tax preparers and practices of 1–10 people</p>
         <h1 class="mt-3 text-4xl font-bold leading-[1.08] sm:text-5xl lg:text-[3.4rem]">Drop the pile. Share the vault.</h1>
@@ -140,7 +140,7 @@
     </section>
 
     <!-- How it works -->
-    <section id="how" aria-labelledby="how-title" class="mx-auto max-w-6xl scroll-mt-20 px-4 py-20 sm:px-6">
+    <section id="how" data-track-section="how-it-works" aria-labelledby="how-title" class="mx-auto max-w-6xl scroll-mt-20 px-4 py-20 sm:px-6">
       <p class="eyebrow">How it works</p>
       <h2 id="how-title" class="mt-2 text-3xl font-bold sm:text-4xl">From one messy pile to a vault your client can open</h2>
       <ol class="mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
@@ -168,7 +168,7 @@
     </section>
 
     <!-- Demo CTA -->
-    <section aria-labelledby="demo-cta-title" class="bg-ink text-white">
+    <section id="demo-cta" aria-labelledby="demo-cta-title" class="bg-ink text-white">
       <div class="mx-auto flex max-w-6xl flex-col items-start gap-6 px-4 py-14 sm:px-6 md:flex-row md:items-center md:justify-between">
         <div class="max-w-2xl">
           <h2 id="demo-cta-title" class="text-2xl font-bold sm:text-3xl">Watch it organize a real-looking pile</h2>
@@ -179,7 +179,7 @@
     </section>
 
     <!-- Pricing -->
-    <section id="pricing" aria-labelledby="pricing-title" class="mx-auto max-w-6xl scroll-mt-20 px-4 py-20 sm:px-6">
+    <section id="pricing" data-track-section="pricing" aria-labelledby="pricing-title" class="mx-auto max-w-6xl scroll-mt-20 px-4 py-20 sm:px-6">
       <p class="eyebrow">Pricing</p>
       <h2 id="pricing-title" class="mt-2 text-3xl font-bold sm:text-4xl">Priced for a small practice</h2>
       <p class="mt-3 max-w-2xl text-slate">Pay for one tax season, or month to month. Every plan includes organize (rules, AI filing, records, To check), the checklist and client share links.</p>
@@ -256,7 +256,7 @@
     </section>
 
     <!-- FAQ -->
-    <section id="faq" aria-labelledby="faq-title" class="border-t border-line bg-white">
+    <section id="faq" data-track-section="faq" aria-labelledby="faq-title" class="border-t border-line bg-white">
       <div class="mx-auto max-w-3xl scroll-mt-20 px-4 py-20 sm:px-6">
         <p class="eyebrow">FAQ</p>
         <h2 id="faq-title" class="mt-2 text-3xl font-bold sm:text-4xl">Questions preparers ask</h2>
@@ -329,7 +329,10 @@
     <div class="mx-auto flex max-w-6xl flex-col gap-4 px-4 py-8 text-sm text-slate sm:flex-row sm:items-center sm:justify-between sm:px-6">
       <div class="flex items-center gap-3">
         <img src="img/mark.svg" alt="" width="24" height="24" class="h-6 w-6">
-        <span>© 2026 Clerkbox. An early product: checkout isn't live yet.</span>
+        <div>
+          <span>© 2026 Clerkbox. An early product: checkout isn't live yet.</span>
+          <p class="mt-1 text-xs">We use privacy-friendly analytics to improve Clerkbox.</p>
+        </div>
       </div>
       <nav aria-label="Footer" class="flex gap-4">
         <a href="demo.html" class="hover:text-ink">Demo</a>

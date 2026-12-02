@@ -119,6 +119,10 @@ A static site published to GitHub Pages by `.github/workflows/pages.yml` on ever
 
 Run it locally: `cd site && npm ci && npm run serve` (then http://localhost:8080/). More in [site/README.md](site/README.md).
 
+### Product analytics (PostHog)
+
+Every site page loads PostHog (US cloud) with autocapture, `$pageview`/`$pageleave`, session recordings with every input masked, and named funnel events: `landing_view`, `section_view`, `pricing_view`, `scroll_depth`, `cta_click`, `outbound_click`, `checkout_click`, `checkout_not_ready_shown`, `waitlist_submit`, `waitlist_error`, `demo_start`, `demo_step`, `demo_complete`. A `src` super-property comes from `?ref=` or `utm_source` (`reddit`, `x`, `hn`, `indiehackers`), so launch links like `…/financial-document-sorter/?ref=hn` can be compared. It is skipped entirely under Do Not Track or Global Privacy Control, skipped on localhost unless `?count`, and harmless when an ad blocker stops it. Every event, property and funnel: [docs/analytics.md](docs/analytics.md). The Abacus counts below stay as the backup.
+
 ### Reading the counts
 
 Clicks and signups are counted with the free [Abacus](https://abacus.jasoncameron.dev) counter API, namespace `clerkbox-site` (set in `site/src/config.js`). No personal data is sent.
@@ -191,7 +195,7 @@ The seed path never calls Jev, so a cold start does not depend on the network.
 | `pitch/` | The Clerkbox pitch deck, served at `/pitch/`. Arrow keys move, N shows notes, F full screen, print for a PDF. |
 | `landing/` | Early-access page served at `/landing/`. Emails go to `POST /api/signups` and the `signups` table; read them with `docker compose exec db psql -U clerkbox -c "select email, source, plan, created_at from signups"` while `make up` runs (Ctrl+C deletes the database, so copy them out first). |
 | `brand/` | Logo, wordmark, favicon, colours, type, tone of voice. |
-| `docs/` | Smart-vault positioning (`smart-vault.md`), UX research, competitor notes, market research. |
+| `docs/` | Smart-vault positioning (`smart-vault.md`), site analytics events and funnels (`analytics.md`), UX research, competitor notes, market research. |
 | `scripts/up.sh` | What `make up` runs. |
 
 ## Tests

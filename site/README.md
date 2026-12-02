@@ -31,6 +31,10 @@ python3 -m http.server 8080 -d dist    # open http://localhost:8080/
 
 Deploys run from `.github/workflows/pages.yml` on every push to `main` that touches `site/`. In the repo's **Settings → Pages**, the source must be **GitHub Actions** (the workflow tries to switch it on itself).
 
+## Product analytics
+
+`src/analytics.js` loads PostHog (US cloud; key and host in `src/config.js`) on every page through the official async snippet: autocapture, pageviews and page leaves, masked session recordings, the `src` super-property from `?ref=` / `utm_source`, and the funnel events. It does nothing under Do Not Track or Global Privacy Control, on localhost without `?count`, or when an ad blocker stops it; every call is wrapped in `track()`, which never throws. Events, properties and funnel definitions: [`../docs/analytics.md`](../docs/analytics.md).
+
 ## Reading the counts
 
 Open https://0xruangsak.github.io/financial-document-sorter/stats.html (not linked, `noindex`). Or ask the counter directly; reading never increments:
