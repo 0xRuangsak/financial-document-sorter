@@ -49,7 +49,11 @@
       <a href="#how" class="block border-b border-line py-3 font-medium">How it works</a>
       <a href="demo.html" class="block border-b border-line py-3 font-medium">Demo</a>
       <a href="#pricing" class="block border-b border-line py-3 font-medium">Pricing</a>
-      <a href="#faq" class="block py-3 font-medium">FAQ</a>
+      <a href="#faq" class="block border-b border-line py-3 font-medium">FAQ</a>
+      <div class="flex flex-col gap-2 pt-4">
+        <a href="demo.html" class="btn-primary w-full" data-cta="Try the demo">Try the demo</a>
+        <a href="#early-access" class="btn-secondary w-full" data-cta="Get early access">Get early access</a>
+      </div>
     </nav>
   </header>
 
@@ -182,15 +186,15 @@
     <section id="pricing" data-track-section="pricing" aria-labelledby="pricing-title" class="mx-auto max-w-6xl scroll-mt-20 px-4 py-20 sm:px-6">
       <p class="eyebrow">Pricing</p>
       <h2 id="pricing-title" class="mt-2 text-3xl font-bold sm:text-4xl">Priced for a small practice</h2>
-      <p class="mt-3 max-w-2xl text-slate">Pay for one tax season, or month to month. Every plan includes organize (rules, AI filing, records, To check), the checklist and client share links.</p>
+      <p class="mt-3 max-w-2xl text-slate">Pay once for a 60-day pass, or month to month. Every plan includes organize (rules, AI filing, records, To check), the checklist and client share links.</p>
       <div class="mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <article class="card relative flex flex-col border-2 border-manila p-6">
-          <p class="absolute -top-3 left-5 rounded-full bg-manila px-2.5 py-0.5 text-xs font-semibold text-ink">For this tax season</p>
+          <p class="absolute -top-3 left-5 rounded-full bg-manila px-2.5 py-0.5 text-xs font-semibold text-ink">60-day pass</p>
           <h3 class="text-lg font-bold">Season Pass</h3>
           <p class="mt-3"><span class="tnum text-4xl font-bold">$79</span> <span class="text-sm text-slate">one-time</span></p>
-          <p class="mt-1 text-sm text-slate">One preparer, 60 days, no subscription</p>
+          <p class="mt-1 text-sm text-slate">One preparer for 60 days, no subscription</p>
           <ul class="mt-5 flex-1 space-y-2 text-sm">
-            <li class="flex gap-2"><span class="text-teal" aria-hidden="true">✓</span>1 preparer for one tax season</li>
+            <li class="flex gap-2"><span class="text-teal" aria-hidden="true">✓</span>1 preparer for 60 days</li>
             <li class="flex gap-2"><span class="text-teal" aria-hidden="true">✓</span>Organize, checklist and client shares</li>
             <li class="flex gap-2"><span class="text-teal" aria-hidden="true">✓</span>Your own rules</li>
           </ul>
@@ -256,8 +260,8 @@
     </section>
 
     <!-- FAQ -->
-    <section id="faq" data-track-section="faq" aria-labelledby="faq-title" class="border-t border-line bg-white">
-      <div class="mx-auto max-w-3xl scroll-mt-20 px-4 py-20 sm:px-6">
+    <section id="faq" data-track-section="faq" aria-labelledby="faq-title" class="scroll-mt-16 border-t border-line bg-white">
+      <div class="mx-auto max-w-3xl px-4 py-20 sm:px-6">
         <p class="eyebrow">FAQ</p>
         <h2 id="faq-title" class="mt-2 text-3xl font-bold sm:text-4xl">Questions preparers ask</h2>
         <div class="mt-8 divide-y divide-line border-y border-line">
@@ -290,11 +294,12 @@
             <p class="mt-3 leading-relaxed text-slate">Not yet. We're opening soon. The “Get started” buttons open an early-access form instead of a checkout; no card is asked for and nothing is charged.</p>
           </details>
           <details class="group py-4">
-            <summary class="flex cursor-pointer list-none items-center justify-between gap-4 font-semibold [&::-webkit-details-marker]:hidden">What about my clients' data?<span class="text-teal transition-transform group-open:rotate-45" aria-hidden="true">+</span></summary>
+            <summary id="faq-data" class="flex scroll-mt-20 cursor-pointer list-none items-center justify-between gap-4 font-semibold [&::-webkit-details-marker]:hidden">What about my clients' data?<span class="text-teal transition-transform group-open:rotate-45" aria-hidden="true">+</span></summary>
             <div class="mt-3 space-y-3 leading-relaxed text-slate">
               <p>Clerkbox is an early product, and we'd rather say that plainly. We'll publish exactly where documents are stored, how they are processed and who can see them before checkout opens. Until then, please don't send us real client documents.</p>
               <p>Your rules run first. Documents no rule covers go to an AI classifier, which is a cloud API: the document is sent to it to be read.</p>
-              <p>The demo on this site uses fictional sample files and runs in your browser; nothing you do in it is uploaded, including files you drop into the client preview. This site counts a few anonymous clicks (demo starts, “Get started” buttons, sign-ups) with a public counter. It sets no cookies, and we only get your email if you type it in.</p>
+              <p>The demo on this site uses fictional sample files and runs in your browser; nothing you do in it is uploaded, including files you drop into the client preview.</p>
+              <p>To improve Clerkbox, this site uses privacy-friendly analytics (PostHog) and a public click counter. The analytics may set a cookie and record your session so we can see where the page is confusing; every form field is masked in those recordings. If your browser sends Do Not Track or Global Privacy Control, we don't load the analytics at all. We only email you if you leave your address.</p>
             </div>
           </details>
         </div>
@@ -302,7 +307,7 @@
     </section>
 
     <!-- Waitlist -->
-    <section id="early-access" aria-labelledby="waitlist-title" class="mx-auto max-w-6xl px-4 py-20 sm:px-6">
+    <section id="early-access" aria-labelledby="waitlist-title" class="mx-auto max-w-6xl scroll-mt-16 px-4 py-20 sm:px-6">
       <div class="card grid gap-8 p-6 sm:p-10 md:grid-cols-[1fr_1.1fr] md:items-center">
         <div>
           <h2 id="waitlist-title" class="text-2xl font-bold sm:text-3xl">Get early access</h2>
@@ -331,7 +336,7 @@
         <img src="img/mark.svg" alt="" width="24" height="24" class="h-6 w-6">
         <div>
           <span>© 2026 Clerkbox. An early product: checkout isn't live yet.</span>
-          <p class="mt-1 text-xs">We use privacy-friendly analytics to improve Clerkbox.</p>
+          <p class="mt-1 text-xs">We use privacy-friendly analytics to improve Clerkbox. <a href="#faq-data" class="underline hover:text-ink">How we handle data</a>.</p>
         </div>
       </div>
       <nav aria-label="Footer" class="flex gap-4">
