@@ -1,8 +1,8 @@
 {
   "clients": [
     {
-      "code": "pepoer",
-      "name": "Pepoer Studio",
+      "code": "studio",
+      "name": "Paypers Studio",
       "preparer": "Ploy",
       "taxYear": 2025
     },
@@ -19,7 +19,7 @@
       "taxYear": 2025
     }
   ],
-  "pile": { "client": "pepoer", "dir": "inbox" },
+  "pile": { "client": "studio", "dir": "inbox" },
   "library": [
     { "client": "harbor", "file": "library/harbor/harbor-sales-summary.pdf" },
     { "client": "harbor", "file": "library/harbor/harbor-sysco-invoice.pdf" },

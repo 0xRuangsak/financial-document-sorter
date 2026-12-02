@@ -62,7 +62,7 @@ export function Inbox(props: Props) {
           <Heading level={2}>Inbox</Heading>
           <Text color="secondary" display="block">
             {sorting
-              ? `Sorting ${props.clientName}'s files. Your rules go first, then ${aiOn ? 'the AI reads each file' : 'Vault reads the words in each file'}.`
+              ? `Sorting ${props.clientName}'s files. Your rules go first, then ${aiOn ? 'the AI reads each file' : 'Faem reads the words in each file'}.`
               : waiting.length > 0
                 ? `${plural(waiting.length, 'file')} waiting. Nothing is filed until you sort.`
                 : 'New files wait here until you sort them.'}
@@ -164,7 +164,7 @@ function Pile({ docs, leaving, onOpen }: { docs: DocumentRow[]; leaving: string[
       className="flex flex-wrap justify-center gap-x-3 gap-y-4 rounded-xl bg-accent-muted/30 p-4 sm:justify-start sm:p-6"
     >
       {docs.map((doc, index) => {
-        const amount = formatMoney(doc.amountCents);
+        const amount = formatMoney(doc.amountCents, doc.currency);
         const out = leaving.includes(doc.id);
         return (
           <li key={doc.id} className={out ? 'motion-safe:animate-paper-out' : ''}>

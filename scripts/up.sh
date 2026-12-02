@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Build and start Vault, print where to open it, and clean everything up on
+# Build and start Faem, print where to open it, and clean everything up on
 # Ctrl+C: containers, the network, and the database and upload volumes. The
 # next `make up` starts from the seeded demo again. Built images are kept so
 # the next start is quick; `make clean` removes those too.
@@ -53,7 +53,7 @@ cleanup() {
   # hears them, so the teardown is checked and repeated until nothing is left.
   trap '' INT TERM
   echo
-  echo "${BOLD}Stopping Vault.${RESET} Removing its containers, network, and data volumes..."
+  echo "${BOLD}Stopping Faem.${RESET} Removing its containers, network, and data volumes..."
   left=1
   for _ in 1 2 3 4 5; do
     docker compose down --volumes --remove-orphans --timeout 5 || true
@@ -64,25 +64,25 @@ cleanup() {
   done
   if [ "$left" = 0 ]; then
     echo "${BOLD}Clean.${RESET} Nothing from this run is left. Run ${BOLD}make up${RESET} to start fresh."
-    # Ctrl+C is how you stop Vault, so it counts as success. A failure keeps its code.
+    # Ctrl+C is how you stop Faem, so it counts as success. A failure keeps its code.
     if [ "$status" = 130 ]; then status=0; fi
     exit "$status"
   fi
-  echo "Some of Vault is still there (${left} containers, volumes, or networks). Run ${BOLD}make down${RESET} to finish." >&2
+  echo "Some of Faem is still there (${left} containers, volumes, or networks). Run ${BOLD}make down${RESET} to finish." >&2
   exit 1
 }
 trap cleanup EXIT
 trap 'exit 130' INT TERM
 
-echo "${BOLD}Building Vault.${RESET} ${DIM}The first build compiles the Rust API and takes a few minutes.${RESET}"
+echo "${BOLD}Building Faem.${RESET} ${DIM}The first build compiles the Rust API and takes a few minutes.${RESET}"
 docker compose build
 started=1
 if ! docker compose up --detach --remove-orphans; then
-  echo "Vault did not start. If port ${PORT} is in use, pick another: VAULT_PORT=8090 make up" >&2
+  echo "Faem did not start. If port ${PORT} is in use, pick another: VAULT_PORT=8090 make up" >&2
   exit 1
 fi
 
-printf 'Waiting for Vault to answer on %s ' "$BASE"
+printf 'Waiting for Faem to answer on %s ' "$BASE"
 ready=0
 for _ in $(seq 1 180); do
   if curl -fsS "${BASE}/api/health" >/dev/null 2>&1; then
@@ -98,7 +98,7 @@ done
 echo
 
 if [ "$ready" != 1 ]; then
-  echo "Vault did not come up. The last API log lines:" >&2
+  echo "Faem did not come up. The last API log lines:" >&2
   docker compose logs --tail 40 api >&2 || true
   exit 1
 fi
@@ -111,12 +111,13 @@ fi
 
 cat <<EOF
 
-  ${BOLD}Vault is running.${RESET}
+  ${BOLD}Faem is running.${RESET}
 
   App             ${BLUE}${BASE}/${RESET}
-  Demo start      ${BLUE}${BASE}/#/pepoer/inbox${RESET}   ${DIM}Pepoer Studio's unsorted pile${RESET}
+  Demo start      ${BLUE}${BASE}/#/studio/inbox${RESET}   ${DIM}Paypers Studio's unsorted pile${RESET}
   Rules           ${BLUE}${BASE}/#/rules${RESET}
   Pitch deck      ${BLUE}${BASE}/pitch/${RESET}   ${DIM}arrow keys move, N shows speaker notes${RESET}
+  Landing page    ${BLUE}${BASE}/landing/${RESET}   ${DIM}the pilot sign-up page for accounting offices (Thai)${RESET}
   API health      ${BLUE}${BASE}/api/health${RESET}
 
   AI sorting      ${ai}

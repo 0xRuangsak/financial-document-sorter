@@ -243,7 +243,7 @@ export function App() {
         {loadError && (
           <Banner
             status="error"
-            title="Vault cannot reach its API"
+            title="Faem cannot reach its API"
             description={`${loadError} Check that the api container is running, then try again.`}
             endContent={<Button label="Try again" size="sm" onClick={() => void load()} />}
             collapsible={false}
@@ -301,7 +301,7 @@ export function App() {
               confirmDelete={(doc, run, note) =>
                 confirm.show({
                   title: `Delete ${client.name}'s copy of ${doc.filename}?`,
-                  description: note ?? 'The file is removed from Vault for good. The client still has their own copy.',
+                  description: note ?? 'The file is removed from Faem for good. The client still has their own copy.',
                   actionLabel: 'Delete file',
                   onAction: async () => {
                     await run();
@@ -329,14 +329,17 @@ function Header({
   return (
     <header className="border-b border-border bg-surface">
       <HStack gap={6} vAlign="center" wrap="wrap" className="mx-auto max-w-screen-2xl px-4 py-3 md:px-8">
-        <VStack gap={0}>
-          <Text weight="bold" size="lg" display="block">
-            Vault
-          </Text>
-          <Text type="supporting" color="secondary" display="block">
-            Sorts your clients' documents into folders
-          </Text>
-        </VStack>
+        <HStack gap={3} vAlign="center">
+          <img src="/mark.svg" alt="" width={40} height={40} className="size-10 shrink-0" />
+          <VStack gap={0}>
+            <Text weight="bold" size="lg" display="block">
+              Faem
+            </Text>
+            <Text type="supporting" color="secondary" display="block">
+              Sorts your clients' documents into folders
+            </Text>
+          </VStack>
+        </HStack>
         <TabList value={tab} onChange={(value) => onTab(value as 'documents' | 'rules')}>
           <Tab value="documents" label="Documents" />
           <Tab value="rules" label="Rules" />
@@ -511,6 +514,11 @@ function DocumentsPage(props: PageProps) {
   >({});
   /** Files handled in this pass through Needs review. */
   const handled = useRef(new Set<string>());
+  /**
+   * The order of the files in this pass. A kept or moved file drops out of
+   * the To check list, so "next" is found from here, not from the list.
+   */
+  const reviewOrder = useRef<string[]>([]);
   const openFirstReview = useRef(false);
   const [run, setRun] = useState<Run | null>(null);
   const [busy, setBusy] = useState(false);
@@ -603,6 +611,13 @@ function DocumentsPage(props: PageProps) {
   const reviewLeft = reviewing && selected?.needsReview ? flagged.length : null;
   const nextAfterSelected = reviewing && selected ? flagged.find((doc) => doc.id !== selected.id) ?? null : null;
 
+  useEffect(() => {
+    if (list?.key !== listKey({ review: true })) return;
+    const known = new Set(reviewOrder.current);
+    const added = list.documents.filter((doc) => doc.needsReview && !known.has(doc.id)).map((doc) => doc.id);
+    if (added.length) reviewOrder.current = [...reviewOrder.current, ...added];
+  }, [list]);
+
   // "Review N files" opens the first flagged file as soon as that list arrives.
   useEffect(() => {
     if (!openFirstReview.current || view.kind !== 'review' || list?.key !== listKey({ review: true })) return;
@@ -635,7 +650,7 @@ function DocumentsPage(props: PageProps) {
 
   /**
    * Offer to remember a hand correction as a rule: the preparer moved this file
-   * away from Vault's choice, its vendor is known, and no rule covers it yet.
+   * away from Faem's choice, its vendor is known, and no rule covers it yet.
    */
   function offerFor(doc: DocumentRow | null): RuleOffer | null {
     if (!doc || doc.classifier !== 'manual' || doc.folderSlug === INBOX) return null;
@@ -658,6 +673,7 @@ function DocumentsPage(props: PageProps) {
 
   function startReview() {
     handled.current = new Set();
+    reviewOrder.current = [];
     setQuery('');
     openFirstReview.current = true;
     if (view.kind === 'review' && list?.key === listKey({ review: true })) {
@@ -672,11 +688,14 @@ function DocumentsPage(props: PageProps) {
   /** Move on to the next flagged file. True when that was the last one. */
   function advance(doneId: string): boolean {
     handled.current.add(doneId);
-    // The next file after this one in the list, wrapping round to the top.
-    const at = flagged.findIndex((doc) => doc.id === doneId);
-    const ordered = at >= 0 ? [...flagged.slice(at + 1), ...flagged.slice(0, at)] : flagged;
-    const next = ordered.find((doc) => !handled.current.has(doc.id));
-    setSelected(next ?? null);
+    // The next file after this one in the pass, wrapping round to the top.
+    const order = reviewOrder.current;
+    const at = order.indexOf(doneId);
+    const rotated = at >= 0 ? [...order.slice(at + 1), ...order.slice(0, at)] : order;
+    const waiting = new Map(flagged.filter((doc) => !handled.current.has(doc.id)).map((doc) => [doc.id, doc]));
+    const nextId = rotated.find((id) => waiting.has(id));
+    const next = (nextId ? waiting.get(nextId) : undefined) ?? waiting.values().next().value ?? null;
+    setSelected(next);
     return next == null;
   }
 
@@ -961,7 +980,7 @@ function DocumentsPage(props: PageProps) {
     }
   }
 
-  /** Put a hand-moved file back where Vault had filed it. */
+  /** Put a hand-moved file back where Faem had filed it. */
   async function onPutBack(doc: DocumentRow) {
     if (!doc.previous) return;
     try {
@@ -1053,7 +1072,7 @@ function DocumentsPage(props: PageProps) {
   const descriptions: Record<View['kind'], string | undefined> = {
     inbox: undefined,
     all: 'Every sorted file, by folder. Open a folder, or scan the full list below.',
-    review: 'Vault was not sure where these go. Keep each one where it is, or open it to move it.',
+    review: 'Faem was not sure where these go. Keep each one where it is, or open it to move it.',
     changed: 'Every file you moved or checked, newest first. Open one to move it back.',
     folder: view.kind === 'folder' ? folders.find((item) => item.slug === view.slug)?.description : undefined,
     saved: 'Every file this rule matches, wherever it is filed.',
@@ -1088,7 +1107,7 @@ function DocumentsPage(props: PageProps) {
         <Banner
           status="warning"
           title={`Next: ${plural(reviewCount, 'file')} to check`}
-          description="Vault was not sure where these go. Keep each one, or move it. One click each."
+          description="Faem was not sure where these go. Keep each one, or move it. One click each."
           collapsible={false}
           endContent={<Button label={`Check ${plural(reviewCount, 'file')}`} size="sm" variant="primary" onClick={startReview} />}
         />
@@ -1278,7 +1297,7 @@ function DocumentsPage(props: PageProps) {
                 <VStack as="ul" gap={0} className="divide-y divide-border rounded-lg border border-border">
                   {elsewhere.slice(0, 8).map((doc) => {
                     const owner = props.clients.find((item) => item.id === doc.clientId);
-                    const money = formatMoney(doc.amountCents);
+                    const money = formatMoney(doc.amountCents, doc.currency);
                     return (
                       <li key={doc.id}>
                         <button

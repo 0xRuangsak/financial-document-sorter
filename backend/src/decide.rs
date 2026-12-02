@@ -146,18 +146,18 @@ pub fn decide(
     let unreadable = doc.text.trim().is_empty();
     let mut detail = match &hit.term {
         Some(term) if term == "filename tax form" => "The file name looks like a tax form.".into(),
-        Some(_) if unreadable => "Vault could not read any words in this file; its name points to this folder.".into(),
-        None if unreadable => "Vault could not read any words in this file, and its name does not point to a folder.".into(),
+        Some(_) if unreadable => "Faem could not read any words in this file; its name points to this folder.".into(),
+        None if unreadable => "Faem could not read any words in this file, and its name does not point to a folder.".into(),
         Some(term) => format!("The file mentions “{term}”."),
         None => "Nothing in the file clearly points to a folder.".into(),
     };
     // A shop receipt is proof of payment and a business cost at once. Which
     // folder it goes in is the firm's habit, not something the words decide,
-    // so Vault asks until a rule settles it for that vendor.
+    // so Faem asks until a rule settles it for that vendor.
     let convention = hit.folder == "receipts";
     if convention {
         detail = format!(
-            "{detail} A receipt can belong in Receipts or Expenses, depending on how your firm books it, so Vault asks until a rule decides."
+            "{detail} A receipt can belong in Receipts or Expenses, depending on how your firm books it, so Faem asks until a rule decides."
         );
     }
     if let Some(note) = model_note {
@@ -290,7 +290,7 @@ mod tests {
 
     #[test]
     fn a_file_without_words_says_so() {
-        let doc = analyze("pepoer-floorplan.xlsx", "");
+        let doc = analyze("studio-floorplan.xlsx", "");
         let decision = decide(&doc, Uuid::nil(), &[], None, None);
         assert!(decision.detail.contains("could not read any words"), "{}", decision.detail);
         assert!(decision.detail.contains("does not point"), "{}", decision.detail);

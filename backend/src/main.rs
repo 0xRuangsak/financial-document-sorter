@@ -50,7 +50,7 @@ struct PileConfig {
 impl Default for PileConfig {
     fn default() -> Self {
         Self {
-            client: "pepoer".into(),
+            client: "studio".into(),
             dir: "inbox".into(),
         }
     }
@@ -175,6 +175,8 @@ struct DocumentDto {
     byte_size: i64,
     vendor: Option<String>,
     amount_cents: Option<i64>,
+    /// "THB" when the document prices in baht, else "USD".
+    currency: &'static str,
     doc_date: Option<NaiveDate>,
     confidence: f32,
     classifier: String,
@@ -352,6 +354,7 @@ async fn main() {
         .route("/api/rules", get(list_rules).post(create_rule))
         .route("/api/rules/:id", axum::routing::delete(delete_rule).put(update_rule))
         .route("/api/search", get(search_firm))
+        .route("/api/signups", post(sign_up))
         .route(
             "/api/clients/:id/documents",
             get(list_documents).post(upload),
@@ -394,6 +397,52 @@ async fn connect_with_retry(url: &str) -> PgPool {
         }
     }
     panic!("postgres did not become reachable");
+}
+
+#[derive(Deserialize)]
+struct SignUpBody {
+    email: String,
+    source: Option<String>,
+}
+
+/// An email left on the landing page. Saying the same address twice is not
+/// an error; the answer says it was already there.
+async fn sign_up(State(state): State<AppState>, Json(body): Json<SignUpBody>) -> Result<(StatusCode, Json<Value>), AppError> {
+    let email = body.email.trim().to_lowercase();
+    if !valid_email(&email) {
+        return Err(AppError::BadRequest("Enter an email address such as name@office.co.th".into()));
+    }
+    let source = body
+        .source
+        .as_deref()
+        .map(str::trim)
+        .filter(|s| !s.is_empty() && s.len() <= 40)
+        .unwrap_or("landing")
+        .to_string();
+    let added = sqlx::query("INSERT INTO signups (id, email, source) VALUES ($1, $2, $3) ON CONFLICT (lower(email)) DO NOTHING")
+        .bind(Uuid::new_v4())
+        .bind(&email)
+        .bind(&source)
+        .execute(&state.db)
+        .await?
+        .rows_affected()
+        == 1;
+    let status = if added { StatusCode::CREATED } else { StatusCode::OK };
+    Ok((status, Json(json!({ "ok": true, "alreadySignedUp": !added }))))
+}
+
+/// One @, something on each side, a dot in the domain, no spaces, and short
+/// enough for a real mailbox. The mailbox itself is checked by writing to it.
+fn valid_email(email: &str) -> bool {
+    let Some((local, domain)) = email.split_once('@') else { return false };
+    !local.is_empty()
+        && email.len() <= 254
+        && local.len() <= 64
+        && !domain.contains('@')
+        && domain.contains('.')
+        && !domain.starts_with('.')
+        && !domain.ends_with('.')
+        && !email.chars().any(|c| c.is_whitespace() || c.is_control())
 }
 
 async fn health(State(state): State<AppState>) -> Result<Json<Value>, AppError> {
@@ -1378,7 +1427,7 @@ async fn ask_jev(
         Ok(answer) => (Some(answer), None),
         Err(err) => {
             tracing::warn!(%filename, error = %err, "jev unavailable, using keywords");
-            (None, Some("The AI could not be reached, so Vault went by the words in the file.".into()))
+            (None, Some("The AI could not be reached, so Faem went by the words in the file.".into()))
         }
     }
 }
@@ -1724,6 +1773,7 @@ fn document_dto(row: &DocumentRow) -> DocumentDto {
         byte_size: row.byte_size,
         vendor: row.vendor.clone(),
         amount_cents: row.amount_cents,
+        currency: extract::currency_of(&row.text_content),
         doc_date: row.doc_date,
         confidence: row.confidence,
         classifier: row.classifier.clone(),
@@ -1827,9 +1877,21 @@ mod tests {
     }
 
     #[test]
-    fn pile_defaults_to_pepoer_inbox() {
+    fn landing_emails_are_checked_loosely() {
+        assert!(valid_email("ploy@northline.co.th"));
+        assert!(valid_email("a.b+pilot@example.com"));
+        assert!(!valid_email("ploy"));
+        assert!(!valid_email("ploy@office"));
+        assert!(!valid_email("ploy @office.com"));
+        assert!(!valid_email("@office.com"));
+        assert!(!valid_email("ploy@@office.com"));
+        assert!(!valid_email("ploy@office.com."));
+    }
+
+    #[test]
+    fn pile_defaults_to_studio_inbox() {
         let pile = PileConfig::default();
-        assert_eq!(pile.client, "pepoer");
+        assert_eq!(pile.client, "studio");
         assert_eq!(pile.dir, "inbox");
     }
 }

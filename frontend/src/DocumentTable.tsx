@@ -85,7 +85,7 @@ export function DocumentTable({ docs, showFolder, folderName, onOpen, onKeep, on
     align: 'end',
     width: pixel(wide ? 130 : 110),
     renderCell: (doc) => {
-      const money = formatMoney(doc.amountCents);
+      const money = formatMoney(doc.amountCents, doc.currency);
       if (!money) return <Text color="disabled">None found</Text>;
       return (
         <Text hasTabularNumbers weight="medium">

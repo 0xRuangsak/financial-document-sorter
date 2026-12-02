@@ -46,6 +46,49 @@ def pdf_bytes(lines: list[str]) -> bytes:
     return bytes(out)
 
 
+def write_xlsx(path: Path, rows: list[list]) -> None:
+    """A minimal .xlsx: one sheet, shared strings, fixed timestamps so the
+    bytes are the same on every run."""
+    import zipfile
+    from xml.sax.saxutils import escape
+
+    strings: list[str] = []
+
+    def index(text: str) -> int:
+        if text not in strings:
+            strings.append(text)
+        return strings.index(text)
+
+    body = []
+    for r, row in enumerate(rows, 1):
+        cells = []
+        for c, value in enumerate(row):
+            ref = f"{'ABCDEFGHIJ'[c]}{r}"
+            if isinstance(value, str):
+                cells.append(f'<c r="{ref}" t="s"><v>{index(value)}</v></c>')
+            else:
+                cells.append(f'<c r="{ref}"><v>{value}</v></c>')
+        body.append(f'<row r="{r}">{"".join(cells)}</row>')
+    main = "http://schemas.openxmlformats.org/spreadsheetml/2006/main"
+    rel = "http://schemas.openxmlformats.org/officeDocument/2006/relationships"
+    pkg = "http://schemas.openxmlformats.org/package/2006"
+    parts = {
+        "[Content_Types].xml": f'<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="{pkg}/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/xl/sharedStrings.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sharedStrings+xml"/></Types>',
+        "_rels/.rels": f'<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="{pkg}/relationships"><Relationship Id="rId1" Type="{rel}/officeDocument" Target="xl/workbook.xml"/></Relationships>',
+        "xl/workbook.xml": f'<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook xmlns="{main}" xmlns:r="{rel}"><sheets><sheet name="Floor plan" sheetId="1" r:id="rId1"/></sheets></workbook>',
+        "xl/_rels/workbook.xml.rels": f'<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="{pkg}/relationships"><Relationship Id="rId1" Type="{rel}/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="{rel}/sharedStrings" Target="sharedStrings.xml"/></Relationships>',
+        "xl/worksheets/sheet1.xml": f'<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="{main}"><sheetData>{"".join(body)}</sheetData></worksheet>',
+    }
+    shared = "".join(f"<si><t>{escape(t)}</t></si>" for t in strings)
+    parts["xl/sharedStrings.xml"] = f'<?xml version="1.0" encoding="UTF-8" standalone="yes"?><sst xmlns="{main}" count="{len(strings)}" uniqueCount="{len(strings)}">{shared}</sst>'
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with zipfile.ZipFile(path, "w", zipfile.ZIP_DEFLATED) as archive:
+        for name, data in parts.items():
+            info = zipfile.ZipInfo(name, date_time=(2025, 12, 1, 0, 0, 0))
+            info.compress_type = zipfile.ZIP_DEFLATED
+            archive.writestr(info, data)
+
+
 def write_pdf(path: Path, lines: list[str]) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_bytes(pdf_bytes(lines))
@@ -146,8 +189,8 @@ DOCS = {
         "Total: $2,110.33",
         "Date: 2025-11-30",
     ],
-    "inbox/pepoer-retainer-deposit.pdf": [
-        "Pepoer Studio",
+    "inbox/studio-retainer-deposit.pdf": [
+        "Paypers Studio",
         "Payment received",
         "Payer: Northwind Gallery",
         "Retainer received for brand work",
@@ -168,7 +211,7 @@ DOCS = {
         "Paid by Visa ending 4242",
     ],
     "inbox/first-national-checking-dec.pdf": [
-        "Pepoer Studio",
+        "Paypers Studio",
         "First National Bank",
         "Bank statement",
         "Checking account 7781",
@@ -178,7 +221,7 @@ DOCS = {
         "Date: 2025-12-31",
     ],
     "inbox/payroll-register-nov.pdf": [
-        "Pepoer Studio",
+        "Paypers Studio",
         "Payroll register",
         "Pay period: November 1-30, 2025",
         "Employee: Ploy",
@@ -188,7 +231,7 @@ DOCS = {
     ],
     "inbox/issued-invoice-1044.pdf": [
         "INVOICE",
-        "Pepoer Studio",
+        "Paypers Studio",
         "Invoice 1044",
         "Bill to: Harbor Bakehouse",
         "Brand illustrations",
@@ -199,7 +242,7 @@ DOCS = {
     "inbox/form-w2-2025.pdf": [
         "Form W-2 Wage and Tax Statement",
         "Tax year 2025",
-        "Employer: Pepoer Studio",
+        "Employer: Paypers Studio",
         "Employee: Ploy",
         "Wages: $57,600.00",
         "Federal income tax withheld: $6,200.00",
@@ -233,9 +276,11 @@ def main() -> None:
         "This is not a bill.\n",
         encoding="utf-8",
     )
-    # Not a spreadsheet. The app should file it without refusing the upload.
-    (ROOT / "inbox" / "pepoer-floorplan.xlsx").write_bytes(
-        b"PK\x03\x04demo floor plan export, not a financial workbook"
+    # A real workbook with no financial words: Vault reads its cells but no
+    # folder fits, so it lands in Other and asks to be checked.
+    write_xlsx(
+        ROOT / "inbox" / "studio-floorplan.xlsx",
+        [["Floor plan, Paypers Studio office"], ["Room", "Area (sq m)"], ["Studio A", 42], ["Studio B", 36], ["Storage", 12]],
     )
     print(f"wrote samples under {ROOT}")
 
