@@ -2,7 +2,7 @@
 
 Vault sorts a client's year-end documents into the folders a preparer actually works from, then lets that preparer search the same pile. It is a Paypers pitch slice for an accounting firm, not a second ledger and not a practice-management suite.
 
-The demo firm is **Northline Ledger**. The three clients are fictional: **Pepoer Studio** (Ploy), **Harbor Bakehouse**, and **Lumen Clinic**. Nothing in the sample files is a real person or a real business.
+The demo firm is **Northline Ledger**. The three clients are fictional: **Paypers Studio** (Ploy), **Harbor Bakehouse**, and **Lumen Clinic**. Nothing in the sample files is a real person or a real business.
 
 ## Run it
 
@@ -18,7 +18,7 @@ The first run copies `.env.example` to `.env`, builds the images (a few minutes,
   Vault is running.
 
   App             http://localhost:8080/
-  Demo start      http://localhost:8080/#/pepoer/inbox   Pepoer Studio's unsorted pile
+  Demo start      http://localhost:8080/#/studio/inbox   Paypers Studio's unsorted pile
   Rules           http://localhost:8080/#/rules
   Pitch deck      http://localhost:8080/pitch/   arrow keys move, N shows speaker notes
   API health      http://localhost:8080/api/health
@@ -26,7 +26,7 @@ The first run copies `.env.example` to `.env`, builds the images (a few minutes,
   AI sorting      off, so rules and keywords sort (add JEV_API_KEY to .env to turn it on)
 ```
 
-The API log follows below the links. **Ctrl+C stops everything and removes the containers, the network, and the database and upload volumes**, then checks that nothing is left. The next `make up` starts from the seeded demo again, with Pepoer's pile unsorted. Built images stay, so the second start takes seconds.
+The API log follows below the links. **Ctrl+C stops everything and removes the containers, the network, and the database and upload volumes**, then checks that nothing is left. The next `make up` starts from the seeded demo again, with Paypers Studio's pile unsorted. Built images stay, so the second start takes seconds.
 
 | Command | What it does |
 |---|---|
@@ -40,7 +40,7 @@ Put the Jev key in `.env` for live classification. The demo still files every sa
 
 ### The demo, in order
 
-1. Open the **Demo start** link. Pepoer Studio's nine files sit in the inbox as a loose pile. They are already searchable; nothing is filed yet.
+1. Open the **Demo start** link. Paypers Studio's nine files sit in the inbox as a loose pile. They are already searchable; nothing is filed yet.
 2. Press **Sort 9 files**. Each paper leaves the pile as it is filed and the folder counts tick up. Staples goes to Expenses because a rule says so, even though the page is a store receipt. The W-2 and the payroll register go by rule too. The coffee photo goes to Jev when the key works.
 3. The run ends with **Check 3 files**. It opens the first unsure file and asks one question: does it belong here? Press **Yes, keep it** or pick another folder, and Vault moves on to the next one by itself. After the last one it says so, and the inbox reads **All caught up**.
 4. One of the three is the coffee photo. A shop receipt can belong in Receipts or Expenses depending on the firm's habit, so Vault asks (**Keep in Receipts** or **Move to Expenses**, side by side) until a rule decides. Move it to Expenses and Vault offers **Always file Bluebottle Coffee in Expenses?** One click makes it a rule for this client (or for every client), and the rule can be undone right there; you never had to open the Rules page.
@@ -79,7 +79,7 @@ cd frontend && npm ci && npm run dev
 - Opening the app without a link returns to the page used last on that device. On a new device it opens a client with files waiting, else the client worked on most recently.
 - A manual move sticks; **Re-run rules** will not overwrite it, and says which matching files it left alone. A file you only kept ("yes, it belongs here") does follow a newer rule.
 - Confidence is shown as Sure, Fairly sure, or Unsure with the percentage. Under 0.72, or a low "does this fit one folder?" score paired with confidence under 0.90, the file is marked To check. A file you moved says "Set by you" instead.
-- The address bar follows the page (`#/pepoer/folder/receipts`), so back, reload, and links work.
+- The address bar follows the page (`#/studio/folder/receipts`), so back, reload, and links work.
 
 ## Architecture
 
@@ -112,7 +112,7 @@ Text comes from the PDF text layer, from plain text and CSV, and from a `vault-t
 - **Plain words on screen.** The API's classifier names (`rule`, `jev`, `keyword`, `manual`, `pending`) become "Rule", "AI", "Keywords", "You", and "Not sorted yet". Labels live in `frontend/src/labels.ts`.
 - **Astryx for the controls, Paypers for the look.** Components are Astryx (`@astryxdesign/core` 0.7.17). The Paypers look is an Astryx theme made with the theme editor (`frontend/themes/paypers`): indigo `#444fbf` accent, IBM Plex Sans Thai, pill buttons, the blue-tinted shadow, light only, success green from the income green. It follows `DESIGN.md` in [paypers-ai/paypers-landing](https://github.com/paypers-ai/paypers-landing). The app uses theme tokens, not hex values. Change the theme with `npx astryx experimental theme editor set paypers …`.
 - **One piece of motion.** A paper leaving the pile as it is filed. It respects reduced motion.
-- **Demo names** stay inside the Paypers fiction where it exists (Pepoer, Ploy) and use Harbor Bakehouse, Lumen Clinic, and Mira Chen elsewhere. No Acme, no John Doe.
+- **Demo names** stay inside the Paypers fiction where it exists (Paypers Studio, Ploy) and use Harbor Bakehouse, Lumen Clinic, and Mira Chen elsewhere. No Acme, no John Doe.
 - **Jev key** lives in gitignored `.env`. `.env.example` has a placeholder. Compose reads `.env`. A placeholder or a blank key turns Jev off.
 - **Postgres** is the only database. Schema is `backend/migrations`, applied by the API on boot.
 

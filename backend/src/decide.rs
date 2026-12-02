@@ -290,7 +290,7 @@ mod tests {
 
     #[test]
     fn a_file_without_words_says_so() {
-        let doc = analyze("pepoer-floorplan.xlsx", "");
+        let doc = analyze("studio-floorplan.xlsx", "");
         let decision = decide(&doc, Uuid::nil(), &[], None, None);
         assert!(decision.detail.contains("could not read any words"), "{}", decision.detail);
         assert!(decision.detail.contains("does not point"), "{}", decision.detail);

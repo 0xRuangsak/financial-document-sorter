@@ -349,9 +349,9 @@ mod tests {
 
     #[test]
     fn a_spreadsheet_is_read_cell_by_cell() {
-        let bytes = std::fs::read(concat!(env!("CARGO_MANIFEST_DIR"), "/../samples/inbox/pepoer-floorplan.xlsx")).unwrap();
+        let bytes = std::fs::read(concat!(env!("CARGO_MANIFEST_DIR"), "/../samples/inbox/studio-floorplan.xlsx")).unwrap();
         let text = xlsx_text(&bytes).expect("a real workbook");
-        assert!(text.contains("Floor plan"), "{text}");
+        assert!(text.contains("Floor plan, Paypers Studio"), "{text}");
         assert!(text.contains("Studio A\t42"), "{text}");
         assert_eq!(xlsx_text(b"PK not really a workbook"), None);
     }

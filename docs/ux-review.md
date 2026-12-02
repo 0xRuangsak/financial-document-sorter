@@ -20,7 +20,7 @@ Severity uses the 0 to 4 scale from the heuristics skill (4 blocks the task).
 
 | # | Finding | Heuristic | Severity | Fix |
 |---|---|---|---|---|
-| 1 | Pepoer's pile lived in a folder on disk. The screen said "Year-end pile holds 9 files" over an empty state, and still said it after sorting. | Visibility of system status | 4 | Files wait in an **inbox** shown as a pile; the status line follows the real state |
+| 1 | The demo client's pile lived in a folder on disk. The screen said "Year-end pile holds 9 files" over an empty state, and still said it after sorting. | Visibility of system status | 4 | Files wait in an **inbox** shown as a pile; the status line follows the real state |
 | 2 | "Rules" swapped the middle pane while the sidebar kept "All files" highlighted. No "you are here". | Trunk test, consistency | 3 | Documents and Rules are tabs; the sidebar only navigates, and the current item is marked |
 | 3 | Jargon on every row: "Keyword fallback", "35% · keyword", "Jev connected", "Noul". | Match the real world | 3 | "Sorted by Rule / AI / Keywords / You", a one-sentence reason per file, "Sure / Fairly sure / Unsure" |
 | 4 | Moving a file took a select and a separate Move button; Remove used a browser `confirm()`. | User control, efficiency | 2 | Changing the folder moves the file at once, with Undo; delete uses a proper confirmation |

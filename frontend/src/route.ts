@@ -5,8 +5,8 @@ import { useCallback, useEffect, useState } from 'react';
  * link all land on the same client and folder.
  *
  *   #/rules
- *   #/pepoer/inbox     #/pepoer/all     #/pepoer/review     #/pepoer/changed
- *   #/pepoer/folder/receipts             #/pepoer/saved/<rule id>
+ *   #/studio/inbox     #/studio/all     #/studio/review     #/studio/changed
+ *   #/studio/folder/receipts             #/studio/saved/<rule id>
  */
 export type View =
   | { kind: 'inbox' }

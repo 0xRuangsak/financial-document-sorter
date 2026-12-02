@@ -50,7 +50,7 @@ struct PileConfig {
 impl Default for PileConfig {
     fn default() -> Self {
         Self {
-            client: "pepoer".into(),
+            client: "studio".into(),
             dir: "inbox".into(),
         }
     }
@@ -1827,9 +1827,9 @@ mod tests {
     }
 
     #[test]
-    fn pile_defaults_to_pepoer_inbox() {
+    fn pile_defaults_to_studio_inbox() {
         let pile = PileConfig::default();
-        assert_eq!(pile.client, "pepoer");
+        assert_eq!(pile.client, "studio");
         assert_eq!(pile.dir, "inbox");
     }
 }

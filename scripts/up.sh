@@ -114,7 +114,7 @@ cat <<EOF
   ${BOLD}Vault is running.${RESET}
 
   App             ${BLUE}${BASE}/${RESET}
-  Demo start      ${BLUE}${BASE}/#/pepoer/inbox${RESET}   ${DIM}Pepoer Studio's unsorted pile${RESET}
+  Demo start      ${BLUE}${BASE}/#/studio/inbox${RESET}   ${DIM}Paypers Studio's unsorted pile${RESET}
   Rules           ${BLUE}${BASE}/#/rules${RESET}
   Pitch deck      ${BLUE}${BASE}/pitch/${RESET}   ${DIM}arrow keys move, N shows speaker notes${RESET}
   API health      ${BLUE}${BASE}/api/health${RESET}
