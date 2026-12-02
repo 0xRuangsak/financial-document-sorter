@@ -73,7 +73,7 @@ function Body(props: Props & { doc: DocumentRow }) {
   const folder = waiting ? 'the inbox' : folderName(doc.folderSlug);
   /** Receipts or Expenses is the firm's habit, so both answers get equal weight. */
   const receipt = doc.needsReview && doc.folderSlug === 'receipts';
-  const money = formatMoney(doc.amountCents);
+  const money = formatMoney(doc.amountCents, doc.currency);
   const date = formatDate(doc.docDate);
   const guesses = Object.entries(doc.probabilities ?? {})
     .sort((a, b) => b[1] - a[1])

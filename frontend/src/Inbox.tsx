@@ -164,7 +164,7 @@ function Pile({ docs, leaving, onOpen }: { docs: DocumentRow[]; leaving: string[
       className="flex flex-wrap justify-center gap-x-3 gap-y-4 rounded-xl bg-accent-muted/30 p-4 sm:justify-start sm:p-6"
     >
       {docs.map((doc, index) => {
-        const amount = formatMoney(doc.amountCents);
+        const amount = formatMoney(doc.amountCents, doc.currency);
         const out = leaving.includes(doc.id);
         return (
           <li key={doc.id} className={out ? 'motion-safe:animate-paper-out' : ''}>

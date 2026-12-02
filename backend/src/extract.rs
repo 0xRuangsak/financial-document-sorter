@@ -23,7 +23,34 @@ pub struct DocText {
     pub fields: Fields,
 }
 
+/// Thai with its tone marks dropped and ำ whole, for matching words only.
+/// PDF readers often lose a tone mark (ใบแจ้งหนี้ comes out ใบแจงหนี้) or split
+/// ำ into ํ and า, so labels and keywords are compared in this form.
+pub fn fold_thai(text: &str) -> String {
+    let bare: String = text
+        .chars()
+        .filter(|c| !matches!(c, '\u{0E47}'..='\u{0E4C}'))
+        .collect();
+    bare.replace("\u{0E4D}\u{0E32}", "\u{0E33}")
+}
+
+/// Thai digits (๐–๙) as Arabic ones, so "๑,๐๗๐.๐๐ บาท" reads like "1,070.00 บาท".
+pub fn arabic_digits(text: &str) -> std::borrow::Cow<'_, str> {
+    if !text.chars().any(|c| ('๐'..='๙').contains(&c)) {
+        return std::borrow::Cow::Borrowed(text);
+    }
+    text.chars()
+        .map(|c| match c {
+            '๐'..='๙' => char::from(b'0' + (c as u32 - '๐' as u32) as u8),
+            _ => c,
+        })
+        .collect::<String>()
+        .into()
+}
+
 pub fn analyze(filename: &str, text: &str) -> DocText {
+    let original = text;
+    let text = &*arabic_digits(text);
     let vendor_candidates = vendor_candidates(text);
     let amount_candidates = amount_candidates(text);
     let date_candidates = date_candidates(text);
@@ -32,7 +59,7 @@ pub fn analyze(filename: &str, text: &str) -> DocText {
     let doc_date = pick_date(text, &date_candidates);
     DocText {
         filename: filename.to_string(),
-        text: text.to_string(),
+        text: original.to_string(),
         fields: Fields {
             vendor,
             amount_cents,
@@ -110,14 +137,82 @@ pub fn parse_money(raw: &str) -> Option<i64> {
 fn vendor_re() -> &'static Regex {
     static RE: OnceLock<Regex> = OnceLock::new();
     RE.get_or_init(|| {
-        Regex::new(r"(?im)^(?:vendor|merchant|payee|supplier|billed by|paid to)\s*[:\-]\s*(.+?)\s*$")
+        Regex::new(r"(?im)^(?:vendor|merchant|payee|supplier|billed by|paid to|ผู้?ขาย|ชื่อร้?าน|ร้?านค้?า|ผู้?ให้?บริการ|ชื่อผู้?ขาย)\s*[:\-]\s*(.+?)\s*$")
             .unwrap()
     })
 }
 
 fn money_re() -> &'static Regex {
     static RE: OnceLock<Regex> = OnceLock::new();
-    RE.get_or_init(|| Regex::new(r"\$\s?\d{1,3}(?:,\d{3})*(?:\.\d{2})").unwrap())
+    // Dollars as before; baht as ฿1,234.00, 1,234.00 บาท or 1,234 THB.
+    RE.get_or_init(|| {
+        Regex::new(concat!(
+            r"\$\s?\d{1,3}(?:,\d{3})*\.\d{2}",
+            r"|฿\s?(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d{2})?",
+            r"|(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d{2})?\s?(?:บาท|THB)",
+        ))
+        .unwrap()
+    })
+}
+
+/// A figure with no currency mark, trusted only on a line labelled as a
+/// Thai total ("รวมเงิน 1,070.00"), which is how most Thai receipts print it.
+fn plain_money_re() -> &'static Regex {
+    static RE: OnceLock<Regex> = OnceLock::new();
+    RE.get_or_init(|| Regex::new(r"(?:\d{1,3}(?:,\d{3})+|\d+)\.\d{2}").unwrap())
+}
+
+fn thai_total_re() -> &'static Regex {
+    static RE: OnceLock<Regex> = OnceLock::new();
+    // Written as fold_thai leaves them: no tone marks.
+    RE.get_or_init(|| Regex::new(r"รวมทังสิน|ยอดรวม|รวมเงิน|ยอดชำระ|ยอดสุทธิ|จำนวนเงิน|เงินได").unwrap())
+}
+
+/// "THB" when the text prices things in baht, or is in Thai with no dollar
+/// sign; else "USD" (the English sample files).
+pub fn currency_of(text: &str) -> &'static str {
+    let baht = text.contains('฿') || text.contains("บาท") || text.contains("THB");
+    let thai = text.chars().any(|c| ('\u{0E01}'..='\u{0E5B}').contains(&c));
+    if baht || (thai && !text.contains('$')) {
+        "THB"
+    } else {
+        "USD"
+    }
+}
+
+/// Thai months, full and short ("ธันวาคม", "ธ.ค."), with a day and a year,
+/// the year usually Buddhist-era ("18 ธันวาคม 2568").
+fn thai_month_re() -> &'static Regex {
+    static RE: OnceLock<Regex> = OnceLock::new();
+    RE.get_or_init(|| {
+        Regex::new(r"(\d{1,2})\s*(มกราคม|กุมภาพันธ์?|มีนาคม|เมษายน|พฤษภาคม|มิถุนายน|กรกฎาคม|สิงหาคม|กันยายน|ตุลาคม|พฤศจิกายน|ธันวาคม|ม\.ค\.|ก\.พ\.|มี\.ค\.|เม\.ย\.|พ\.ค\.|มิ\.ย\.|ก\.ค\.|ส\.ค\.|ก\.ย\.|ต\.ค\.|พ\.ย\.|ธ\.ค\.)\s*(\d{4})").unwrap()
+    })
+}
+
+fn thai_month_number(name: &str) -> Option<u32> {
+    const MONTHS: [(&str, &str); 12] = [
+        ("มกราคม", "ม.ค."),
+        ("กุมภาพันธ์", "ก.พ."),
+        ("มีนาคม", "มี.ค."),
+        ("เมษายน", "เม.ย."),
+        ("พฤษภาคม", "พ.ค."),
+        ("มิถุนายน", "มิ.ย."),
+        ("กรกฎาคม", "ก.ค."),
+        ("สิงหาคม", "ส.ค."),
+        ("กันยายน", "ก.ย."),
+        ("ตุลาคม", "ต.ค."),
+        ("พฤศจิกายน", "พ.ย."),
+        ("ธันวาคม", "ธ.ค."),
+    ];
+    MONTHS
+        .iter()
+        .position(|(full, short)| fold_thai(name) == fold_thai(full) || name == *short)
+        .map(|i| i as u32 + 1)
+}
+
+/// A Buddhist-era year (2568) is the Gregorian year plus 543.
+fn gregorian(year: i32) -> i32 {
+    if year > 2400 { year - 543 } else { year }
 }
 
 fn iso_re() -> &'static Regex {
@@ -211,12 +306,26 @@ fn found_dates(text: &str) -> Vec<FoundDate> {
             push(raw, date);
         }
     }
+    for cap in thai_month_re().captures_iter(text) {
+        let raw = cap.get(0).unwrap().as_str().to_string();
+        let day: Option<u32> = cap[1].parse().ok();
+        let month = thai_month_number(&cap[2]);
+        let year: Option<i32> = cap[3].parse().ok().map(gregorian);
+        if let Some(date) = ymd(year, month, day) {
+            push(raw, date);
+        }
+    }
     for cap in slash_re().captures_iter(text) {
         let raw = cap.get(0).unwrap().as_str().to_string();
-        let month: Option<u32> = cap[1].parse().ok();
-        let day: Option<u32> = cap[2].parse().ok();
-        let year: Option<i32> = cap[3].parse().ok();
-        if let Some(date) = ymd(year, month, day) {
+        let first: Option<u32> = cap[1].parse().ok();
+        let second: Option<u32> = cap[2].parse().ok();
+        let year: i32 = match cap[3].parse() {
+            Ok(year) => year,
+            Err(_) => continue,
+        };
+        // A Buddhist-era year means a Thai date: day first (18/12/2568).
+        let (month, day, year) = if year > 2400 { (second, first, gregorian(year)) } else { (first, second, year) };
+        if let Some(date) = ymd(Some(year), month, day) {
             push(raw, date);
         }
     }
@@ -246,17 +355,21 @@ fn month_number(name: &str) -> Option<u32> {
 }
 
 fn pick_amount(text: &str, candidates: &[String]) -> Option<i64> {
-    if candidates.is_empty() {
-        return None;
-    }
     let labeled = Regex::new(r"(?i)\b(total due|amount due|grand total|total|gross pay|wages)\b").unwrap();
     for line in text.lines().rev() {
-        if Regex::new(r"(?i)subtotal").unwrap().is_match(line) {
+        let folded = fold_thai(line);
+        if Regex::new(r"(?i)subtotal|กอนภาษี").unwrap().is_match(&folded) {
             continue;
         }
-        if labeled.is_match(line) {
+        let thai = thai_total_re().is_match(&folded);
+        if labeled.is_match(line) || thai {
             if let Some(raw) = money_re().find(line) {
                 if let Some(cents) = parse_money(raw.as_str()) {
+                    return Some(cents);
+                }
+            }
+            if thai {
+                if let Some(cents) = plain_money_re().find(line).and_then(|raw| parse_money(raw.as_str())) {
                     return Some(cents);
                 }
             }
@@ -270,7 +383,7 @@ fn pick_date(text: &str, _candidates: &[String]) -> Option<NaiveDate> {
     if found.is_empty() {
         return None;
     }
-    let date_word = Regex::new(r"(?i)\bdate\b").unwrap();
+    let date_word = Regex::new(r"(?i)\bdate\b|วันที").unwrap();
     for line in text.lines() {
         if !date_word.is_match(line) {
             continue;
@@ -332,6 +445,62 @@ Paid by Visa ending 4242
             doc.fields.doc_date,
             Some(NaiveDate::from_ymd_opt(2025, 10, 14).unwrap())
         );
+    }
+
+    const THAI_RECEIPT: &str = "\
+ร้านกาแฟบ้านสวน
+ใบเสร็จรับเงิน/ใบกำกับภาษีอย่างย่อ
+ผู้ขาย: ร้านกาแฟบ้านสวน
+วันที่ 18 ธันวาคม 2568
+ลาเต้เย็น 2 แก้ว
+รวมเงิน 1,000.00
+ภาษีมูลค่าเพิ่ม 7% 70.00
+รวมทั้งสิ้น 1,070.00 บาท
+";
+
+    #[test]
+    fn thai_receipt_reads_vendor_baht_total_and_buddhist_year() {
+        let doc = analyze("slip.jpg", THAI_RECEIPT);
+        assert_eq!(doc.fields.vendor.as_deref(), Some("ร้านกาแฟบ้านสวน"));
+        assert_eq!(doc.fields.amount_cents, Some(107_000));
+        assert_eq!(
+            doc.fields.doc_date,
+            Some(NaiveDate::from_ymd_opt(2025, 12, 18).unwrap())
+        );
+        assert_eq!(currency_of(THAI_RECEIPT), "THB");
+        assert_eq!(currency_of(STAPLES), "USD");
+    }
+
+    #[test]
+    fn baht_written_every_common_way() {
+        for (text, cents) in [
+            ("ยอดชำระ ฿2,500", 250_000),
+            ("รวม 12,345.50 บาท", 1_234_550),
+            ("Total 980 THB", 98_000),
+            ("รวมทั้งสิ้น ๑,๐๗๐.๐๐ บาท", 107_000),
+            ("ยอดสุทธิ 4,280.00", 428_000),
+        ] {
+            assert_eq!(analyze("x.pdf", text).fields.amount_cents, Some(cents), "{text}");
+        }
+        // A bare figure is not money unless a Thai total labels it.
+        assert_eq!(analyze("x.pdf", "เลขที่ 1044.00").fields.amount_cents, None);
+    }
+
+    #[test]
+    fn thai_dates_short_months_and_slashes() {
+        for (text, ymd) in [
+            ("วันที่ 5 ม.ค. 2569", (2026, 1, 5)),
+            ("วันที่: 18/12/2568", (2025, 12, 18)),
+            ("Date: 12/18/2025", (2025, 12, 18)),
+            ("วันที่ 30 กันยายน 2025", (2025, 9, 30)),
+        ] {
+            let (y, m, d) = ymd;
+            assert_eq!(
+                analyze("x.pdf", text).fields.doc_date,
+                Some(NaiveDate::from_ymd_opt(y, m, d).unwrap()),
+                "{text}"
+            );
+        }
     }
 
     #[test]

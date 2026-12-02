@@ -16,7 +16,55 @@ pub fn text_from_bytes(filename: &str, bytes: &[u8]) -> String {
     } else {
         String::new()
     };
-    text.replace('\0', "").chars().take(20_000).collect()
+    let text: String = text.replace('\0', "").chars().take(20_000).collect();
+    plain_thai(&text)
+}
+
+/// Thai as Unicode spells it. Many Thai fonts draw a tone mark or vowel
+/// moved left or down as a separate glyph at a private-use code point
+/// (U+F700–U+F71A), and PDF text layers keep those, so "ใบแจ้งหนี้" reads
+/// back as "ใบแจ\u{F70B}งหนี้". Shaping also splits ำ into ํ and า.
+pub fn plain_thai(text: &str) -> String {
+    // U+F700 onward, in order: the shifted or tail-less letter, vowel or mark.
+    const VARIANTS: [char; 27] = [
+        '\u{0E10}', '\u{0E34}', '\u{0E35}', '\u{0E36}', '\u{0E37}', // ฐ, ิ ี ึ ื moved left
+        '\u{0E48}', '\u{0E49}', '\u{0E4A}', '\u{0E4B}', '\u{0E4C}', // ่ ้ ๊ ๋ ์ down and left
+        '\u{0E48}', '\u{0E49}', '\u{0E4A}', '\u{0E4B}', '\u{0E4C}', // ่ ้ ๊ ๋ ์ down
+        '\u{0E0D}', '\u{0E31}', '\u{0E4D}', '\u{0E47}', // ญ, ั ํ ็ moved left
+        '\u{0E48}', '\u{0E49}', '\u{0E4A}', '\u{0E4B}', '\u{0E4C}', // ่ ้ ๊ ๋ ์ left
+        '\u{0E38}', '\u{0E39}', '\u{0E3A}', // ุ ู ฺ down
+    ];
+    if !text.chars().any(|c| matches!(c, '\u{0E01}'..='\u{0E5B}' | '\u{F700}'..='\u{F71A}')) {
+        return text.to_string();
+    }
+    let mapped: Vec<char> = text
+        .chars()
+        .map(|c| match c {
+            '\u{F700}'..='\u{F71A}' => VARIANTS[(c as u32 - 0xF700) as usize],
+            _ => c,
+        })
+        .collect();
+    // ํ then า (a tone mark may sit between) is ำ.
+    let mut out = String::with_capacity(text.len());
+    let mut i = 0;
+    while i < mapped.len() {
+        let c = mapped[i];
+        if c == '\u{0E4D}' {
+            let tone = mapped.get(i + 1).filter(|t| matches!(t, '\u{0E48}'..='\u{0E4B}'));
+            let next = i + 1 + usize::from(tone.is_some());
+            if mapped.get(next) == Some(&'\u{0E32}') {
+                if let Some(t) = tone {
+                    out.push(*t);
+                }
+                out.push('\u{0E33}');
+                i = next + 1;
+                continue;
+            }
+        }
+        out.push(c);
+        i += 1;
+    }
+    out
 }
 
 /// The words in a spreadsheet: every cell's text, sheet by sheet, so a
@@ -354,6 +402,33 @@ mod tests {
         assert!(text.contains("Floor plan, Paypers Studio"), "{text}");
         assert!(text.contains("Studio A\t42"), "{text}");
         assert_eq!(xlsx_text(b"PK not really a workbook"), None);
+    }
+
+    #[test]
+    fn thai_pdfs_are_read_and_filed() {
+        let read = |name: &str| {
+            let path = format!("{}/../samples/inbox/{name}", env!("CARGO_MANIFEST_DIR"));
+            let text = text_from_bytes(name, &std::fs::read(path).unwrap());
+            (crate::keywords::classify(name, &text).folder, crate::extract::analyze(name, &text).fields, text)
+        };
+        let (folder, fields, text) = read("inv-2568-031.pdf");
+        assert!(text.contains("ใบแจ้งหนี้") && text.contains("ยอดชำระทั้งสิ้น"), "{text}");
+        assert_eq!(folder, "invoices", "{text}");
+        assert_eq!(fields.amount_cents, Some(1_926_000), "{text}");
+        assert_eq!(fields.doc_date, chrono::NaiveDate::from_ymd_opt(2025, 12, 5), "{text}");
+        assert_eq!(crate::extract::currency_of(&text), "THB");
+        let (folder, fields, text) = read("wht-northwind-nov.pdf");
+        assert_eq!(folder, "tax_forms", "{text}");
+        assert_eq!(fields.amount_cents, Some(4_000_000), "{text}");
+        assert_eq!(fields.doc_date, chrono::NaiveDate::from_ymd_opt(2025, 11, 28), "{text}");
+    }
+
+    #[test]
+    fn thai_glyph_variants_read_as_plain_thai() {
+        assert_eq!(plain_thai("ใบแจ\u{F70B}งหนี้"), "ใบแจ้งหนี้");
+        assert_eq!(plain_thai("จ\u{0E4D}\u{0E32}นวน"), "จำนวน");
+        assert_eq!(plain_thai("น\u{0E4D}\u{0E49}\u{0E32}"), "น\u{0E49}\u{0E33}");
+        assert_eq!(plain_thai("Total: $86.40"), "Total: $86.40");
     }
 
     #[test]

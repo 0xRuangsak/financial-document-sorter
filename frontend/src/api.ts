@@ -45,6 +45,8 @@ export interface DocumentRow {
   byteSize: number;
   vendor: string | null;
   amountCents: number | null;
+  /** "THB" when the document prices in baht, else "USD". */
+  currency: 'THB' | 'USD';
   docDate: string | null;
   confidence: number;
   classifier: string;
@@ -264,8 +266,12 @@ export function textUrl(id: string) {
   return `/api/documents/${id}/text`;
 }
 
-const money = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' });
+const money = {
+  USD: new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' }),
+  THB: new Intl.NumberFormat('en-US', { style: 'currency', currency: 'THB', currencyDisplay: 'narrowSymbol' }),
+};
 
-export function formatMoney(cents: number | null): string | null {
-  return cents == null ? null : money.format(cents / 100);
+/** $86.40 or ฿1,070.00, in the document's own currency. */
+export function formatMoney(cents: number | null, currency: DocumentRow['currency'] = 'USD'): string | null {
+  return cents == null ? null : (money[currency] ?? money.USD).format(cents / 100);
 }

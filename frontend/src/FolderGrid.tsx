@@ -19,7 +19,7 @@ interface Props {
 
 /** "Bluebottle Coffee, $14.25, to check": who, how much, and any mark. */
 function fileDetails(doc: DocumentRow): string {
-  const parts = [doc.vendor, formatMoney(doc.amountCents), doc.needsReview ? 'to check' : doc.classifier === 'rule' ? 'by rule' : null];
+  const parts = [doc.vendor, formatMoney(doc.amountCents, doc.currency), doc.needsReview ? 'to check' : doc.classifier === 'rule' ? 'by rule' : null];
   return parts.filter(Boolean).join(', ') || 'No vendor or amount found';
 }
 

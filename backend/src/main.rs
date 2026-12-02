@@ -175,6 +175,8 @@ struct DocumentDto {
     byte_size: i64,
     vendor: Option<String>,
     amount_cents: Option<i64>,
+    /// "THB" when the document prices in baht, else "USD".
+    currency: &'static str,
     doc_date: Option<NaiveDate>,
     confidence: f32,
     classifier: String,
@@ -1425,7 +1427,7 @@ async fn ask_jev(
         Ok(answer) => (Some(answer), None),
         Err(err) => {
             tracing::warn!(%filename, error = %err, "jev unavailable, using keywords");
-            (None, Some("The AI could not be reached, so Vault went by the words in the file.".into()))
+            (None, Some("The AI could not be reached, so Faem went by the words in the file.".into()))
         }
     }
 }
@@ -1771,6 +1773,7 @@ fn document_dto(row: &DocumentRow) -> DocumentDto {
         byte_size: row.byte_size,
         vendor: row.vendor.clone(),
         amount_cents: row.amount_cents,
+        currency: extract::currency_of(&row.text_content),
         doc_date: row.doc_date,
         confidence: row.confidence,
         classifier: row.classifier.clone(),

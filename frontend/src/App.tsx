@@ -1297,7 +1297,7 @@ function DocumentsPage(props: PageProps) {
                 <VStack as="ul" gap={0} className="divide-y divide-border rounded-lg border border-border">
                   {elsewhere.slice(0, 8).map((doc) => {
                     const owner = props.clients.find((item) => item.id === doc.clientId);
-                    const money = formatMoney(doc.amountCents);
+                    const money = formatMoney(doc.amountCents, doc.currency);
                     return (
                       <li key={doc.id}>
                         <button
