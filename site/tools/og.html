@@ -16,29 +16,38 @@
   .head { padding: 18px 22px; border-bottom: 1px solid #E2E5E9; display: flex; justify-content: space-between; align-items: center; }
   .head b { font-size: 18px; } .head span { font-size: 14px; color: #4B5B6B; display: block; margin-top: 2px; }
   .row { padding: 15px 22px; border-bottom: 1px solid #E2E5E9; }
-  .row:last-child { border-bottom: 0; background: rgba(185,28,28,.04); }
   .top { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
   .fn { font-family: "JetBrains Mono", monospace; font-size: 15px; font-weight: 600; }
   .why { margin-top: 6px; font-size: 14px; color: #4B5B6B; display: flex; align-items: center; gap: 8px; }
   .folder { display: inline-flex; align-items: center; gap: 5px; padding: 2px 9px; border-radius: 99px; background: #FCF3DF; border: 1px solid #F2B544; color: #0B1F33; font-weight: 600; font-size: 13px; }
   .badge { font-size: 13px; font-weight: 700; padding: 3px 10px; border-radius: 99px; font-variant-numeric: tabular-nums; }
   .sure { color: #15803D; background: rgba(21,128,61,.1); } .check { color: #B91C1C; background: rgba(185,28,28,.1); }
+  .share { color: #115E59; background: #E7F5F2; }
+  .list { padding: 14px 22px 16px; background: #F7F7F4; font-size: 14px; }
+  .list b { font-size: 12px; text-transform: uppercase; letter-spacing: .08em; color: #4B5B6B; }
+  .ci { margin-top: 6px; color: #4B5B6B; } .ci span { font-weight: 700; margin-right: 6px; }
+  .ci .sure { color: #15803D; background: none; padding: 0; } .ci .likely { color: #B45309; } .ci .miss { color: #B91C1C; }
+  .fn { font-size: 14px; }
 </style>
 </head>
 <body>
   <div class="bar"></div>
   <div class="left">
     <img class="logo" src="../img/wordmark.svg" alt="">
-    <h1>Drop the pile. Get client-ready folders.</h1>
-    <p class="sub">Your rules and AI file every document into standard folders, and you see why each one went where.</p>
+    <h1>Drop the pile.<br>Share the vault.</h1>
+    <p class="sub">Records and folders from a client's pile, and one link where the client uploads, sees what's missing and downloads what's ready.</p>
     <p class="foot">For tax preparers · US · UK · Canada · Australia</p>
   </div>
   <div class="card">
-    <div class="head"><div><b>Ortiz Design Studio LLC</b><span>Tax year 2025 · 13 files sorted</span></div><span class="badge check">4 to check</span></div>
-    <div class="row"><div class="top"><span class="fn">W2_2025_Maya_Ortiz.pdf</span><span class="badge sure">Sure 100%</span></div><div class="why"><span class="folder">Tax Forms</span>Your rule “Tax forms by filename”</div></div>
-    <div class="row"><div class="top"><span class="fn">Staples receipt.pdf</span><span class="badge sure">Sure 100%</span></div><div class="why"><span class="folder">Expenses</span>Your rule beat the AI</div></div>
-    <div class="row"><div class="top"><span class="fn">bank_stmt_dec2025.pdf</span><span class="badge sure">Sure 94%</span></div><div class="why"><span class="folder">Bank Statements</span>Statement, Dec 1–31</div></div>
-    <div class="row"><div class="top"><span class="fn">IMG_4471.jpg</span><span class="badge check">Check 58%</span></div><div class="why"><span class="folder">Receipts</span>Photo, faint total</div></div>
+    <div class="head"><div><b>Ortiz Design Studio LLC</b><span>Tax year 2025 · 13 files filed</span></div><span class="badge share">Shared with client</span></div>
+    <div class="row"><div class="top"><span class="fn">2025_W2_LakeviewCreativeAgency.pdf</span></div><div class="why"><span class="folder">Tax Forms</span>W-2 · $18,400.00</div></div>
+    <div class="row"><div class="top"><span class="fn">2025-12_BankStatement_LoneStar…</span></div><div class="why"><span class="folder">Bank Statements</span>••••6612 · Dec 2025</div></div>
+    <div class="row"><div class="top"><span class="fn">2025-11-02_Receipt_Staples.pdf</span></div><div class="why"><span class="folder">Expenses</span>Receipt · $86.40</div></div>
+    <div class="list"><b>Checklist</b>
+      <div class="ci"><span class="sure">✓ Received</span> W-2, 1099-NEC, bank statement…</div>
+      <div class="ci"><span class="likely">! Needs review</span> Receipts, mileage log</div>
+      <div class="ci"><span class="miss">○ Missing</span> 1099-INT, photo ID</div>
+    </div>
   </div>
 </body>
 </html>

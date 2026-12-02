@@ -18,6 +18,8 @@ interface Props {
   reviewCount: number;
   /** Files the preparer moved or checked by hand. */
   changedCount: number;
+  /** Checklist items nothing has arrived for yet. */
+  missingCount: number;
   /** Folder slug whose count just went up, for a brief bump. */
   bumped: string | null;
   onClient: (code: string) => void;
@@ -109,6 +111,13 @@ export function Sidebar(props: Props) {
             emphasis={reviewCount > 0 ? 'warning' : undefined}
             active={sameView(view, { kind: 'review' })}
             onClick={() => onView({ kind: 'review' })}
+          />
+          <NavItem
+            label="Checklist"
+            count={props.missingCount}
+            emphasis={props.missingCount > 0 ? 'warning' : undefined}
+            active={sameView(view, { kind: 'checklist' })}
+            onClick={() => onView({ kind: 'checklist' })}
           />
           <NavItem
             label="History"
@@ -218,6 +227,10 @@ export function CompactNav(props: Props) {
     {
       value: formatRoute({ tab: 'documents', client: client.code, view: { kind: 'review' } }),
       label: `To check (${reviewCount})`,
+    },
+    {
+      value: formatRoute({ tab: 'documents', client: client.code, view: { kind: 'checklist' } }),
+      label: `Checklist (${props.missingCount} missing)`,
     },
     {
       value: formatRoute({ tab: 'documents', client: client.code, view: { kind: 'changed' } }),

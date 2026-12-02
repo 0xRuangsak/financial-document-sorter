@@ -3,17 +3,17 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Clerkbox: Drop the pile. Get client-ready folders.</title>
-<meta name="description" content="Clerkbox turns a client's year-end pile of documents into client-ready folders for small tax and bookkeeping practices. Your rules first, AI second, and a reason and confidence score on every document.">
+<title>Clerkbox: Drop the pile. Share the vault.</title>
+<meta name="description" content="Clerkbox is a smart vault for small tax and bookkeeping practices. Upload a client's pile of PDFs and phone photos; Clerkbox files them into records and folders you can share with the client through one revocable link.">
 <meta name="theme-color" content="#0F766E">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Clerkbox">
-<meta property="og:title" content="Clerkbox: Drop the pile. Get client-ready folders.">
-<meta property="og:description" content="A sort desk for small tax and bookkeeping practices in the US, UK, Canada and Australia. Your rules beat the AI, and every document says where it went and why.">
+<meta property="og:title" content="Clerkbox: Drop the pile. Share the vault.">
+<meta property="og:description" content="A smart vault for 1 to 10 person tax and bookkeeping practices in the US, UK, Canada and Australia. Organize the pile, track what's missing, and share one link your client can upload to.">
 <meta property="og:image" content="/landing/img/og.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
-<meta property="og:image:alt" content="Clerkbox: Drop the pile. Get client-ready folders.">
+<meta property="og:image:alt" content="Clerkbox: Drop the pile. Share the vault.">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="img/favicon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="img/mark.svg">
@@ -21,7 +21,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500&display=swap">
 <style>
-  /* Clerkbox landing: a pile on one side, eight manila folders on the other.
+  /* Clerkbox landing: a client's pile on one side, the shared vault on the other.
      Ink for words, teal for the one action, manila only for folders. */
   :root {
     --ink: #0B1F33;
@@ -190,6 +190,45 @@
   .foot .wrap { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; padding-top: 22px; padding-bottom: 22px; }
   .foot img { height: 28px; width: auto; display: block; }
 
+
+  /* records, checklist and the client share */
+  .rec { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 3px 12px; margin: 0; font-size: 13px; }
+  .rec dt { color: var(--slate); }
+  .rec dd { margin: 0; font-weight: 500; min-width: 0; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+  .autoname { font-family: var(--mono); font-weight: 500; font-size: 13px; color: var(--teal-700); background: var(--teal-50); border-radius: 6px; padding: 2px 8px; overflow-wrap: anywhere; font-variant-ligatures: none; }
+  .check-list { display: grid; gap: 6px; }
+  .check-list li { display: flex; justify-content: space-between; align-items: center; gap: 10px; font-size: 14px; min-width: 0; }
+  .check-list li > span:first-child { min-width: 0; }
+  .st { flex: none; font-weight: 700; font-size: 12px; border-radius: 999px; padding: 2px 9px; white-space: nowrap; }
+  .st.ok { color: var(--sure); background: #E8F5EC; }
+  .st.rev { color: var(--likely); background: #FDF1E3; }
+  .st.miss { color: var(--check); background: #FCEBEB; }
+  .linkrow { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+  .linkrow .mono { font-size: 13px; color: var(--slate); min-width: 0; overflow-wrap: anywhere; }
+  .revoke { font-weight: 600; font-size: 13px; color: var(--check); border: 1.5px solid #F2C7C7; border-radius: 8px; padding: 2px 10px; background: var(--white); }
+
+  /* hero: the client's view of a share */
+  .share-view { display: grid; gap: 14px; padding: 20px; border-radius: 16px; background: var(--white); border: 1px solid var(--line); box-shadow: 0 24px 48px -32px rgba(11,31,51,.5); min-width: 0; }
+  .share-view .top { display: grid; gap: 2px; padding-bottom: 12px; border-bottom: 1px solid var(--line); }
+  .share-view .firm { font-size: 13px; color: var(--slate); }
+  .share-view h3 { font-size: 18px; }
+  .share-view .label { font-size: 12px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--slate); }
+  .drop { display: grid; place-items: center; gap: 2px; padding: 14px; border: 2px dashed #B8C1CB; border-radius: 12px; text-align: center; font-size: 14px; color: var(--slate); }
+  .drop b { color: var(--teal); }
+  .ready { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 8px 12px; border-radius: 10px; background: var(--teal-50); font-size: 14px; min-width: 0; }
+  .ready span:first-child { min-width: 0; overflow-wrap: anywhere; }
+  .ready b { flex: none; color: var(--teal-700); font-size: 13px; }
+  .hero-pile { display: flex; flex-wrap: wrap; gap: 8px; }
+  .hero-pile .doc { flex: 1 1 200px; }
+
+  /* positioning */
+  .pos { display: grid; gap: 16px; }
+  @media (min-width: 900px) { .pos { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+  .pos article { display: grid; gap: 10px; align-content: start; padding: 24px; border-radius: 16px; background: var(--white); border: 1px solid var(--line); }
+  .pos article.us { border: 2px solid var(--teal); background: var(--teal-50); }
+  .pos p { color: var(--slate); font-size: 16px; }
+  .pos .kicker { font-weight: 700; font-size: 13px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--teal); }
+
   @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
 </style>
 </head>
@@ -200,6 +239,7 @@
   <div class="wrap">
     <a class="logo" href="#top" aria-label="Clerkbox home"><img src="img/wordmark.svg" alt="Clerkbox" width="126" height="36"></a>
     <nav class="nav" aria-label="Main">
+      <a class="link" href="#features">Features</a>
       <a class="link" href="#how">How it works</a>
       <a class="link" href="#pricing">Pricing</a>
       <a class="link" href="#faq">FAQ</a>
@@ -213,62 +253,84 @@
   <section class="hero" id="top">
     <div class="wrap">
       <div class="hero-copy">
-        <p class="eyebrow">For tax preparers and small practices</p>
-        <h1>Drop the pile. Get <span class="teal nb">client-ready</span> folders.</h1>
-        <p class="lede">Clerkbox sorts a client's year-end documents (PDFs, phone photos of receipts, tax forms, statements) into eight folders. Your rules run first, AI files the rest, and anything it is unsure of waits for you with the reason.</p>
+        <p class="eyebrow">A smart vault for tax and bookkeeping practices</p>
+        <h1>Drop the pile. <span class="teal nb">Share the vault.</span></h1>
+        <p class="lede">Upload a client's dump of PDFs and phone photos. Clerkbox files them into structured records and folders you can share like Google Drive, so clients can upload, see what's still missing, and download what's ready.</p>
         <div class="ctas">
           <a class="btn" href="#signup">Join the early-access list</a>
           <a class="btn ghost" href="/">Try the demo app</a>
         </div>
         <p class="small">For practices of 1 to 10 people in the US, UK, Canada and Australia.</p>
       </div>
-      <div class="sorter" role="img" aria-label="A client's mixed pile of files, such as a W-2, a phone photo of a receipt and a bank statement, sorted into eight folders: Income, Expenses, Payroll, Bank Statements, Tax Forms, Invoices, Receipts and Other.">
-        <div class="pile" aria-hidden="true">
+      <div class="sorter" role="img" aria-label="A client's pile of files, such as a W-2 and a phone photo of a receipt, becomes a shared vault. The client's view shows an upload box, a checklist with the 1099-INT and photo ID still missing, and an engagement letter ready to download.">
+        <div class="hero-pile" aria-hidden="true">
           <p class="doc"><span class="kind">PDF</span><span class="mono">W2_2025_Maya_Ortiz.pdf</span></p>
           <p class="doc"><span class="kind photo">JPG</span><span class="mono">IMG_4471.jpg</span></p>
           <p class="doc"><span class="kind">PDF</span><span class="mono">bank_stmt_dec2025.pdf</span></p>
-          <p class="doc"><span class="kind">PDF</span><span class="mono">payroll_register_Q4.pdf</span></p>
+          <p class="doc"><span class="kind">XLSX</span><span class="mono">mileage_log_2025.xlsx</span></p>
         </div>
         <svg class="arrow" viewBox="0 0 40 40" aria-hidden="true"><path d="M6 20h26M22 10l10 10-10 10" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></svg>
-        <div class="folders" aria-hidden="true">
-          <p class="folder">Income</p><p class="folder">Expenses</p><p class="folder">Payroll</p><p class="folder">Bank Statements</p>
-          <p class="folder">Tax Forms</p><p class="folder">Invoices</p><p class="folder">Receipts</p><p class="folder">Other</p>
+        <div class="share-view" aria-hidden="true">
+          <div class="top">
+            <span class="firm">Shared by Fernhill Tax &amp; Bookkeeping</span>
+            <h3>Ortiz Design Studio LLC · 2025</h3>
+          </div>
+          <div class="drop"><b>Upload files</b><span>PDFs or phone photos</span></div>
+          <p class="label">Still missing</p>
+          <ul class="check-list">
+            <li><span>1099-INT from your bank</span><span class="st miss">Missing</span></li>
+            <li><span>Photo ID (driver's license or passport)</span><span class="st miss">Missing</span></li>
+          </ul>
+          <p class="label">Ready for you</p>
+          <p class="ready"><span>Engagement letter 2025 - Fernhill Tax &amp; Bookkeeping.pdf</span><b>Download</b></p>
         </div>
       </div>
     </div>
   </section>
 
-  <section class="section" aria-labelledby="why-h">
+  <section class="section" id="features" aria-labelledby="why-h">
     <div class="wrap">
       <div class="section-head">
-        <p class="eyebrow">Why Clerkbox</p>
-        <h2 id="why-h">You stay in charge of every file</h2>
+        <p class="eyebrow">What Clerkbox does</p>
+        <h2 id="why-h">Organize the pile, track what's missing, share one link</h2>
       </div>
       <div class="benefits">
         <article class="benefit">
-          <h3>Your rules beat the AI</h3>
-          <p>Rules run first. When a rule matches, it decides and the AI is not asked. Move a file by hand and it stays moved.</p>
-          <div class="mini" aria-label="Example">
-            <div class="top"><span class="name">Staples receipt.pdf</span><span class="band sure">Sure 100%</span></div>
-            <p class="to">Expenses</p>
-            <p class="why">Filed by your rule “Staples is always Expenses”. The AI would have said Receipts.</p>
+          <h3>Organize</h3>
+          <p>Your rules run first, AI second. Each document becomes a record with its type, payer, tax year, key amounts and a clean name, filed into Client, Tax year and eight folders. Move it and it stays moved.</p>
+          <div class="mini" aria-label="Example record">
+            <div class="top"><span class="name">W2_2025_Maya_Ortiz.pdf</span><span class="band sure">Sure 100%</span></div>
+            <span class="autoname">2025_W2_LakeviewCreativeAgency.pdf</span>
+            <dl class="rec">
+              <dt>Type</dt><dd>W-2</dd>
+              <dt>Payer</dt><dd>Lakeview Creative Agency</dd>
+              <dt>Tax year</dt><dd>2025</dd>
+              <dt>Wages</dt><dd>$18,400.00</dd>
+            </dl>
+            <p class="to">Tax Forms</p>
+            <p class="why">Filed by your rule “Tax forms by filename”.</p>
           </div>
         </article>
         <article class="benefit">
-          <h3>Nothing is silently misfiled</h3>
-          <p>Every document shows its folder, a one-sentence reason and a confidence score. Low-confidence files wait in To check.</p>
-          <div class="mini" aria-label="Example">
-            <div class="top"><span class="name">IMG_4471.jpg</span><span class="band check">Check 58%</span></div>
-            <p class="to">Receipts</p>
-            <p class="why">Phone photo of a coffee shop receipt. The total is faint.</p>
+          <h3>Checklist</h3>
+          <p>Start from a request list. Clerkbox compares it with what has arrived and marks each item Received, Needs review or Missing. Your client sees the same list.</p>
+          <div class="mini" aria-label="Example checklist">
+            <ul class="check-list">
+              <li><span>W-2 from each employer</span><span class="st ok">Received</span></li>
+              <li><span>1099-NEC from clients</span><span class="st ok">Received</span></li>
+              <li><span>1099-INT from your bank</span><span class="st miss">Missing</span></li>
+              <li><span>Business receipts</span><span class="st rev">Needs review</span></li>
+              <li><span>Photo ID</span><span class="st miss">Missing</span></li>
+            </ul>
           </div>
         </article>
         <article class="benefit">
-          <h3>One rule files and searches</h3>
-          <p>Write a rule once. It files next season's uploads and finds everything already filed, with a live preview before you save.</p>
-          <div class="mini" aria-label="Example">
-            <p class="rule-line">If the <b>vendor</b> contains <code>Adobe</code>, file it in <b>Expenses</b>.</p>
-            <div class="tags"><span class="tag">Files new uploads</span><span class="tag">Finds filed documents</span></div>
+          <h3>Share</h3>
+          <p>Send the client one link. No account to create. They upload, see what's still missing, and download the files you marked ready. Revoke the link whenever you like.</p>
+          <div class="mini" aria-label="Example share">
+            <p class="to" style="margin:0">Ortiz Design Studio LLC · 2025</p>
+            <div class="tags"><span class="tag">Upload</span><span class="tag">What's missing</span><span class="tag">Ready to download</span></div>
+            <div class="linkrow"><span class="mono">Client link · active</span><span class="revoke">Revoke</span></div>
           </div>
         </article>
       </div>
@@ -279,55 +341,82 @@
     <div class="wrap">
       <div class="section-head">
         <p class="eyebrow">How it works</p>
-        <h2 id="how-h">Four steps from pile to folders</h2>
+        <h2 id="how-h">From the pile to a vault your client can use</h2>
       </div>
       <ol class="steps">
         <li><h3>Drop the pile</h3><p>Drag in one client's PDFs, phone photos, spreadsheets and notes.</p></li>
-        <li><h3>Rules first</h3><p>Your firm's rules file what they match: “W-2 by file name goes to Tax Forms”.</p></li>
-        <li><h3>AI second</h3><p>AI files the rest, each with a reason and a confidence score.</p></li>
-        <li><h3>Check the few</h3><p>Keep or move what is in To check. One move can become a rule: “Always file Adobe in Expenses?”</p></li>
+        <li><h3>Rules first, AI second</h3><p>Your rules file what they match. AI files the rest, each with a reason and a confidence score. Unsure files wait in To check.</p></li>
+        <li><h3>Check the list</h3><p>The checklist shows what's received, what needs review and what's still missing.</p></li>
+        <li><h3>Share the vault with the client</h3><p>Send one link. The client uploads what's missing and downloads what you marked ready.</p></li>
       </ol>
       <div class="demo-cta">
-        <p><b>See it with a sample client.</b> <span class="soft">The demo app has a fictional design studio's 13-file pile, ready to sort.</span></p>
+        <p><b>See it with a sample client.</b> <span class="soft">The demo app has a fictional design studio's 13-file pile, a checklist, and a client share to open.</span></p>
         <a class="btn" href="/">Try the demo app</a>
       </div>
     </div>
   </section>
 
-  <section class="section" id="pricing" aria-labelledby="pricing-h">
+  <section class="section" id="compare" aria-labelledby="compare-h">
+    <div class="wrap">
+      <div class="section-head">
+        <p class="eyebrow">Where it fits</p>
+        <h2 id="compare-h">The smart vault next to the tax software you already use</h2>
+      </div>
+      <div class="pos">
+        <article>
+          <p class="kicker">SmartVault</p>
+          <h3>A document warehouse for firms</h3>
+          <p>Its AI request list, SmartRequestAI, is an add-on priced per return. Its accounting plans have a two-user minimum.</p>
+        </article>
+        <article>
+          <p class="kicker">TaxDome</p>
+          <h3>A full practice-management suite</h3>
+          <p>CRM, portal, workflow, billing and documents in one product, priced for the whole practice.</p>
+        </article>
+        <article class="us">
+          <p class="kicker">Clerkbox</p>
+          <h3>Organize, checklist, client share</h3>
+          <p>The smart vault next to the tax software you already use. All three in every plan, from one preparer.</p>
+        </article>
+      </div>
+      <p class="small price-note">Based on SmartVault's and TaxDome's public pricing pages, December 2026.</p>
+    </div>
+  </section>
+
+  <section class="section white" id="pricing" aria-labelledby="pricing-h">
     <div class="wrap">
       <div class="section-head">
         <p class="eyebrow">Pricing</p>
         <h2 id="pricing-h">Pay for the season, or by the month</h2>
-        <p class="lede">Checkout is not open yet. Pick the plan you'd want and join the early-access list.</p>
+        <p class="lede">Every plan includes organize, checklist and client shares. Checkout is not open yet. Pick the plan you'd want and join the early-access list.</p>
       </div>
       <div class="tiers">
         <article class="tier feature">
           <span class="badge">For tax season</span>
           <h3>Season Pass</h3>
           <p class="price">$79 <small>one time</small></p>
-          <ul><li>1 preparer</li><li>Unlimited clients</li><li>60 days of tax season</li></ul>
+          <ul><li>1 preparer</li><li>One tax season (60 days)</li><li>Organize, checklist, client shares</li></ul>
           <button class="btn pick" type="button" data-plan="season-pass">Get early access</button>
         </article>
         <article class="tier">
           <span class="badge spacer" aria-hidden="true">–</span>
           <h3>Solo</h3>
           <p class="price">$19 <small>/ month</small></p>
-          <ul><li>1 user</li><li>Your own rules</li></ul>
+          <ul><li>1 preparer</li><li>Your own rules</li><li>Organize, checklist, client shares</li></ul>
           <button class="btn ghost pick" type="button" data-plan="solo">Get early access</button>
         </article>
         <article class="tier">
           <span class="badge spacer" aria-hidden="true">–</span>
           <h3>Practice</h3>
           <p class="price">$49 <small>/ month</small></p>
-          <ul><li>Up to 5 users</li><li>Shared rules</li></ul>
+          <ul><li>Up to 5 people</li><li>Shared rules</li><li>Organize, checklist, client shares</li></ul>
           <button class="btn ghost pick" type="button" data-plan="practice">Get early access</button>
         </article>
         <article class="tier">
           <span class="badge spacer" aria-hidden="true">–</span>
           <h3>Firm</h3>
           <p class="price">$129 <small>/ month</small></p>
-          <ul><li>Up to 10 users</li><li>Firm-wide rules</li><li>Priority support</li></ul>
+          <ul><li>Up to 10 people</li><li>Firm-wide rules</li><li>Organize, checklist, client shares</li></ul>
           <button class="btn ghost pick" type="button" data-plan="firm">Get early access</button>
         </article>
       </div>
@@ -335,7 +424,7 @@
     </div>
   </section>
 
-  <section class="section white" id="faq" aria-labelledby="faq-h">
+  <section class="section" id="faq" aria-labelledby="faq-h">
     <div class="wrap">
       <div class="section-head">
         <p class="eyebrow">Questions</p>
@@ -343,8 +432,20 @@
       </div>
       <div class="faq">
         <details>
-          <summary>What are the eight folders?</summary>
-          <p>Income, Expenses, Payroll, Bank Statements, Tax Forms, Invoices, Receipts and Other. They are the same for every client. Invoices are documents that ask to be paid; Receipts are proof that something was paid.</p>
+          <summary>What does my client see when I share the vault?</summary>
+          <p>One page, opened from a link. No account or password to set up. On it they can upload files, see the checklist of what's still missing (the same list you see), and download the files you marked ready, such as an engagement letter. That is all the page shows.</p>
+        </details>
+        <details>
+          <summary>Can I turn a link off?</summary>
+          <p>Yes. Revoke a share at any time and the link stops working.</p>
+        </details>
+        <details>
+          <summary>What is a record?</summary>
+          <p>Each document becomes a record: type, client, tax year or period, payer, employer or institution, key amounts and dates when present, an account's last four digits when present, the original file name, a clean auto-name such as <span class="mono">2025_W2_LakeviewCreativeAgency.pdf</span>, its folder, the reason it was filed there and a confidence score.</p>
+        </details>
+        <details>
+          <summary>How are the folders arranged?</summary>
+          <p>Client, then tax year, then eight folders: Income, Expenses, Payroll, Bank Statements, Tax Forms, Invoices, Receipts and Other. They are the same for every client.</p>
         </details>
         <details>
           <summary>Which countries and forms does it know?</summary>
@@ -352,15 +453,19 @@
         </details>
         <details>
           <summary>What happens when the AI is not sure?</summary>
-          <p>The file goes to To check with the reason, for example “photo, faint total”. You keep it where it is or move it. Nothing low-confidence is filed without a flag.</p>
+          <p>Your rules run first; the AI only sees what no rule matched. The AI is a cloud service. When it is unsure, the file goes to To check with the reason, for example “photo, faint total”, and the checklist item shows Needs review.</p>
         </details>
         <details>
           <summary>How accurate is it?</summary>
           <p>We have not measured accuracy on real client documents yet, so we do not quote a number. Our pilot will measure how often preparers move what Clerkbox filed, and we will publish that.</p>
         </details>
         <details>
-          <summary>Does it do bookkeeping, e-signatures or tax returns?</summary>
-          <p>No. Clerkbox does not publish to a ledger, collect e-signatures, prepare returns or act as a client portal. It sorts the pile into folders so the rest of your work can start.</p>
+          <summary>Where are files stored, and can I upload real client documents?</summary>
+          <p>Before checkout opens we will publish where files are stored and how they are processed. Until then, please don't send real client documents. Use the demo app's fictional clients instead.</p>
+        </details>
+        <details>
+          <summary>What doesn't it do?</summary>
+          <p>No e-signatures, text messages, payments, native mobile app, export to tax software, or rooms for lenders and auditors. A client can download a ready file and forward it themselves.</p>
         </details>
         <details>
           <summary>Can I buy it now?</summary>
@@ -374,7 +479,7 @@
     <div class="wrap">
       <div style="display:grid;gap:14px">
         <p class="eyebrow">Early access</p>
-        <h2 id="signup-h">Sort your next client's pile with Clerkbox</h2>
+        <h2 id="signup-h">Share your next client's vault from Clerkbox</h2>
         <p class="lede">We are inviting a few practices to a pilot before the 2027 tax season. Leave your work email and we will be in touch.</p>
       </div>
       <form class="signup" novalidate>

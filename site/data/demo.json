@@ -71,6 +71,16 @@
         "folder": "Tax Forms",
         "confidence": 0.97,
         "reason": "Reads as a Form W-2 wage statement for 2025 from Lakeview Creative Agency."
+      },
+      "record": {
+        "docType": "W-2",
+        "payer": "Lakeview Creative Agency",
+        "period": "2025",
+        "amountLabel": "Box 1 wages",
+        "amount": 18400,
+        "last4": null,
+        "autoName": "2025_W2_LakeviewCreativeAgency.pdf",
+        "quantity": null
       }
     },
     {
@@ -92,6 +102,16 @@
         "folder": "Tax Forms",
         "confidence": 0.96,
         "reason": "Reads as a Form 1099-NEC for 2025 from Brightline Media Inc."
+      },
+      "record": {
+        "docType": "1099-NEC",
+        "payer": "Brightline Media Inc.",
+        "period": "2025",
+        "amountLabel": "Box 1 nonemployee comp.",
+        "amount": 12750,
+        "last4": null,
+        "autoName": "2025_1099-NEC_BrightlineMedia.pdf",
+        "quantity": null
       }
     },
     {
@@ -113,6 +133,16 @@
         "folder": "Tax Forms",
         "confidence": 0.95,
         "reason": "Reads as a Form 1099-MISC showing $3,600.00 in rents from Hill Country Coworking."
+      },
+      "record": {
+        "docType": "1099-MISC",
+        "payer": "Hill Country Coworking",
+        "period": "2025",
+        "amountLabel": "Box 1 rents",
+        "amount": 3600,
+        "last4": null,
+        "autoName": "2025_1099-MISC_HillCountryCoworking.pdf",
+        "quantity": null
       }
     },
     {
@@ -134,6 +164,16 @@
         "folder": "Bank Statements",
         "confidence": 0.94,
         "reason": "Business checking statement from Lone Star Community Bank for Dec 1–31, 2025, with an ending balance."
+      },
+      "record": {
+        "docType": "Bank statement",
+        "payer": "Lone Star Community Bank",
+        "period": "Dec 2025",
+        "amountLabel": "Ending balance",
+        "amount": 8214.37,
+        "last4": "6612",
+        "autoName": "2025-12_BankStatement_LoneStarCommunityBank.pdf",
+        "quantity": null
       }
     },
     {
@@ -155,6 +195,16 @@
         "folder": "Receipts",
         "confidence": 0.88,
         "reason": "A store receipt from Staples for copy paper and toner, paid by card."
+      },
+      "record": {
+        "docType": "Receipt",
+        "payer": "Staples",
+        "period": "Nov 2, 2025",
+        "amountLabel": "Total",
+        "amount": 86.4,
+        "last4": null,
+        "autoName": "2025-11-02_Receipt_Staples.pdf",
+        "quantity": null
       }
     },
     {
@@ -165,7 +215,7 @@
       "vendor": "Cedar Street Coffee",
       "amount": 14.25,
       "currency": "USD",
-      "date": "2025-10-14",
+      "date": "2025-12-18",
       "folder": "Receipts",
       "method": "AI",
       "reason": "Phone photo of a crumpled till receipt from Cedar Street Coffee; the total is faint, so $14.25 is a best guess.",
@@ -176,6 +226,16 @@
         "folder": "Receipts",
         "confidence": 0.58,
         "reason": "Phone photo of a crumpled till receipt from Cedar Street Coffee; the total is faint, so $14.25 is a best guess."
+      },
+      "record": {
+        "docType": "Receipt",
+        "payer": "Cedar Street Coffee",
+        "period": "Dec 18, 2025",
+        "amountLabel": "Total (faint, best guess)",
+        "amount": 14.25,
+        "last4": null,
+        "autoName": "2025-12-18_Receipt_CedarStreetCoffee.jpg",
+        "quantity": null
       }
     },
     {
@@ -197,6 +257,16 @@
         "folder": "Invoices",
         "confidence": 0.93,
         "reason": "Invoice #1044 from Ortiz Design Studio to Harbor Dental Group for a brand refresh, $4,800.00 due."
+      },
+      "record": {
+        "docType": "Invoice",
+        "payer": "Harbor Dental Group (billed)",
+        "period": "Dec 5, 2025",
+        "amountLabel": "Amount due",
+        "amount": 4800,
+        "last4": null,
+        "autoName": "2025-12-05_Invoice-1044_HarborDentalGroup.pdf",
+        "quantity": null
       }
     },
     {
@@ -218,6 +288,16 @@
         "folder": "Invoices",
         "confidence": 0.64,
         "reason": "Titled \"Invoice\" but marked paid by card, so it could be an invoice or an expense. Please check."
+      },
+      "record": {
+        "docType": "Invoice",
+        "payer": "Adobe",
+        "period": "Nov 18, 2025",
+        "amountLabel": "Total (paid)",
+        "amount": 59.99,
+        "last4": "4417",
+        "autoName": "2025-11-18_Invoice_Adobe.pdf",
+        "quantity": null
       }
     },
     {
@@ -239,6 +319,16 @@
         "folder": "Payroll",
         "confidence": 0.92,
         "reason": "A quarterly payroll register for one employee, Sam Lee, Oct–Dec 2025."
+      },
+      "record": {
+        "docType": "Payroll register",
+        "payer": "Ledgerly Payroll",
+        "period": "Q4 2025",
+        "amountLabel": "Gross wages",
+        "amount": 11250,
+        "last4": null,
+        "autoName": "2025-Q4_PayrollRegister_LedgerlyPayroll.pdf",
+        "quantity": null
       }
     },
     {
@@ -260,6 +350,16 @@
         "folder": "Income",
         "confidence": 0.91,
         "reason": "Year summary of card payouts from PayNorth to the business account: $41,920.00 coming in."
+      },
+      "record": {
+        "docType": "Payout summary",
+        "payer": "PayNorth",
+        "period": "2025",
+        "amountLabel": "Total payouts",
+        "amount": 41920,
+        "last4": "2210",
+        "autoName": "2025_PayoutSummary_PayNorth.pdf",
+        "quantity": null
       }
     },
     {
@@ -281,6 +381,16 @@
         "folder": "Income",
         "confidence": 0.86,
         "reason": "Confirms a $2,400.00 retainer paid by Harbor Dental Group to the studio, so it is money coming in."
+      },
+      "record": {
+        "docType": "Payment received",
+        "payer": "Harbor Dental Group",
+        "period": "Sep 15, 2025",
+        "amountLabel": "Retainer",
+        "amount": 2400,
+        "last4": null,
+        "autoName": "2025-09-15_PaymentReceived_HarborDentalGroup.pdf",
+        "quantity": null
       }
     },
     {
@@ -302,6 +412,16 @@
         "folder": "Expenses",
         "confidence": 0.66,
         "reason": "A spreadsheet of 1,842 business miles, not a receipt. Usually Expenses, but some practices keep logs in Other."
+      },
+      "record": {
+        "docType": "Mileage log",
+        "payer": "Maya Ortiz",
+        "period": "2025",
+        "amountLabel": "Business miles",
+        "amount": null,
+        "quantity": "1,842 mi",
+        "last4": null,
+        "autoName": "2025_MileageLog_MayaOrtiz.xlsx"
       }
     },
     {
@@ -323,7 +443,70 @@
         "folder": "Other",
         "confidence": 0.55,
         "reason": "A note from the client, not a financial document. It says the coffee receipt was a client meeting."
+      },
+      "record": {
+        "docType": "Client note",
+        "payer": "Maya Ortiz",
+        "period": "Feb 2, 2026",
+        "amountLabel": null,
+        "amount": null,
+        "last4": null,
+        "autoName": "2026-02-02_ClientNote_MayaOrtiz.txt",
+        "quantity": null
       }
+    }
+  ],
+  "checklist": [
+    {
+      "id": "w2",
+      "label": "W-2 from each employer",
+      "docType": "W-2"
+    },
+    {
+      "id": "1099nec",
+      "label": "1099-NEC from clients",
+      "docType": "1099-NEC"
+    },
+    {
+      "id": "1099misc",
+      "label": "1099-MISC (rent and other income)",
+      "docType": "1099-MISC"
+    },
+    {
+      "id": "1099int",
+      "label": "1099-INT from your bank",
+      "docType": "1099-INT"
+    },
+    {
+      "id": "bank",
+      "label": "December bank statement",
+      "docType": "Bank statement"
+    },
+    {
+      "id": "payroll",
+      "label": "Payroll register (Q4)",
+      "docType": "Payroll register"
+    },
+    {
+      "id": "receipts",
+      "label": "Business receipts",
+      "docType": "Receipt"
+    },
+    {
+      "id": "mileage",
+      "label": "Mileage log",
+      "docType": "Mileage log"
+    },
+    {
+      "id": "photoid",
+      "label": "Photo ID (driver's license or passport)",
+      "docType": "Photo ID"
+    }
+  ],
+  "readyForClient": [
+    {
+      "filename": "Engagement letter 2025 - Fernhill Tax & Bookkeeping.pdf",
+      "note": "Our engagement letter for your 2025 return. Please read it before we start."
     }
   ]
 }

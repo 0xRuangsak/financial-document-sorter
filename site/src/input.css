@@ -46,12 +46,19 @@
 @utility badge-likely { @apply badge bg-likely/10 text-likely; }
 @utility badge-check { @apply badge bg-check/10 text-check; }
 @utility badge-you { @apply badge bg-ink text-white; }
+@utility seg { @apply rounded-md px-3 py-1.5 text-xs font-semibold text-slate cursor-pointer hover:text-ink; &[aria-pressed="true"] { @apply bg-white text-ink shadow-sm; } }
 
 /* Native <dialog> modal */
 dialog.modal { @apply m-auto w-[calc(100%-2rem)] max-w-md rounded-2xl border border-line bg-white p-0 text-ink shadow-2xl; }
 dialog.modal::backdrop { background: rgb(11 31 51 / 0.55); }
 dialog.modal[open] { animation: modal-in 160ms ease-out; }
 @keyframes modal-in { from { opacity: 0; transform: translateY(8px) scale(0.98); } to { opacity: 1; transform: none; } }
+
+/* Demo share panel: full screen on phones, a large sheet from sm up */
+dialog.sheet { @apply m-0 h-[100dvh] max-h-none w-full max-w-none overflow-y-auto overscroll-contain border-0 bg-white p-0 text-ink shadow-2xl sm:m-auto sm:h-fit sm:max-h-[90vh] sm:w-[calc(100%-2rem)] sm:max-w-4xl sm:rounded-2xl sm:border sm:border-line; }
+dialog.sheet::backdrop { background: rgb(11 31 51 / 0.55); }
+dialog.sheet[open] { animation: modal-in 180ms ease-out; }
+.dropzone.is-over { border-color: var(--color-teal); background: var(--color-teal-50); }
 
 /* Demo: pile, flying cards, highlights */
 .pile-card { transition: transform 300ms ease, opacity 300ms ease, box-shadow 200ms ease; }

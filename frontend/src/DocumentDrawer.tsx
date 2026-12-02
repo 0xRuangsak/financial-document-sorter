@@ -6,6 +6,8 @@ import { HStack, VStack } from '@astryxdesign/core/Layout';
 import { Selector } from '@astryxdesign/core/Selector';
 import { Text } from '@astryxdesign/core/Text';
 import { Kbd } from '@astryxdesign/core/Kbd';
+import { Switch } from '@astryxdesign/core/Switch';
+import { TextInput } from '@astryxdesign/core/TextInput';
 import { Token } from '@astryxdesign/core/Token';
 import { useEffect, useState, type ReactNode } from 'react';
 import { INBOX, fileUrl, formatMoney, textUrl, type Country, type DocumentRow, type Folder } from './api';
@@ -41,6 +43,10 @@ interface Props {
   onPutBack: (doc: DocumentRow) => void;
   clientName: string;
   country: Country;
+  /** Keep a name for the file in the vault; null goes back to the original. */
+  onRename: (doc: DocumentRow, name: string | null) => void;
+  /** Offer the file to the client under "Ready for you", or stop. */
+  onReady: (doc: DocumentRow, ready: boolean) => void;
   aiOn: boolean | null;
   /** Go to the next flagged file; set while a walkthrough has more to show. */
   onNext: (() => void) | null;
@@ -246,20 +252,45 @@ function Body(props: Props & { doc: DocumentRow }) {
         </HStack>
       )}
 
-      <dl className="grid grid-cols-2 gap-x-6 gap-y-3 rounded-lg bg-muted/60 p-4">
-        <Fact term="Vendor">{doc.vendor ?? 'Not found'}</Fact>
-        <Fact term="Amount">
-          <Text hasTabularNumbers>{money ?? 'Not found'}</Text>
-        </Fact>
-        <Fact term="Date">{date ?? 'Not found'}</Fact>
-        <Fact term="Confidence">
-          <Confidence doc={doc} />
-        </Fact>
-        <Fact term="Filed by">
-          {sortedBy(doc)}
-          {doc.ruleName ? `: ${doc.ruleName}` : ''}
-        </Fact>
-      </dl>
+      <VStack gap={2} as="section" aria-labelledby="record-heading">
+        <Text weight="semibold" display="block" id="record-heading">
+          Record
+        </Text>
+        <dl className="grid grid-cols-2 gap-x-6 gap-y-3 rounded-lg bg-muted/60 p-4">
+          <Fact term="Type">{doc.record.docType ?? 'Not sure yet'}</Fact>
+          <Fact term="Period">{doc.record.period ?? 'Not found'}</Fact>
+          <Fact term="Payer or issuer">{doc.record.payer ?? doc.vendor ?? 'Not found'}</Fact>
+          <Fact term="Amount">
+            <Text hasTabularNumbers>{money ?? 'Not found'}</Text>
+          </Fact>
+          <Fact term="Date">{date ?? 'Not found'}</Fact>
+          <Fact term="Account">{doc.record.accountLast4 ? `ending ${doc.record.accountLast4}` : 'None shown'}</Fact>
+          <Fact term="Confidence">
+            <Confidence doc={doc} />
+          </Fact>
+          <Fact term="Filed by">
+            {sortedBy(doc)}
+            {doc.ruleName ? `: ${doc.ruleName}` : ''}
+          </Fact>
+        </dl>
+      </VStack>
+
+      <NameBlock doc={doc} onRename={props.onRename} />
+
+      {!waiting && (
+        <VStack gap={1} className="rounded-lg border border-border px-4 py-3">
+          <Switch
+            label={`Ready for ${props.clientName}`}
+            value={doc.readyForClient}
+            onChange={(checked) => props.onReady(doc, checked)}
+          />
+          <Text type="supporting" color="secondary" display="block">
+            {doc.readyForClient
+              ? 'Your client can download it under “Ready for you” on their share link.'
+              : 'Turn on to let your client download it from their share link.'}
+          </Text>
+        </VStack>
+      )}
 
       {guesses.length > 0 && (
         <VStack gap={1}>
@@ -375,5 +406,51 @@ function TextPreview({ doc, className }: { doc: DocumentRow; className: string }
     <Text as="p" display="block" className={className}>
       {text == null ? 'Loading the file…' : text.trim() || 'This file is empty.'}
     </Text>
+  );
+}
+
+/** The client's own file name, the one Clerkbox suggests, and the one kept. */
+function NameBlock({ doc, onRename }: { doc: DocumentRow; onRename: (doc: DocumentRow, name: string | null) => void }) {
+  const [editing, setEditing] = useState(false);
+  const kept = doc.displayName;
+  const suggested = doc.record.suggestedName;
+  const [draft, setDraft] = useState(kept ?? suggested);
+  useEffect(() => {
+    setEditing(false);
+    setDraft(doc.displayName ?? doc.record.suggestedName);
+  }, [doc.id, doc.displayName, doc.record.suggestedName]);
+  const canSuggest = !kept && suggested !== doc.filename;
+
+  return (
+    <VStack gap={2} as="section" aria-label="File name">
+      <dl className="grid grid-cols-1 gap-y-2 rounded-lg border border-border px-4 py-3 sm:grid-cols-[8rem_minmax(0,1fr)] sm:gap-x-4">
+        <dt className="text-sm text-secondary">Client's name</dt>
+        <dd className="m-0 font-mono text-sm break-all">{doc.filename}</dd>
+        <dt className="text-sm text-secondary">{kept ? 'Name in the vault' : 'Suggested name'}</dt>
+        <dd className="m-0 font-mono text-sm break-all">{kept ?? suggested}</dd>
+      </dl>
+      {editing ? (
+        <form
+          onSubmit={(event) => {
+            event.preventDefault();
+            const name = draft.trim();
+            onRename(doc, name || null);
+            setEditing(false);
+          }}
+        >
+          <HStack gap={2} wrap="wrap" vAlign="end">
+            <TextInput label="Name in the vault" value={draft} onChange={setDraft} containerClassName="min-w-0 flex-1" width="100%" />
+            <Button label="Save name" type="submit" variant="primary" size="sm" />
+            <Button label="Cancel" variant="ghost" size="sm" onClick={() => setEditing(false)} />
+          </HStack>
+        </form>
+      ) : (
+        <HStack gap={2} wrap="wrap">
+          {canSuggest && <Button label="Use suggested name" size="sm" onClick={() => onRename(doc, suggested)} />}
+          <Button label="Edit name" size="sm" variant="ghost" onClick={() => setEditing(true)} />
+          {kept && <Button label="Go back to the client's name" size="sm" variant="ghost" onClick={() => onRename(doc, null)} />}
+        </HStack>
+      )}
+    </VStack>
   );
 }

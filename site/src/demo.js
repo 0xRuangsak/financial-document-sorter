@@ -18,6 +18,8 @@ let seededRules;
 let demoStarted = false;
 let runToken = 0;
 const state = {};
+// The mocked client share. Survives Reset only as far as the link number goes.
+const share = { revoked: false, version: 1, uploads: [] };
 
 function freshState() {
   Object.assign(state, {
@@ -34,6 +36,7 @@ function freshState() {
     rowIn: new Set(),
     moving: null, // id of the queue item showing the Move picker
     userRuleCount: 0,
+    view: 'list', // 'list' (filing) or 'records'
   });
 }
 
@@ -100,7 +103,8 @@ function renderPile() {
 function matchesQuery(doc, r) {
   const q = state.query.trim().toLowerCase();
   if (!q) return true;
-  const hay = [doc.filename, doc.vendor, doc.type, doc.text, r.folder, r.method].join(' ').toLowerCase();
+  const rec = doc.record || {};
+  const hay = [doc.filename, doc.vendor, doc.type, doc.text, r.folder, r.method, rec.autoName, rec.docType, rec.payer, rec.last4].join(' ').toLowerCase();
   return q.split(/\s+/).every((t) => hay.includes(t));
 }
 
@@ -113,6 +117,10 @@ function renderList() {
     if (rule && ruleMatch(rule, doc) == null) return false;
     return matchesQuery(doc, r);
   });
+  $('#filed-list').hidden = state.view !== 'list';
+  $('#records').hidden = state.view !== 'records';
+  document.querySelectorAll('[data-view]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.view === state.view)));
+  renderRecords(shown);
   $('#filed-list').innerHTML = shown.map((id) => {
     const d = docById(id);
     const r = resultOf(id);
@@ -180,6 +188,328 @@ function renderQueue() {
       </div>
     </li>`;
   }).join('');
+}
+
+// ---------- records ----------
+function recordBits(d) {
+  const rec = d.record;
+  const amount = rec.amount != null ? money(rec.amount, d.currency) : rec.quantity;
+  return {
+    rec,
+    amount,
+    acct: rec.last4 ? `••••${rec.last4}` : null,
+  };
+}
+
+function renderRecords(shown) {
+  const rows = [];
+  const cards = [];
+  for (const id of shown) {
+    const d = docById(id);
+    const r = resultOf(id);
+    const { rec, amount, acct } = recordBits(d);
+    const check = r.needsReview ? ' <span class="badge border border-check/40 text-check">To check</span>' : '';
+    const fileCell = `<p class="[overflow-wrap:anywhere] font-mono text-[11.5px] text-slate"><span class="sr-only">Original name: </span>${fname(d.filename)} <span aria-hidden="true">→</span></p>
+      <p class="mt-0.5 [overflow-wrap:anywhere] font-mono text-[12.5px] font-semibold text-ink"><span class="sr-only">Auto-name: </span>${fname(rec.autoName)}</p>`;
+    const amountHtml = amount ? `<span class="block text-[11px] text-slate">${esc(rec.amountLabel)}</span><span class="font-semibold">${esc(amount)}</span>` : '<span class="text-slate">—</span>';
+    rows.push(`<tr class="align-top ${state.flash.has(id) ? 'row-flash' : ''}" data-id="${id}">
+      <td class="w-[38%] px-4 py-3">${fileCell}<div class="mt-1.5">${folderPill(r.folder)}</div></td>
+      <td class="px-3 py-3"><span class="font-medium">${esc(rec.docType)}</span>${check}</td>
+      <td class="px-3 py-3 text-slate">${esc(rec.payer)}${acct ? `<span class="tnum mt-0.5 block font-mono text-xs"><span class="sr-only">Account </span>${esc(acct)}</span>` : ''}</td>
+      <td class="tnum whitespace-nowrap px-3 py-3 text-slate">${esc(rec.period)}</td>
+      <td class="tnum whitespace-nowrap px-4 py-3 text-right">${amountHtml}</td>
+    </tr>`);
+    const dl = [
+      ['Type', esc(rec.docType) + check],
+      ['Payer / from', esc(rec.payer)],
+      ['Year / date', esc(rec.period)],
+      [rec.amountLabel ? esc(rec.amountLabel) : 'Key amount', amount ? `<span class="font-semibold">${esc(amount)}</span>` : '—'],
+      ...(acct ? [['Account', `<span class="font-mono">${esc(acct)}</span>`]] : []),
+    ].map(([k, v]) => `<div class="min-w-0"><dt class="text-[11px] text-slate">${k}</dt><dd class="tnum text-sm">${v}</dd></div>`).join('');
+    cards.push(`<li class="p-4" data-id="${id}">${fileCell}<div class="mt-1.5">${folderPill(r.folder)}</div>
+      <dl class="mt-2.5 grid grid-cols-2 gap-x-4 gap-y-2">${dl}</dl></li>`);
+  }
+  $('#records-rows').innerHTML = rows.join('');
+  $('#records-cards').innerHTML = cards.join('');
+}
+
+// ---------- checklist ----------
+const STATUS = {
+  received: { word: 'Received', cls: 'text-sure', ring: 'bg-sure/10', icon: '<path d="M5 12.5l4.5 4.5L19 7.5"/>' },
+  review: { word: 'Needs review', cls: 'text-likely', ring: 'bg-likely/10', icon: '<path d="M12 6v7"/><path d="M12 17.5v.5"/>' },
+  missing: { word: 'Missing', cls: 'text-check', ring: 'bg-check/10', icon: '<circle cx="12" cy="12" r="6" stroke-dasharray="3 3"/>' },
+};
+
+function checklistItems() {
+  return data.checklist.map((item) => {
+    const docs = state.filed.map(docById).filter((d) => d.record.docType === item.docType);
+    const status = !docs.length ? 'missing' : docs.some((d) => resultOf(d.id).needsReview) ? 'review' : 'received';
+    return { ...item, docs, status };
+  });
+}
+
+function statusIcon(st) {
+  const s = STATUS[st];
+  return `<span class="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full ${s.ring} ${s.cls}" aria-hidden="true"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">${s.icon}</svg></span>`;
+}
+
+/** One checklist row. `forClient` hides firm-only detail (confidence, To check). */
+function checklistRow(item, forClient = false) {
+  const s = STATUS[item.status];
+  let detail;
+  if (item.status === 'missing') detail = forClient ? 'Not received yet. Please upload it.' : 'Not received yet.';
+  else if (forClient) detail = item.status === 'review' ? 'Received. Your preparer is checking it.' : 'Received. Thank you.';
+  else {
+    detail = item.docs.map((d) => {
+      const flag = resultOf(d.id).needsReview ? ' <span class="text-likely">(in To check)</span>' : '';
+      return `<span class="font-mono text-[11px]">${fname(d.record.autoName)}</span>${flag}`;
+    }).join('<br>');
+  }
+  return `<li class="flex items-start gap-2.5 rounded-lg border border-line p-2.5" data-check="${item.id}" data-status="${item.status}">
+    ${statusIcon(item.status)}
+    <div class="min-w-0 flex-1">
+      <div class="flex flex-wrap items-baseline justify-between gap-x-2">
+        <p class="text-sm font-semibold">${esc(item.label)}</p>
+        <span class="text-xs font-semibold ${s.cls}">${s.word}</span>
+      </div>
+      <p class="mt-0.5 [overflow-wrap:anywhere] text-xs leading-relaxed text-slate">${detail}</p>
+    </div>
+  </li>`;
+}
+
+function checklistSummary(items) {
+  const n = (st) => items.filter((i) => i.status === st).length;
+  return { received: n('received'), review: n('review'), missing: n('missing') };
+}
+
+function renderChecklist() {
+  const list = $('#checklist');
+  const count = $('#checklist-count');
+  if (!state.filed.length) {
+    list.innerHTML = data.checklist.map((i) => `<li class="flex items-center gap-2.5 rounded-lg border border-dashed border-line p-2.5 text-sm text-slate">${esc(i.label)}</li>`).join('');
+    count.textContent = `${data.checklist.length} items`;
+    count.className = 'badge bg-paper text-slate tnum';
+  } else {
+    const items = checklistItems();
+    const sum = checklistSummary(items);
+    list.innerHTML = items.map((i) => checklistRow(i)).join('');
+    count.textContent = `${sum.received} of ${items.length} received`;
+    count.className = sum.received === items.length ? 'badge-sure' : 'badge bg-paper text-ink tnum';
+  }
+  for (const b of [$('#share-btn'), $('#share-btn-2')]) b.disabled = !state.sorted;
+  if (state.sorted) $('#share-btn').removeAttribute('aria-describedby');
+  else $('#share-btn').setAttribute('aria-describedby', 'share-hint');
+}
+
+// ---------- share with client (mock) ----------
+const shareUrl = () => `https://clerkbox.example/s/demo-ortiz-2025${share.version > 1 ? `-v${share.version}` : ''}`;
+let shareOpener = null;
+
+function shareStatus(text) { $('#share-status').textContent = text; }
+
+function renderShare() {
+  const link = $('#share-link');
+  link.value = shareUrl();
+  link.classList.toggle('line-through', share.revoked);
+  link.classList.toggle('text-slate', share.revoked);
+  const badge = $('#share-state');
+  badge.textContent = share.revoked ? 'Revoked' : 'Active';
+  badge.className = share.revoked ? 'badge-check' : 'badge-sure';
+  $('#share-copy').disabled = share.revoked;
+  const rv = $('#share-revoke');
+  rv.textContent = share.revoked ? 'Make a new link' : 'Revoke link';
+  rv.dataset.mode = share.revoked ? 'new' : 'revoke';
+  for (const c of ['border-check/40', 'text-check', 'hover:border-check', 'hover:text-check']) rv.classList.toggle(c, !share.revoked);
+  $('#preview-url').textContent = shareUrl();
+  renderClientView();
+}
+
+function renderClientView() {
+  const c = data.client;
+  const head = `<div class="flex items-start gap-3 border-b border-line px-4 py-4 sm:px-6">
+      <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-ink text-sm font-bold text-white" aria-hidden="true">FT</span>
+      <div class="min-w-0">
+        <p class="font-bold leading-snug">${esc(c.name)} — shared by ${esc(c.firm)}</p>
+        <p class="text-sm text-slate">Tax year ${esc(c.taxYear)} · Your preparer: ${esc(c.preparer)}</p>
+      </div>
+    </div>`;
+  if (share.revoked) {
+    $('#client-view').innerHTML = `${head}<div class="px-4 py-8 sm:px-6"><div class="rounded-xl border border-check/30 bg-check/5 p-6 text-center">
+      <p class="font-semibold text-ink">This link is no longer active.</p>
+      <p class="mt-1 text-sm text-slate">${esc(c.firm)} turned it off. Ask them for a new link.</p></div></div>`;
+    return;
+  }
+  const items = checklistItems();
+  const sum = checklistSummary(items);
+  const uploads = share.uploads.length
+    ? `<ul class="mt-3 space-y-1.5" aria-label="Files you added">${share.uploads.map((f) => `<li class="flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5 rounded-lg bg-paper px-3 py-2 text-xs"><span class="min-w-0 [overflow-wrap:anywhere] font-mono font-semibold">${esc(f.name)}</span><span class="text-slate">${esc(f.size)} · not uploaded (demo)</span></li>`).join('')}</ul>`
+    : '';
+  const ready = data.readyForClient.map((f, i) => `<li class="flex items-center gap-3 rounded-lg border border-line p-3">
+      <span class="shrink-0">${thumb('pdf')}</span>
+      <div class="min-w-0 flex-1">
+        <p class="[overflow-wrap:anywhere] text-sm font-semibold">${esc(f.filename)}</p>
+        <p class="mt-0.5 text-xs text-slate">${esc(f.note)}</p>
+      </div>
+      <button type="button" class="btn-secondary shrink-0 px-3 py-1.5 text-xs" data-download="${i}" aria-label="Download ${esc(f.filename)}">Download</button>
+    </li>`).join('');
+  $('#client-view').innerHTML = `${head}
+    <div class="grid gap-6 px-4 py-5 sm:px-6 md:grid-cols-2">
+      <div class="min-w-0">
+        <h4 class="font-bold">What we still need</h4>
+        <p class="tnum mt-0.5 text-sm text-slate">${sum.received} received · ${sum.review} being checked · ${sum.missing} missing</p>
+        <ul class="mt-3 space-y-2" aria-label="Checklist">${items.map((i) => checklistRow(i, true)).join('')}</ul>
+      </div>
+      <div class="min-w-0 space-y-6">
+        <div>
+          <h4 class="font-bold">Upload files</h4>
+          <label for="client-upload" class="dropzone mt-2 flex cursor-pointer flex-col items-center rounded-xl border-2 border-dashed border-line px-4 py-6 text-center transition-colors hover:border-teal focus-within:border-teal focus-within:ring-2 focus-within:ring-teal/30">
+            <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="text-teal" aria-hidden="true"><path d="M12 16V4"/><path d="M7 9l5-5 5 5"/><path d="M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/></svg>
+            <span class="mt-2 text-sm font-semibold">Drop files here or <span class="text-teal underline">choose files</span></span>
+            <span class="mt-0.5 text-xs text-slate">PDFs, phone photos, spreadsheets</span>
+            <input id="client-upload" type="file" multiple class="sr-only" aria-describedby="upload-note">
+          </label>
+          <p id="upload-note" class="mt-2 text-xs text-slate">In the real app this goes to your inbox; nothing leaves your browser here.</p>
+          ${uploads}
+        </div>
+        <div>
+          <h4 class="font-bold">Ready for you</h4>
+          <ul class="mt-2 space-y-2">${ready}</ul>
+          <p class="mt-2 text-xs text-slate">Demo download: a one-page sample PDF made in your browser, not a real letter.</p>
+        </div>
+      </div>
+    </div>`;
+}
+
+function addUploads(files) {
+  const kb = (n) => (n < 1024 ? `${n} B` : n < 1048576 ? `${Math.round(n / 1024)} KB` : `${(n / 1048576).toFixed(1)} MB`);
+  const added = [...files].map((f) => ({ name: f.name, size: kb(f.size) }));
+  if (!added.length) return;
+  share.uploads.push(...added);
+  renderClientView();
+  shareStatus(`${added.length} file${added.length === 1 ? '' : 's'} added in the preview. Nothing was uploaded; in the real app ${added.length === 1 ? 'it goes' : 'they go'} to your inbox.`);
+  $('#client-upload')?.focus();
+}
+
+/** A tiny valid one-page PDF, built by hand so the demo needs no library. ASCII only. */
+function samplePdf(lines) {
+  const pdfEsc = (t) => t.replace(/[\\()]/g, '\\$&');
+  const body = `BT /F1 12 Tf 72 730 Td 18 TL ${lines.map((l) => `(${pdfEsc(l)}) Tj T*`).join(' ')} ET`;
+  const objs = [
+    '<< /Type /Catalog /Pages 2 0 R >>',
+    '<< /Type /Pages /Kids [3 0 R] /Count 1 >>',
+    '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 4 0 R >> >> /Contents 5 0 R >>',
+    '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>',
+    `<< /Length ${body.length} >>\nstream\n${body}\nendstream`,
+  ];
+  let out = '%PDF-1.4\n';
+  const offsets = [];
+  objs.forEach((o, i) => { offsets.push(out.length); out += `${i + 1} 0 obj\n${o}\nendobj\n`; });
+  const xref = out.length;
+  out += `xref\n0 ${objs.length + 1}\n0000000000 65535 f \n${offsets.map((n) => `${String(n).padStart(10, '0')} 00000 n \n`).join('')}`;
+  out += `trailer\n<< /Size ${objs.length + 1} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF\n`;
+  return new Blob([out], { type: 'application/pdf' });
+}
+
+function downloadReady(i) {
+  const f = data.readyForClient[i];
+  if (!f || share.revoked) return;
+  const blob = samplePdf([
+    'SAMPLE - Clerkbox demo file',
+    '',
+    'Engagement letter, tax year 2025',
+    'From: Fernhill Tax & Bookkeeping (a fictional firm)',
+    'To: Ortiz Design Studio LLC (a fictional client)',
+    '',
+    'This one-page file was generated in your browser by the Clerkbox demo.',
+    'It is not a real engagement letter and has no legal effect.',
+  ]);
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = f.filename;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+  shareStatus(`Downloaded a sample “${f.filename}”.`);
+}
+
+function openShare(trigger) {
+  if (!state.sorted) return;
+  hit(COUNTER_KEYS.demoShareOpen);
+  shareOpener = trigger || document.activeElement;
+  shareStatus('');
+  renderShare();
+  const dlg = $('#share-dialog');
+  dlg.showModal();
+  dlg.scrollTop = 0;
+  (share.revoked ? $('#share-revoke') : $('#share-copy')).focus();
+}
+
+async function copyLink() {
+  const input = $('#share-link');
+  try {
+    await navigator.clipboard.writeText(input.value);
+    shareStatus('Link copied. (It is a demo link and opens nothing.)');
+  } catch {
+    input.select();
+    shareStatus('Link selected. Press Ctrl+C or ⌘C to copy. (It is a demo link and opens nothing.)');
+  }
+}
+
+function toggleRevoke() {
+  if (share.revoked) {
+    share.revoked = false;
+    share.version++;
+    share.uploads = [];
+    renderShare();
+    shareStatus('New link made. The old one stays off.');
+    $('#share-copy').focus();
+  } else {
+    share.revoked = true;
+    renderShare();
+    shareStatus('Link revoked. Anyone who opens it now sees that it is no longer active.');
+    $('#share-revoke').focus();
+  }
+}
+
+function wireShare() {
+  const dlg = $('#share-dialog');
+  $('#share-btn').addEventListener('click', (e) => openShare(e.currentTarget));
+  $('#share-btn-2').addEventListener('click', (e) => openShare(e.currentTarget));
+  dlg.querySelector('[data-share-close]').addEventListener('click', () => dlg.close());
+  dlg.addEventListener('click', (e) => {
+    if (e.target === dlg) { dlg.close(); return; }
+    const dl = e.target.closest('[data-download]');
+    if (dl) downloadReady(Number(dl.dataset.download));
+  });
+  dlg.addEventListener('close', () => shareOpener?.focus?.());
+  // Keep Tab inside the panel (showModal makes the page inert; this covers older browsers).
+  dlg.addEventListener('keydown', (e) => {
+    if (e.key !== 'Tab') return;
+    const f = [...dlg.querySelectorAll('button, input:not([type=hidden]), a[href]')].filter((el) => !el.disabled && el.getClientRects().length);
+    if (!f.length) return;
+    const first = f[0], last = f[f.length - 1];
+    if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
+    else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+  });
+  $('#share-copy').addEventListener('click', copyLink);
+  $('#share-revoke').addEventListener('click', toggleRevoke);
+  const view = $('#client-view');
+  view.addEventListener('change', (e) => { if (e.target.id === 'client-upload') { addUploads(e.target.files); e.target.value = ''; } });
+  view.addEventListener('dragover', (e) => {
+    const z = e.target.closest('.dropzone');
+    if (!z) return;
+    e.preventDefault();
+    z.classList.add('is-over');
+  });
+  view.addEventListener('dragleave', (e) => e.target.closest('.dropzone')?.classList.remove('is-over'));
+  view.addEventListener('drop', (e) => {
+    const z = e.target.closest('.dropzone');
+    if (!z) return;
+    e.preventDefault();
+    z.classList.remove('is-over');
+    addUploads(e.dataTransfer?.files || []);
+  });
 }
 
 // ---------- rules ----------
@@ -251,6 +581,7 @@ function renderAll(bump) {
   renderList();
   renderChips();
   renderQueue();
+  renderChecklist();
   renderRules();
   renderPreview();
 }
@@ -258,7 +589,8 @@ function renderAll(bump) {
 function finishSummary() {
   const review = state.filed.filter((id) => resultOf(id).needsReview).length;
   const byRule = state.filed.filter((id) => resultOf(id).method.startsWith('Rule')).length;
-  return `${state.filed.length} files sorted: ${byRule} by your rules, ${state.filed.length - byRule} by the AI. ${review ? `${review} need${review === 1 ? 's' : ''} a look in To check.` : 'Nothing left to check.'}`;
+  const sum = checklistSummary(checklistItems());
+  return `${state.filed.length} files sorted: ${byRule} by your rules, ${state.filed.length - byRule} by the AI. ${review ? `${review} need${review === 1 ? 's' : ''} a look in To check.` : 'Nothing left to check.'} Checklist: ${sum.received} received, ${sum.review} need review, ${sum.missing} missing.`;
 }
 
 async function sortPile() {
@@ -289,6 +621,7 @@ async function sortPile() {
       renderFolders(new Set([resultOf(doc.id).folder]));
       renderList();
       renderQueue();
+      renderChecklist();
     };
     if (quick || !card || !tile) {
       card?.classList.add('is-leaving');
@@ -327,6 +660,9 @@ async function sortPile() {
 
 function reset() {
   runToken++;
+  if ($('#share-dialog').open) $('#share-dialog').close();
+  share.revoked = false;
+  share.uploads = [];
   document.querySelectorAll('.flyer').forEach((el) => el.remove());
   freshState();
   recompute();
@@ -362,6 +698,12 @@ function saveRule(e) {
 function wire() {
   $('#sort-btn').addEventListener('click', sortPile);
   $('#reset-btn').addEventListener('click', reset);
+  $('#filed').addEventListener('click', (e) => {
+    const v = e.target.closest('[data-view]');
+    if (!v) return;
+    state.view = v.dataset.view;
+    renderList();
+  });
   $('#search').addEventListener('input', (e) => { state.query = e.target.value; renderList(); });
   $('#clear-filters').addEventListener('click', () => {
     state.query = ''; state.folderFilter = null; state.ruleFilter = null;
@@ -391,7 +733,8 @@ function wire() {
       const folder = resultOf(id).folder;
       applyChange(() => { state.overrides[id] = { folder, kept: true }; });
       state.flash.add(id); renderList();
-      status(`Kept ${docById(id).filename} in ${folder}. Marked as checked by you.`);
+      const item = checklistItems().find((i) => i.docs.some((d) => d.id === id));
+      status(`Kept ${docById(id).filename} in ${folder}. Marked as checked by you.${item ? ` Checklist: “${item.label}” is now ${STATUS[item.status].word}.` : ''}`);
       focusQueue();
     } else if (toggle) {
       const id = toggle.dataset.moveToggle;
@@ -432,6 +775,7 @@ async function init() {
   renderPile();
   renderAll();
   wire();
+  wireShare();
 }
 
 init();

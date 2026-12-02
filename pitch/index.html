@@ -4,13 +4,13 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Clerkbox pitch</title>
-<meta name="description" content="Clerkbox turns a client's year-end pile of documents into client-ready folders for small tax and bookkeeping practices.">
+<meta name="description" content="Clerkbox is a smart vault for small tax and bookkeeping practices: organize a client's pile into records and folders, track what is missing, and share one revocable link with the client.">
 <link rel="icon" href="img/favicon.svg" type="image/svg+xml">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500&display=swap">
 <style>
-  /* The Clerkbox deck. One idea per slide; the live demo sits near the end.
+  /* The Clerkbox deck: the smart-vault story. One idea per slide; the live demo sits near the end.
      Keys: arrows / PageUp / PageDown move, N toggles speaker notes, F full screen.
      Print (Ctrl+P, landscape, no margins) gives one slide per page. */
   :root {
@@ -189,6 +189,41 @@
   .offer p { color: #C3CDD8; font-size: 0.9em; }
   .url { font-weight: 600; color: var(--ink); background: var(--teal-300); border-radius: 10px; padding: 10px 18px; justify-self: start; text-decoration: none; }
 
+  /* records */
+  .rec { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 2px 14px; margin: 0; font-size: 0.78em; }
+  .rec dt { color: var(--slate); }
+  .rec dd { margin: 0; font-weight: 500; min-width: 0; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+  .autoname { justify-self: start; font-family: var(--mono); font-weight: 500; font-size: 0.76em; color: var(--teal-700); background: var(--teal-50); border-radius: 6px; padding: 2px 8px; overflow-wrap: anywhere; font-variant-ligatures: none; }
+  .tree { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; font-weight: 600; font-size: 0.82em; }
+  .tree .f { font-weight: 600; font-size: 0.92em; padding: 3px 10px; border-radius: 2px 8px 8px 8px; background: var(--manila); }
+
+  /* checklist status: always a word, never colour alone */
+  .checks { display: grid; gap: 7px; }
+  .checks li { display: flex; justify-content: space-between; align-items: center; gap: 12px; font-size: 0.84em; min-width: 0; }
+  .checks li > span:first-child { min-width: 0; }
+  .st { flex: none; font-weight: 700; font-size: 0.82em; border-radius: 999px; padding: 2px 10px; white-space: nowrap; }
+  .st.ok { color: var(--sure); background: #E8F5EC; }
+  .st.rev { color: var(--likely); background: #FDF1E3; }
+  .st.miss { color: var(--check); background: #FCEBEB; }
+  .tx-ok { color: var(--sure); } .tx-rev { color: var(--likely); } .tx-miss { color: var(--check); }
+
+  /* the client's view of a share */
+  .sharecard { display: grid; gap: 10px; padding: clamp(14px, 1.6vw, 22px); border-radius: 16px; background: var(--white); border: 1px solid var(--line); box-shadow: 0 18px 40px -24px rgba(11,31,51,.45); }
+  .sharecard h3 { font-size: 1em; }
+  .sharecard .label { font-size: 0.68em; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--slate); }
+  .drop { display: grid; place-items: center; gap: 2px; padding: 10px; border: 2px dashed #B8C1CB; border-radius: 12px; font-size: 0.84em; }
+  .drop b { color: var(--teal); }
+  .ready { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 7px 12px; border-radius: 10px; background: var(--teal-50); font-size: 0.78em; min-width: 0; }
+  .ready span { min-width: 0; overflow-wrap: anywhere; }
+  .ready b { flex: none; color: var(--teal-700); }
+  .arrow.down { transform: rotate(90deg); width: 40px; height: 40px; }
+
+  /* the email chase */
+  .thread { display: grid; gap: 8px; }
+  .msg { max-width: 85%; padding: 8px 14px; border-radius: 14px; font-size: 0.8em; }
+  .msg.in { background: var(--white); border: 1px solid var(--line); }
+  .msg.out { justify-self: end; background: var(--teal-50); color: var(--teal-700); }
+
   /* speaker notes and the bar */
   .notes { display: none; }
   #notes { display: none; position: fixed; left: 0; right: 0; bottom: 52px; max-height: 32vh; overflow-y: auto; background: #FFFBEF; border-top: 1px solid #EFD9A6; padding: 12px clamp(20px, 6vw, 112px); font-size: 15px; line-height: 1.5; color: var(--ink); z-index: 3; }
@@ -203,7 +238,7 @@
   .fill { height: 100%; width: 0; background: var(--teal); transition: width .2s; }
   #count { font-variant-numeric: tabular-nums; }
 
-  @media (max-width: 900px) {
+  @media screen and (max-width: 900px) {
     body { overflow: auto; }
     .split, .split.even, .grid-3, .grid-2, .offer, .flow { grid-template-columns: minmax(0, 1fr); }
     .grid-4, .tiers, .folders { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -232,29 +267,31 @@
     <div class="wrap split">
       <div class="stack">
         <img class="wordmark" src="img/wordmark.svg" alt="Clerkbox">
-        <h1>Drop the pile. Get <span class="teal"><span class="nb">client-ready</span> folders.</span></h1>
-        <p class="lede">A sort desk for small tax and bookkeeping practices in the US, UK, Canada and Australia. Your rules first, AI second, and a reason on every document.</p>
+        <h1>Drop the pile. <span class="teal nb">Share the vault.</span></h1>
+        <p class="lede">A smart vault for 1 to 10 person tax and bookkeeping practices. Clerkbox files a client's pile into records and folders you can share like Google Drive, so the client can upload, see what's missing, and download what's ready.</p>
       </div>
-      <div class="split even" style="gap:14px" aria-hidden="true">
+      <div class="stack" style="gap:14px" aria-hidden="true">
         <div class="pile">
           <p class="doc"><span class="kind">PDF</span><span class="mono">W2_2025_Maya_Ortiz.pdf</span></p>
           <p class="doc"><span class="kind photo">JPG</span><span class="mono">IMG_4471.jpg</span></p>
-          <p class="doc"><span class="kind">PDF</span><span class="mono">Staples receipt.pdf</span></p>
           <p class="doc"><span class="kind">PDF</span><span class="mono">bank_stmt_dec2025.pdf</span></p>
-          <p class="doc"><span class="kind">XLSX</span><span class="mono">mileage_log_2025.xlsx</span></p>
-          <p class="doc"><span class="kind">TXT</span><span class="mono">note_from_maya.txt</span></p>
         </div>
-        <div class="folders" style="grid-template-columns:repeat(2,minmax(0,1fr))">
-          <p class="folder">Income</p><p class="folder">Expenses</p>
-          <p class="folder">Payroll</p><p class="folder">Bank Statements</p>
-          <p class="folder">Tax Forms</p><p class="folder">Invoices</p>
-          <p class="folder">Receipts</p><p class="folder">Other</p>
+        <svg class="arrow down" viewBox="0 0 40 40"><path d="M6 20h26M22 10l10 10-10 10" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        <div class="sharecard">
+          <p class="small">Shared by Fernhill Tax &amp; Bookkeeping</p>
+          <h3>Ortiz Design Studio LLC · 2025</h3>
+          <div class="drop"><b>Upload files</b></div>
+          <ul class="checks">
+            <li><span>1099-INT from your bank</span><span class="st miss">Missing</span></li>
+            <li><span>Photo ID</span><span class="st miss">Missing</span></li>
+          </ul>
+          <p class="ready"><span>Engagement letter 2025 - Fernhill Tax &amp; Bookkeeping.pdf</span><b>Download</b></p>
         </div>
       </div>
     </div>
     <aside class="notes">
-      <p>Open with a question: in January, how many files does one client send you, and who sorts them before anyone starts the return?</p>
-      <p>Clerkbox does one job: it turns that pile into eight client-ready folders, and it tells you where each file went and why. Everything you see today uses a fictional firm, Fernhill Tax &amp; Bookkeeping, and a fictional client, Ortiz Design Studio.</p>
+      <p>Open with a question: in January, how many files does one client send you, and how many emails does it take to get the rest?</p>
+      <p>Clerkbox is a smart vault. It turns that pile into organized records and folders, tracks what is still missing, and gives the client one link to upload, check the list and download what's ready. Everything today uses a fictional firm, Fernhill Tax &amp; Bookkeeping, and a fictional client, Ortiz Design Studio LLC.</p>
     </aside>
   </section>
 
@@ -263,27 +300,30 @@
     <div class="wrap split">
       <div class="stack">
         <p class="eyebrow">The problem</p>
-        <h2>Every client sends <span class="nb">a year-end pile</span></h2>
-        <p class="lede">PDFs, phone photos of crumpled receipts, tax forms, bank statements and a spreadsheet, all in one email or upload, with file names like <code>IMG_4471.jpg</code>.</p>
-        <p class="lede">Someone at the practice opens each one and drops it into the right folder. That happens for every client, in the busiest weeks of the year, before return prep can start.</p>
+        <h2>A pile arrives. <span class="nb">Then the chasing starts.</span></h2>
+        <p class="lede">PDFs, phone photos of receipts, tax forms and a spreadsheet, in one email, with names like <code>IMG_4471.jpg</code>. Someone opens each one and files it.</p>
+        <p class="lede">Then the back-and-forth: what's still missing, did you get my 1099, can you resend the letter. It runs over email, in the busiest weeks of the year.</p>
       </div>
-      <div class="card stack" style="gap:10px">
-        <p class="small"><b style="color:var(--ink)">From Maya Ortiz</b> · Ortiz Design Studio LLC (fictional) · 13 attachments</p>
-        <div class="pile">
-          <p class="doc"><span class="kind">PDF</span><span class="mono">1099-NEC Brightline Media.pdf</span></p>
-          <p class="doc"><span class="kind">PDF</span><span class="mono">adobe-invoice-nov.pdf</span></p>
-          <p class="doc"><span class="kind photo">JPG</span><span class="mono">IMG_4471.jpg</span></p>
-          <p class="doc"><span class="kind">PDF</span><span class="mono">payroll_register_Q4.pdf</span></p>
-          <p class="doc"><span class="kind">PDF</span><span class="mono">retainer_deposit_harbor.pdf</span></p>
-          <p class="doc"><span class="kind">PDF</span><span class="mono">1099-MISC_rent_2025.pdf</span></p>
-          <p class="doc"><span class="kind">TXT</span><span class="mono">note_from_maya.txt</span></p>
+      <div class="stack" style="gap:12px">
+        <div class="card stack" style="gap:10px">
+          <p class="small"><b style="color:var(--ink)">From Maya Ortiz</b> · Ortiz Design Studio LLC (fictional) · 13 attachments</p>
+          <div class="pile">
+            <p class="doc"><span class="kind">PDF</span><span class="mono">1099-NEC Brightline Media.pdf</span></p>
+            <p class="doc"><span class="kind photo">JPG</span><span class="mono">IMG_4471.jpg</span></p>
+            <p class="doc"><span class="kind">PDF</span><span class="mono">payroll_register_Q4.pdf</span></p>
+            <p class="doc"><span class="kind">TXT</span><span class="mono">note_from_maya.txt</span></p>
+          </div>
         </div>
-        <p class="small">“Hi! Here's everything I could find. The coffee one was a client meeting.”</p>
+        <div class="thread">
+          <p class="msg out">Thanks Maya. We still need your 1099-INT and a photo ID.</p>
+          <p class="msg in">Which bank was that for? And can you resend the engagement letter?</p>
+          <p class="msg out">Re: Re: Re: documents for 2025</p>
+        </div>
       </div>
     </div>
     <aside class="notes">
-      <p>This is the demo pile, and it is what a client really sends: messy names, a phone photo, a note instead of a label.</p>
-      <p>We are not putting a number of hours on this slide because nobody has measured the sorting step on its own. What is measured is adjacent: 65.2% of 367 firm owners named client documents as their top workflow problem (Financial Cents, 2024 State of Accounting Workflow Automation: https://landingpage.financial-cents.com/hubfs/2024%20Report%20-%20State%20of%20Accounting%20Workflow%20Automation.pdf). Most of that is collecting documents, not sorting them. Vendor claims of 20 to 50 minutes saved per client exist (Canopy, via CPA Practice Advisor) but they are vendor claims. Measuring the sort step is part of the pilot.</p>
+      <p>Two problems, one after the other. First the pile: messy names, a phone photo, a note instead of a label. Then the chase: the preparer works out what is missing and emails back and forth until it arrives.</p>
+      <p>We are not putting a number of hours on this slide. What is measured is adjacent: 65.2% of 367 firm owners named client documents as their top workflow problem (Financial Cents, 2024 State of Accounting Workflow Automation). Measuring time from pile to complete checklist is part of the pilot.</p>
     </aside>
   </section>
 
@@ -293,123 +333,131 @@
       <div class="head">
         <p class="eyebrow">Who it is for</p>
         <h2>Practices of 1 to 10 people, <span class="nb">in tax season</span></h2>
-        <p class="lede">The preparer who sorts the pile themselves, or hands it to the one assistant who does. No practice-management migration, no IT team.</p>
+        <p class="lede">The preparer who files the pile and chases the client themselves, or with one assistant. No practice-management migration, no IT team.</p>
       </div>
       <div class="grid-4">
         <div class="card"><span class="flag">United States</span><h3>W-2, <span class="nb">1099-NEC,</span> <span class="nb">1099-MISC</span></h3><p>USD, calendar tax year.</p></div>
         <div class="card"><span class="flag">United Kingdom</span><h3>P60, P45, P11D</h3><p>GBP, tax year 6 April to 5 April.</p></div>
         <div class="card"><span class="flag">Canada</span><h3>T4, T4A, T5</h3><p>CAD, calendar tax year.</p></div>
-        <div class="card"><span class="flag">Australia</span><h3>PAYG income statement</h3><p>AUD, tax year 1 July to 30 June.</p></div>
+        <div class="card"><span class="flag">Australia</span><h3>PAYG payment summary</h3><p>AUD, tax year 1 July to 30 June.</p></div>
       </div>
       <div class="chips">
         <span class="chip teal">Solo preparers</span>
         <span class="chip teal">Small bookkeeping and tax practices</span>
-        <span class="chip teal">Seasonal staff in January to April</span>
+        <span class="chip teal">Their clients, who just need one link</span>
         <span class="chip">English only</span>
       </div>
     </div>
     <aside class="notes">
-      <p>Four countries, one product. The folders are the same everywhere; the form names, currency and date format follow the client's country. The demo library has one client from each: Ortiz Design Studio (Austin, US), Bramble &amp; Rye Bakery (Bristol, UK), North Pine Plumbing (Calgary, Canada) and Saltwater Physio (Brisbane, Australia).</p>
-      <p>Why small practices: the big suites already bundle AI intake, and larger firms buy those suites. A practice of three is the one still dragging files by hand, or paying for a suite it only half uses.</p>
+      <p>Four countries, one product. The folders are the same everywhere; form names, currency and date format follow the client's country. The demo firm has one client in each: Ortiz Design Studio LLC (US), Bramble &amp; Rye Bakery Ltd (UK), North Pine Plumbing Inc. (Canada) and Saltwater Physio Pty Ltd (Australia).</p>
+      <p>Why small practices: the big suites bundle portals and AI intake, and larger firms buy those suites. A practice of three is the one still filing by hand and chasing by email, or paying for a suite it only half uses.</p>
     </aside>
   </section>
 
-  <!-- 4. How it works -->
-  <section class="slide" aria-label="How it works">
-    <div class="wrap">
-      <div class="head">
-        <p class="eyebrow">How it works</p>
-        <h2>Rules first. AI second. <span class="nb">You check the few.</span></h2>
+  <!-- 4. Organize -->
+  <section class="slide" aria-label="Organize">
+    <div class="wrap split">
+      <div class="stack">
+        <p class="eyebrow">1 · Organize</p>
+        <h2>Every document becomes <span class="nb">a record</span></h2>
+        <p class="lede">Your rules run first, AI second. Each record has a type, client, tax year, payer, key amounts and dates, account last-4 when present, the original name, a clean auto-name, its folder, a reason and a confidence score.</p>
+        <div class="tree">
+          <span>Ortiz Design Studio LLC</span><span>›</span><span>2025</span><span>›</span>
+          <span class="f">Income</span><span class="f">Expenses</span><span class="f">Payroll</span><span class="f">Bank Statements</span><span class="f">Tax Forms</span><span class="f">Invoices</span><span class="f">Receipts</span><span class="f">Other</span>
+        </div>
+        <p class="small">Overrides stick. One rule files new uploads and searches what's already filed.</p>
       </div>
-      <ol class="flow">
-        <li><h3>Drop the pile</h3><p>PDFs, phone photos, spreadsheets and notes for one client.</p></li>
-        <li class="hi"><h3>Your rules run first</h3><p>“Staples is always Expenses.” A matching rule decides, and the AI is not asked.</p></li>
-        <li><h3>AI files the rest</h3><p>Each file gets a folder, a one-sentence reason and a confidence score.</p></li>
-        <li class="hi"><h3>Check the few</h3><p>Low-confidence files wait in To check with the reason. Keep or move each one.</p></li>
-        <li><h3>Client-ready folders</h3><p>Eight folders, the same for every client.</p></li>
-      </ol>
-      <div class="folders">
-        <p class="folder">Income<small>Sales, payouts, deposits</small></p>
-        <p class="folder">Expenses<small>Costs of the business</small></p>
-        <p class="folder">Payroll<small>Registers, payslips</small></p>
-        <p class="folder">Bank Statements<small>Bank and card</small></p>
-        <p class="folder">Tax Forms<small>W-2, 1099, P60, T4, PAYG</small></p>
-        <p class="folder">Invoices<small>Asks to be paid</small></p>
-        <p class="folder">Receipts<small>Proof something was paid</small></p>
-        <p class="folder">Other<small>Notes, everything else</small></p>
+      <div class="stack" style="gap:12px">
+        <div class="dcard">
+          <div class="top"><span class="name">W2_2025_Maya_Ortiz.pdf</span><span class="band sure">Sure 100%</span></div>
+          <span class="autoname">2025_W2_LakeviewCreativeAgency.pdf</span>
+          <dl class="rec"><dt>Type</dt><dd>W-2</dd><dt>Payer</dt><dd>Lakeview Creative Agency</dd><dt>Tax year</dt><dd>2025</dd><dt>Wages</dt><dd>$18,400.00</dd></dl>
+          <p class="to">Tax Forms</p>
+          <p class="why">Filed by your rule “Tax forms by filename”.</p>
+        </div>
+        <div class="dcard">
+          <div class="top"><span class="name">bank_stmt_dec2025.pdf</span><span class="band sure">Sure 94%</span></div>
+          <span class="autoname">2025-12_BankStatement_LoneStarCommunityBank.pdf</span>
+          <dl class="rec"><dt>Institution</dt><dd>Lone Star Community Bank · ••••6612</dd><dt>Period</dt><dd>Dec 2025</dd><dt>Ending balance</dt><dd>$8,214.37</dd></dl>
+          <p class="to">Bank Statements</p>
+        </div>
+        <p class="small">Illustration from the demo pile. Scores are examples, not measured accuracy.</p>
       </div>
     </div>
     <aside class="notes">
-      <p>The order matters. A firm rule always beats the AI. The AI only sees what no rule matched, and anything it is unsure of goes to To check instead of being filed quietly.</p>
-      <p>The AI is called Jev inside the app, so a preparer can see which model answered. On this slide we just say AI.</p>
+      <p>The order matters. A firm rule always beats the AI; the AI only sees what no rule matched, and anything it is unsure of goes to To check with the reason. Move a file by hand and it stays moved.</p>
+      <p>The AI is a cloud API, called Jev inside the app so a preparer can see which model answered. Other demo records: 1099-NEC Brightline Media.pdf becomes 2025_1099-NEC_BrightlineMedia.pdf ($12,750.00 from Brightline Media Inc.); Staples receipt.pdf becomes 2025-11-02_Receipt_Staples.pdf ($86.40).</p>
     </aside>
   </section>
 
-  <!-- 5. Every document explains itself -->
-  <section class="slide white" aria-label="Every document explains itself">
+  <!-- 5. Checklist -->
+  <section class="slide white" aria-label="Checklist">
     <div class="wrap split">
       <div class="stack">
-        <p class="eyebrow">Nothing is silently misfiled</p>
-        <h2>Every document says <span class="nb">where, why,</span> <span class="nb">and how sure</span></h2>
-        <p class="lede">Folder, a one-sentence reason, and a confidence band with a number: Sure (90% and up), Likely (72 to 89%), Check (under 72%).</p>
-        <p class="lede">Move a file by hand and it stays moved. Clerkbox then offers to make it a rule.</p>
+        <p class="eyebrow">2 · Checklist</p>
+        <h2>Know what's in, <span class="nb">and what's missing</span></h2>
+        <p class="lede">Start from a request-list template. Clerkbox compares it with what has arrived and marks each item <b class="tx-ok">Received</b>, <b class="tx-rev">Needs review</b> or <b class="tx-miss">Missing</b>.</p>
+        <p class="lede">It is the same list the client sees on the share. No second spreadsheet, no chasing email to write.</p>
       </div>
       <figure class="shot">
-        <img src="screenshots/app-review.png" alt="Clerkbox To check queue with a file's folder, reason and confidence" onerror="this.parentNode.classList.add('missing')">
-        <div class="fallback stack" style="gap:10px">
-          <div class="dcard">
-            <div class="top"><span class="name">Staples receipt.pdf</span><span class="band sure">Sure 100%</span></div>
-            <p class="to">Expenses</p>
-            <p class="why">Filed by your rule “Staples is always Expenses”. The AI would have said Receipts.</p>
-          </div>
-          <div class="dcard">
-            <div class="top"><span class="name">IMG_4471.jpg</span><span class="band check">Check 58%</span></div>
-            <p class="to">Receipts</p>
-            <p class="why">Phone photo of a Cedar Street Coffee receipt. The total is faint.</p>
-          </div>
-          <div class="ask">
-            <p>You moved adobe-invoice-nov.pdf to Expenses. Always file Adobe in Expenses?</p>
-            <div class="btns"><span class="btn">Make it a rule</span><span class="btn ghost">Just this once</span></div>
-          </div>
+        <img src="screenshots/app-checklist.png" alt="Clerkbox checklist for Ortiz Design Studio with received, needs review and missing items" onerror="this.parentNode.classList.add('missing')">
+        <div class="fallback card">
+          <p class="small" style="margin-bottom:8px"><b style="color:var(--ink)">Ortiz Design Studio LLC · 2025 checklist</b></p>
+          <ul class="checks">
+            <li><span>W-2 from each employer</span><span class="st ok">Received</span></li>
+            <li><span>1099-NEC from clients</span><span class="st ok">Received</span></li>
+            <li><span>1099-MISC (rent and other income)</span><span class="st ok">Received</span></li>
+            <li><span>1099-INT from your bank</span><span class="st miss">Missing</span></li>
+            <li><span>December bank statement</span><span class="st ok">Received</span></li>
+            <li><span>Payroll register (Q4)</span><span class="st ok">Received</span></li>
+            <li><span>Business receipts</span><span class="st rev">Needs review</span></li>
+            <li><span>Mileage log</span><span class="st rev">Needs review</span></li>
+            <li><span>Photo ID (driver's license or passport)</span><span class="st miss">Missing</span></li>
+          </ul>
         </div>
-        <figcaption class="fallback-note">Illustration from the demo pile. Scores here are examples, not measured accuracy.</figcaption>
+        <figcaption class="fallback-note">Illustration of the demo checklist after sorting the 13-file pile.</figcaption>
       </figure>
     </div>
     <aside class="notes">
-      <p>This is the trust slide. Tools that rename and tag uploads publicly show no per-document reason or confidence. We show both on every file, always as a word plus a number, never colour alone.</p>
-      <p>The scores on the slide are examples from the demo pile. We have not measured accuracy on real client documents and we do not claim a number. The pilot will measure the override rate instead.</p>
+      <p>Each checklist item matches a document type. After the sort, the W-2 is Received (W2_2025_Maya_Ortiz.pdf). Business receipts are Needs review because the only match is a phone photo, IMG_4471.jpg, with a faint total. The mileage log needs review too. The 1099-INT and photo ID never arrived, so they are Missing.</p>
+      <p>Status is always a word, never colour alone.</p>
     </aside>
   </section>
 
-  <!-- 6. One rule files and searches -->
-  <section class="slide" aria-label="One rule files and searches">
+  <!-- 6. Share -->
+  <section class="slide" aria-label="Share">
     <div class="wrap split">
       <div class="stack">
-        <p class="eyebrow">One rule, two jobs</p>
-        <h2>Write a rule once. It files <span class="nb">and it searches.</span></h2>
-        <p class="lede">The same rule files next season's uploads and finds every document already filed. A live preview shows what it matches before you save it.</p>
-        <div class="chips">
-          <span class="chip">Vendor contains</span><span class="chip">Text contains</span><span class="chip">File name matches</span>
-        </div>
+        <p class="eyebrow">3 · Share</p>
+        <h2>One link for the client. <span class="nb">Revocable.</span></h2>
+        <p class="lede">The client opens it without an account and can do three things:</p>
+        <ul class="nolist yeslist">
+          <li><p><b>Upload</b><span>Phone photos or PDFs, straight into their vault.</span></p></li>
+          <li><p><b>See what's still missing</b><span>The same checklist the firm sees.</span></p></li>
+          <li><p><b>Download what's ready</b><span>Files the firm marked ready, such as the engagement letter.</span></p></li>
+        </ul>
+        <p class="small">Clients first. A client may forward a ready file to a lender; we build no third audience.</p>
       </div>
       <figure class="shot">
-        <img src="screenshots/app-rules.png" alt="Clerkbox Rules page with a live preview of matching files" onerror="this.parentNode.classList.add('missing')">
-        <div class="fallback card rule">
-          <p class="small"><b style="color:var(--ink)">Firm rule · Tax forms by filename</b> · priority 250</p>
-          <p class="sentence">If the <b>file name</b> matches<code class="block">(?i)(^|[^a-z0-9])(w-?2|1099(-nec|-misc)?|1040|p60|p45|p11d|t4a?|t5|payg)([^a-z0-9]|$)</code>file it in <b>Tax Forms</b>.</p>
-          <div class="meter"><span>Files new uploads</span><span>Finds what is already filed</span></div>
-          <div class="hits">
-            <p class="doc"><span class="kind">PDF</span><span class="mono">W2_2025_Maya_Ortiz.pdf</span></p>
-            <p class="doc"><span class="kind">PDF</span><span class="mono">1099-NEC Brightline Media.pdf</span></p>
-            <p class="doc"><span class="kind">PDF</span><span class="mono">1099-MISC_rent_2025.pdf</span></p>
-          </div>
+        <img src="screenshots/app-share.png" alt="The client's view of a Clerkbox share: upload, missing items and a file ready to download" onerror="this.parentNode.classList.add('missing')">
+        <div class="fallback sharecard">
+          <p class="small">Shared by Fernhill Tax &amp; Bookkeeping</p>
+          <h3>Ortiz Design Studio LLC · 2025</h3>
+          <div class="drop"><b>Upload files</b><span class="small">PDFs or phone photos</span></div>
+          <p class="label">Still missing</p>
+          <ul class="checks">
+            <li><span>1099-INT from your bank</span><span class="st miss">Missing</span></li>
+            <li><span>Photo ID (driver's license or passport)</span><span class="st miss">Missing</span></li>
+          </ul>
+          <p class="label">Ready for you</p>
+          <p class="ready"><span>Engagement letter 2025 - Fernhill Tax &amp; Bookkeeping.pdf</span><b>Download</b></p>
         </div>
-        <figcaption class="fallback-note">Illustration of a seeded firm rule and the files it matches in the demo pile.</figcaption>
+        <figcaption class="fallback-note">Illustration of the client's view of a share.</figcaption>
       </figure>
     </div>
     <aside class="notes">
-      <p>Capture tools like Dext have strong rules, but most rules apply only to new items. Our rule is also a saved search, so it closes that forward-only gap: it reaches back into everything already filed.</p>
-      <p>Three rules ship in the demo firm: “Staples is always Expenses” (vendor, priority 300), “Tax forms by filename” (pattern, 250) and “Payroll registers” (text contains “payroll register”, 220). A preparer can write one in plain words; the pattern is only for advanced rules.</p>
+      <p>Sharing is for the client first. It works like sharing a Google Drive folder: one magic link, no client login. The firm can revoke it at any time and the link stops working.</p>
+      <p>We deliberately do not build lender or auditor rooms. If Maya needs to send a statement to her bank, she downloads it and forwards it herself.</p>
     </aside>
   </section>
 
@@ -418,26 +466,25 @@
     <div class="wrap">
       <div class="head">
         <p class="eyebrow">What firms already use</p>
-        <h2>Capture tools, document vaults, <span class="nb">practice suites</span></h2>
+        <h2>Warehouses, suites, capture tools, <span class="nb">file organizers</span></h2>
       </div>
       <table>
-        <thead><tr><th style="width:15%">Product</th><th style="width:35%">What it is</th><th style="width:22%">Public price</th><th>Sorting a year-end pile</th></tr></thead>
+        <thead><tr><th style="width:14%">Product</th><th style="width:36%">What it is</th><th style="width:24%">Public price</th><th>Next to Clerkbox</th></tr></thead>
         <tbody>
-          <tr><td><b>Sortio</b></td><td>AI file organizer for desktop; listed in Clio's legal app directory</td><td>Sources conflict; not confirmed on a pricing page</td><td>Rules plus AI plus review, but horizontal. No tax folders found.</td></tr>
+          <tr><td><b>SmartVault</b></td><td>Document warehouse and client portal for firms</td><td>From $65/user/mo, 2-user minimum</td><td>AI request list (SmartRequestAI) is an add-on, $15 per return.</td></tr>
+          <tr><td><b>TaxDome</b></td><td>Full practice-management suite: CRM, portal, workflow, billing</td><td>From $1,500/yr for new customers (Nov 2026)</td><td>A migration for the whole practice.</td></tr>
+          <tr><td><b>Dext, Hubdoc</b></td><td>Receipt and invoice capture into Xero and QBO</td><td>Dext from about $25/mo; Hubdoc $12/mo (reported)</td><td>Extracts bookkeeping data. No client checklist or share.</td></tr>
+          <tr><td><b>Sortio</b></td><td>General AI file organizer for desktop; in Clio's legal app directory</td><td>Sources conflict</td><td>Rules plus AI, but horizontal. No tax focus found.</td></tr>
           <tr><td><b>Kempt</b></td><td>No public product page found (Dec 2026)</td><td>Unknown</td><td>We make no claims about it.</td></tr>
-          <tr><td><b>Dext</b></td><td>Receipt and invoice capture that publishes to Xero and QBO</td><td>Business from about $25 to $32/mo; practice plans per client</td><td>Strong rules, mostly for new items. Extracts bookkeeping data; does not sort a tax pile.</td></tr>
-          <tr><td><b>Hubdoc</b></td><td>Xero's capture and sync add-on</td><td>$12/mo (reported)</td><td>Per-supplier settings; new documents go to a review tab.</td></tr>
-          <tr><td><b>SmartVault</b></td><td>Document vault and client portal for firms</td><td>From $65/user/mo, 2-user minimum</td><td>SmartRequestAI routes uploads to folders, $15 per return.</td></tr>
-          <tr><td><b>TaxDome</b></td><td>All-in-one practice management</td><td>From $1,500/yr for new customers (Nov 2026)</td><td>AI tags and renames uploads. No public per-file reason or confidence.</td></tr>
-          <tr class="us"><td><b>Clerkbox</b></td><td>A sort desk only</td><td>$79 a season, or from $19/mo</td><td>Your rules first, reason and confidence on every file, rule doubles as search.</td></tr>
+          <tr class="us"><td><b>Clerkbox</b></td><td>A smart vault: organize, checklist, client share</td><td>$79 a season, or from $19/mo</td><td>Sits next to the tax software you already use.</td></tr>
         </tbody>
       </table>
-      <p class="small">Prices are public list prices checked 1 to 2 December 2026 and move often. Sources in the speaker notes.</p>
+      <p class="small">Public list prices checked 1 to 2 December 2026; they move often. Sources in the speaker notes.</p>
     </div>
     <aside class="notes">
-      <p>Be honest in the room: in the US, AI intake is already a bundled feature of suites firms pay for (TaxDome, Canopy, SmartVault, Financial Cents). Our case is for the practice that does not want a suite, and for the trust gap: none of them publicly show why a file went where it did.</p>
-      <p>Kempt: several searches found no product by that name, so we say so and make no claims. Sortio pricing conflicts between the App Store and a third-party review.</p>
-      <p>Sources: Dext rules help (help.dext.com), Dext pricing (dext.com/en/business/pricing; Capterra), hubdoc.com/pricing, smartvault.com/pricing, TaxDome help and CPA Practice Advisor (12 Nov 2026) on per-client pricing, CPA Practice Advisor (6 Aug 2024) on TaxDome AI, Sortio on the App Store and Clio app directory. Full list in docs/competitors-2026.md and docs/market-research.md.</p>
+      <p>Be factual, not nasty. SmartVault is a good document warehouse; its AI request list is an add-on and its accounting plans start at two users. TaxDome is a full suite, and a fine choice if you want one. Clerkbox is the smart vault next to the tax software you already use.</p>
+      <p>Kempt: several searches found no product by that name, so we make no claims. Sortio pricing conflicts between the App Store and a third-party review.</p>
+      <p>Sources: smartvault.com/pricing, TaxDome help and CPA Practice Advisor (12 Nov 2026) on per-client pricing, dext.com pricing and Capterra, hubdoc.com/pricing, Sortio on the App Store and Clio app directory. Full list in docs/competitors-2026.md and docs/market-research.md.</p>
     </aside>
   </section>
 
@@ -463,12 +510,12 @@
           <p><b>Juno.</b> Extraction into tax software at about $45 a return; $12M seed, Apr 2026.</p>
         </div>
       </div>
-      <p class="lede">None we found sells a stand-alone sort desk with preparer-written rules. That is the gap.</p>
+      <p class="lede">That leaves the vault itself, and the client's side of it, to suites priced for bigger firms.</p>
     </div>
     <aside class="notes">
       <p>Be precise about YC. Verified on their YC directory pages: Magnetic (S25), Soraban (W21), Combinely (Spring 2025). Black Ore (a16z, Founders Fund, General Catalyst, Khosla), Filed (led by Northzone) and Juno (Bonfire) are venture-backed and not YC. Accrual (General Catalyst, $75M, Feb 2026) is in the same group.</p>
       <p>Sources: ycombinator.com/companies/magnetic, /soraban, /combinely; TNW on Black Ore for Small Firms; TechCrunch 21 May 2025 on Filed; Crunchbase News on Juno. Details in docs/competitors-2026.md.</p>
-      <p>These are not our enemies. A practice could sort with Clerkbox and still hand a clean folder set to any prep tool.</p>
+      <p>These are not our enemies. A practice could keep its vault in Clerkbox and still use any prep tool.</p>
     </aside>
   </section>
 
@@ -477,19 +524,19 @@
     <div class="wrap">
       <div class="head">
         <p class="eyebrow">Our wedge</p>
-        <h2>A narrow, cheap sort desk <span class="nb">the preparer controls</span></h2>
+        <h2>The smart vault <span class="nb">next to your tax software</span></h2>
       </div>
       <div class="grid-3">
-        <div class="card"><span class="flag">1 · Narrow</span><h3>Just the pile to folders</h3><p>No suite to migrate to, no per-return autopilot contract.</p></div>
-        <div class="card"><span class="flag">2 · Your rules win</span><h3>Rules run before the AI</h3><p>A firm rule is never overruled. A manual move sticks.</p></div>
-        <div class="card"><span class="flag">3 · Explained</span><h3>Reason and confidence on every file</h3><p>Low confidence goes to To check, with the reason.</p></div>
-        <div class="card"><span class="flag">4 · One rule, two jobs</span><h3>Files new uploads, finds old ones</h3><p>Live preview before you save.</p></div>
-        <div class="card"><span class="flag">5 · Priced for season</span><h3>$79 for 60 days</h3><p>Against $1,000+ a year per seat or $15 to $45 per return.</p></div>
-        <div class="card"><span class="flag">6 · Four countries</span><h3>US, UK, Canada, Australia</h3><p>Local form names, currency and date format.</p></div>
+        <div class="card"><span class="flag">1 · All in every plan</span><h3>Organize, checklist, share</h3><p>No add-on per return, no two-user minimum.</p></div>
+        <div class="card"><span class="flag">2 · Client first</span><h3>One revocable link</h3><p>Upload, what's missing, ready downloads. No client account.</p></div>
+        <div class="card"><span class="flag">3 · Your rules win</span><h3>Rules before AI</h3><p>A firm rule is never overruled. A manual move sticks.</p></div>
+        <div class="card"><span class="flag">4 · Explained</span><h3>Records, not just files</h3><p>Type, payer, amounts, auto-name, reason and confidence.</p></div>
+        <div class="card"><span class="flag">5 · No migration</span><h3>Keep your tax software</h3><p>Not a practice-management suite to move into.</p></div>
+        <div class="card"><span class="flag">6 · Priced for season</span><h3>$79 for 60 days</h3><p>Against $1,500 a year or $65 per user per month.</p></div>
       </div>
     </div>
     <aside class="notes">
-      <p>Comparison prices: TaxDome per seat $1,000 to $1,200 a year (per client from $1,500 a year for new customers since Nov 2026); SmartVault from $65 per user per month; SmartRequestAI $15 per return; Juno about $45 per return. All from docs/competitors-2026.md.</p>
+      <p>Comparison prices: TaxDome from $1,500 a year for new customers since Nov 2026; SmartVault Accounting Pro $65 per user per month annual with a two-user minimum; SmartRequestAI $15 per return. All from docs/competitors-2026.md.</p>
     </aside>
   </section>
 
@@ -499,18 +546,19 @@
       <div class="head">
         <p class="eyebrow">Pricing</p>
         <h2>Pay for the season, <span class="nb">or by the month</span></h2>
+        <p class="lede">Every plan includes organize, checklist and client shares.</p>
       </div>
       <div class="tiers">
-        <div class="tier feature"><h3>Season Pass</h3><p class="price">$79 <small>one time</small></p><p>For the preparer who only needs it at tax time.</p><ul><li>1 preparer</li><li>Unlimited clients</li><li>60 days of tax season</li></ul></div>
-        <div class="tier"><h3>Solo</h3><p class="price">$19 <small>/ month</small></p><p>For a sole practitioner all year.</p><ul><li>1 user</li><li>Your own rules</li></ul></div>
-        <div class="tier"><h3>Practice</h3><p class="price">$49 <small>/ month</small></p><p>For a small team that shares one way of filing.</p><ul><li>Up to 5 users</li><li>Shared rules</li></ul></div>
-        <div class="tier"><h3>Firm</h3><p class="price">$129 <small>/ month</small></p><p>For a practice of up to ten.</p><ul><li>Up to 10 users</li><li>Firm-wide rules</li><li>Priority support</li></ul></div>
+        <div class="tier feature"><h3>Season Pass</h3><p class="price">$79 <small>one time</small></p><p>One preparer for one tax season.</p><ul><li>1 preparer</li><li>60 days</li></ul></div>
+        <div class="tier"><h3>Solo</h3><p class="price">$19 <small>/ month</small></p><p>For a sole practitioner all year.</p><ul><li>1 preparer</li><li>Your own rules</li></ul></div>
+        <div class="tier"><h3>Practice</h3><p class="price">$49 <small>/ month</small></p><p>For a small team that shares one way of filing.</p><ul><li>Up to 5 people</li><li>Shared rules</li></ul></div>
+        <div class="tier"><h3>Firm</h3><p class="price">$129 <small>/ month</small></p><p>For a practice of up to ten.</p><ul><li>Up to 10 people</li><li>Firm-wide rules</li></ul></div>
       </div>
       <p class="small">Prices in USD. Checkout is not live yet; pilot practices are invited from the early-access list.</p>
     </div>
     <aside class="notes">
-      <p>The Season Pass is the wedge price: a preparer can try Clerkbox for one season without a subscription. Monthly plans are for practices that sort all year.</p>
-      <p>Checkout is not open. We are not quoting document limits.</p>
+      <p>The Season Pass is the wedge price: a preparer can try Clerkbox for one season without a subscription. Monthly plans are for practices that work all year.</p>
+      <p>Client shares are not an add-on and are not priced per return. Checkout is not open, and we are not quoting document limits.</p>
     </aside>
   </section>
 
@@ -518,17 +566,16 @@
   <section class="slide white" aria-label="Live demo">
     <div class="wrap split">
       <div class="stack">
-        <p class="live">Live demo · 2 minutes</p>
+        <p class="live">Live demo · 3 minutes</p>
         <h2>Ortiz Design Studio, <span class="nb">13 files</span></h2>
         <ol class="run">
-          <li><span>Open <b>Ortiz Design Studio</b> in the sidebar: 13 files in the inbox.</span></li>
-          <li><span>Press <b>Sort 13 files</b>.</span></li>
-          <li><span><code>Staples receipt.pdf</code> goes to <b>Expenses</b> by the firm rule, though the AI says Receipts.</span></li>
-          <li><span>The W-2 and both 1099s go to <b>Tax Forms</b> by the filename rule.</span></li>
-          <li><span>Open <b>To check</b>. Keep or move the phone-photo coffee receipt, <code>IMG_4471.jpg</code>.</span></li>
-          <li><span>Move <code>adobe-invoice-nov.pdf</code> to <b>Expenses</b> and accept <b>“Always file Adobe in Expenses?”</b></span></li>
-          <li><span>Open <b>Rules</b>: the new rule with its live preview.</span></li>
-          <li><span>Search <b>“Adobe”</b>: the same rule finds what is filed.</span></li>
+          <li><span>Open <b>Ortiz Design Studio LLC</b>: 13 files in the inbox. Press <b>Sort 13 files</b>.</span></li>
+          <li><span>Open <b>To check</b>: keep the phone photo <code>IMG_4471.jpg</code> in Receipts.</span></li>
+          <li><span>Open the records: <code>W2_2025_Maya_Ortiz.pdf</code> is now <code>2025_W2_LakeviewCreativeAgency.pdf</code>, wages $18,400.00.</span></li>
+          <li><span>Open the <b>Checklist</b>: 1099-INT and Photo ID are <b class="tx-miss">Missing</b>.</span></li>
+          <li><span>Press <b>Share with client</b> and open the link.</span></li>
+          <li><span>As the client: upload, see the missing list, download the <b>Engagement letter</b> under Ready for you.</span></li>
+          <li><span>Back as the firm: <b>Revoke</b>. The link stops working.</span></li>
         </ol>
       </div>
       <figure class="shot">
@@ -542,19 +589,16 @@
             <p class="doc"><span class="kind">PDF</span><span class="mono">W2_2025_Maya_Ortiz.pdf</span></p>
             <p class="doc"><span class="kind">PDF</span><span class="mono">1099-NEC Brightline Media.pdf</span></p>
             <p class="doc"><span class="kind">PDF</span><span class="mono">bank_stmt_dec2025.pdf</span></p>
-            <p class="doc"><span class="kind">PDF</span><span class="mono">Staples receipt.pdf</span></p>
             <p class="doc"><span class="kind photo">JPG</span><span class="mono">IMG_4471.jpg</span></p>
-            <p class="doc"><span class="kind">PDF</span><span class="mono">adobe-invoice-nov.pdf</span></p>
-            <p class="doc"><span class="kind">PDF</span><span class="mono">payroll_register_Q4.pdf</span></p>
-            <p class="small">and 6 more</p>
+            <p class="small">and 9 more</p>
           </div>
         </div>
         <figcaption class="fallback-note">Illustration of the demo inbox. Switch to the app for the real thing.</figcaption>
       </figure>
     </div>
     <aside class="notes">
-      <p>Switch to the app (Fernhill Tax &amp; Bookkeeping, signed in as Dana). Walk the steps on the slide. Say out loud why each file went where it went; the reason is on screen.</p>
-      <p>Point out the Staples moment: the AI's answer was reasonable, but the firm decided long ago that Staples is Expenses, and the rule wins. Then the Adobe moment: one manual move becomes a rule, and the rule is also a search.</p>
+      <p>Switch to the app (Fernhill Tax &amp; Bookkeeping, signed in as Dana). Sort, then say out loud why each file went where it went; the reason is on screen.</p>
+      <p>The checklist moment: nine items, seven accounted for, two missing. Then share: open the link in a private window to show exactly what Maya sees. Finish by revoking it and reloading the client page.</p>
       <p>The demo files are written for the demo, so the result says nothing about accuracy on real client documents. If the network is down, stay on this slide and narrate.</p>
     </aside>
   </section>
@@ -565,22 +609,22 @@
       <div class="stack">
         <p class="eyebrow">Scope</p>
         <h2>What Clerkbox <span class="nb">does not do</span></h2>
-        <p class="lede">It does the hour before the other tools are useful, when the pile is still a pile. Then it gets out of the way.</p>
+        <p class="lede">Organize, checklist, share. Everything else stays with the tools a practice already owns.</p>
       </div>
       <div class="stack" style="gap:22px">
         <ul class="nolist">
-          <li><p><b>No ledger publishing</b><span>It does not post transactions to Xero or QuickBooks.</span></p></li>
-          <li><p><b>No e-signatures</b><span>Engagement letters and returns are signed elsewhere.</span></p></li>
-          <li><p><b>No return preparation</b><span>It does not fill in or file a tax return.</span></p></li>
-          <li><p><b>No client portal</b><span>It does not chase clients for missing documents.</span></p></li>
+          <li><p><b>No e-signatures, SMS or payments</b><span>Engagement letters are signed and invoices paid elsewhere.</span></p></li>
+          <li><p><b>No native app</b><span>The client link works in a phone's browser.</span></p></li>
+          <li><p><b>No export to tax software</b><span>It does not fill in or file a return.</span></p></li>
+          <li><p><b>No lender or auditor rooms</b><span>A client can forward a ready file themselves.</span></p></li>
         </ul>
         <ul class="nolist yeslist">
-          <li><p><b>It does one thing</b><span>Pile in, eight client-ready folders out, each file explained.</span></p></li>
+          <li><p><b>It does one thing</b><span>Pile in, a shared vault out: records, folders, a checklist and one client link.</span></p></li>
         </ul>
       </div>
     </div>
     <aside class="notes">
-      <p>Saying no keeps the price low and the product small enough to trust. Every item on the left is a real product with a real price, and a practice may already own one.</p>
+      <p>Saying no keeps the price low and the product small enough to trust. Every item on the right is a real product with a real price, and a practice may already own one.</p>
     </aside>
   </section>
 
@@ -590,15 +634,15 @@
       <p class="brandline"><img src="img/mark.svg" alt=""><b>clerk<span>box</span></b></p>
       <h2>Next: a pilot <span class="nb">before the 2027 season</span></h2>
       <div class="offer">
-        <div><b>Pilot with a few practices</b><p>Small tax and bookkeeping practices in the US, UK, Canada and Australia sort real client piles, with their clients' permission.</p></div>
-        <div><b>Measure two numbers</b><p>Time from pile to folders, per client. Override rate: how often a preparer moves what Clerkbox filed.</p></div>
+        <div><b>Pilot with a few practices</b><p>Small practices in the US, UK, Canada and Australia, once we have published where files are stored and how they are processed.</p></div>
+        <div><b>Measure two numbers</b><p>Days from first share to a complete checklist. Override rate: how often a preparer moves what Clerkbox filed.</p></div>
         <div><b>Then open checkout</b><p>Season Pass and monthly plans, once the pilot numbers are in.</p></div>
       </div>
       <a class="url" href="../landing/#signup">Join the early-access list</a>
     </div>
     <aside class="notes">
-      <p>Close with a question: which client's pile would you want to drop in first this January?</p>
-      <p>We will publish the pilot's time-to-folders and override rate, measured on real documents, before we put any accuracy number on a page.</p>
+      <p>Close with a question: which client would you send the first link to this January?</p>
+      <p>Until storage and processing are published, nobody should upload real client documents; the demo uses fictional clients. We will publish the pilot's numbers before we put any accuracy figure on a page.</p>
     </aside>
   </section>
 

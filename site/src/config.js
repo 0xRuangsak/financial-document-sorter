@@ -26,6 +26,7 @@ export const COUNTER_KEYS = {
   },
   demoStart: 'demo-start',
   demoRuleAdded: 'demo-rule-added',
+  demoShareOpen: 'demo-share-open',
   waitlistSignup: 'waitlist-signup',
 };
 
@@ -34,5 +35,6 @@ export const ALL_COUNTER_KEYS = [
   ...Object.values(COUNTER_KEYS.checkout),
   COUNTER_KEYS.demoStart,
   COUNTER_KEYS.demoRuleAdded,
+  COUNTER_KEYS.demoShareOpen,
   COUNTER_KEYS.waitlistSignup,
 ];
