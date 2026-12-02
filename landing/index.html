@@ -112,15 +112,6 @@
   .steps p { color: var(--ink-soft); font-size: 16px; margin-top: 4px; }
   @media (min-width: 880px) { .steps { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 
-  /* status */
-  .status { display: grid; gap: 28px; margin-top: 28px; }
-  .status ul { margin: 10px 0 0; padding: 0; list-style: none; display: grid; gap: 8px; }
-  .status li { display: grid; grid-template-columns: 28px minmax(0, 1fr); gap: 8px; align-items: baseline; }
-  .yes::before, .no::before { font-family: var(--font-display); font-weight: 600; }
-  .yes::before { content: "✓"; color: var(--ok-ink); }
-  .no::before { content: "–"; color: var(--coral-ink); }
-  .status h3 { font-weight: 600; }
-  @media (min-width: 880px) { .status { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 
   /* closing */
   .closing .wrap { display: grid; gap: 20px; justify-items: start; }
@@ -211,34 +202,6 @@
         <li><div><h3>กดแยกครั้งเดียว</h3><p>ทุกไฟล์เข้าแฟ้มของมัน กฎของสำนักงานคุณมาก่อนเสมอ</p></div></li>
         <li><div><h3>ตรวจเฉพาะไฟล์ที่ไม่แน่ใจ</h3><p>ย้ายครั้งเดียว Faem ถามว่าจะทำแบบนี้<span class="nb">กับครั้งต่อไปไหม</span></p></div></li>
       </ol>
-    </div>
-  </section>
-
-  <section class="section" aria-labelledby="status-h">
-    <div class="wrap">
-      <div class="stack">
-        <h2 id="status-h">ตอนนี้ทำได้แค่ไหน</h2>
-        <p class="soft measure">Faem เป็นต้นแบบที่ใช้งานได้จริงกับเอกสารตัวอย่างภาษาอังกฤษ ก่อนเปิดใช้ เราต้องทดสอบกับเอกสารจริงของสำนักงานบัญชีไทย</p>
-      </div>
-      <div class="status">
-        <div>
-          <h3>ทำได้แล้ว</h3>
-          <ul>
-            <li class="yes"><span>แยกทั้งกองเข้าแฟ้ม<span class="nb">ในคลิกเดียว</span></span></li>
-            <li class="yes"><span>ไฟล์ที่ไม่แน่ใจรอให้คนตรวจ</span></li>
-            <li class="yes"><span>แก้ครั้งเดียว ตั้งเป็นกฎได้ทันที</span></li>
-            <li class="yes"><span>ย้อนกลับได้ทุกการแก้</span></li>
-            <li class="yes"><span>ค้นเอกสารลูกค้าทุกรายได้ในที่เดียว</span></li>
-          </ul>
-        </div>
-        <div>
-          <h3>ยังไม่มี</h3>
-          <ul>
-            <li class="no"><span>อ่านเอกสารภาษาไทย</span></li>
-            <li class="no"><span>รับไฟล์จากแชต LINE ของลูกค้าโดยตรง</span></li>
-          </ul>
-        </div>
-      </div>
     </div>
   </section>
 
