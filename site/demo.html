@@ -1,0 +1,182 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Clerkbox demo — sort a client's pile</title>
+  <meta name="description" content="Try Clerkbox in your browser: sort 13 sample documents from a fictional design studio into eight folders, check the ones it is unsure about, and add your own rule.">
+  <link rel="canonical" href="https://0xruangsak.github.io/financial-document-sorter/demo.html">
+  <link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+  <meta name="theme-color" content="#0F766E">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Clerkbox">
+  <meta property="og:title" content="Clerkbox demo — sort a client's pile">
+  <meta property="og:description" content="Your rules and AI file a client's year-end documents into standard folders, and you see why each one went where.">
+  <meta property="og:url" content="https://0xruangsak.github.io/financial-document-sorter/demo.html">
+  <meta property="og:image" content="https://0xruangsak.github.io/financial-document-sorter/img/og-image.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="Clerkbox: a pile of client documents filed into folders, each with a reason and a confidence score.">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Clerkbox demo — sort a client's pile">
+  <meta name="twitter:description" content="Your rules and AI file a client's year-end documents into standard folders, and you see why each one went where.">
+  <meta name="twitter:image" content="https://0xruangsak.github.io/financial-document-sorter/img/og-image.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600&display=swap">
+  <link rel="stylesheet" href="css/site.css">
+  <script type="module" src="js/main.js"></script>
+  <script type="module" src="js/demo.js"></script>
+</head>
+<body>
+  <a href="#main" class="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded-lg focus:bg-white focus:px-4 focus:py-2 focus:shadow">Skip to content</a>
+
+  <header class="sticky top-0 z-40 border-b border-line bg-paper/90 backdrop-blur">
+    <div class="mx-auto flex h-16 max-w-6xl items-center justify-between gap-4 px-4 sm:px-6">
+      <a href="./" class="shrink-0" aria-label="Clerkbox home"><img src="img/wordmark.svg" alt="Clerkbox" width="112" height="32" class="h-8 w-auto"></a>
+      <nav aria-label="Main" class="hidden items-center gap-1 text-sm font-medium text-slate md:flex">
+        <a href="./#how" class="rounded-lg px-3 py-2 hover:text-ink">How it works</a>
+        <a href="demo.html" class="rounded-lg px-3 py-2 text-ink" aria-current="page">Demo</a>
+        <a href="./#pricing" class="rounded-lg px-3 py-2 hover:text-ink">Pricing</a>
+        <a href="./#faq" class="rounded-lg px-3 py-2 hover:text-ink">FAQ</a>
+        <a href="./#early-access" class="btn-primary ml-2">Get early access</a>
+      </nav>
+      <button type="button" class="btn-secondary px-3 md:hidden" data-menu-toggle aria-expanded="false" aria-controls="mobile-menu">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+        <span>Menu</span>
+      </button>
+    </div>
+    <nav id="mobile-menu" aria-label="Main" class="border-t border-line bg-paper px-4 pb-4 md:hidden" hidden>
+      <a href="./#how" class="block border-b border-line py-3 font-medium">How it works</a>
+      <a href="demo.html" class="block border-b border-line py-3 font-medium">Demo</a>
+      <a href="./#pricing" class="block border-b border-line py-3 font-medium">Pricing</a>
+      <a href="./#faq" class="block py-3 font-medium">FAQ</a>
+    </nav>
+  </header>
+
+    <main id="main" class="mx-auto max-w-6xl px-4 pb-20 pt-10 sm:px-6">
+    <p class="eyebrow">Interactive demo · sample data</p>
+    <h1 class="mt-2 text-3xl font-bold sm:text-4xl">Sort a client's pile</h1>
+    <p class="mt-3 max-w-2xl leading-relaxed text-slate">Ortiz Design Studio LLC sent 13 files for tax year 2025. Press sort and watch your rules and the AI file them. Then check the ones it's unsure about, and add a rule of your own. The client and files are fictional; everything runs in your browser.</p>
+
+    <section aria-label="Client" class="card mt-8 flex flex-col gap-4 p-4 sm:flex-row sm:items-center sm:justify-between sm:p-5">
+      <div class="flex min-w-0 items-center gap-3">
+        <span class="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg bg-teal-50 font-bold text-teal-700" aria-hidden="true">OD</span>
+        <div class="min-w-0">
+          <p class="font-semibold">Ortiz Design Studio LLC</p>
+          <p class="text-sm text-slate">Austin TX · USD · Tax year 2025 · Preparer Dana Whitfield, Fernhill Tax &amp; Bookkeeping</p>
+        </div>
+      </div>
+      <div class="flex shrink-0 gap-2">
+        <button type="button" id="sort-btn" class="btn-primary flex-1 px-5 sm:flex-none">Sort the pile</button>
+        <button type="button" id="reset-btn" class="btn-secondary" disabled>Reset</button>
+      </div>
+    </section>
+    <p id="demo-status" class="mt-3 min-h-6 text-sm text-slate" role="status" aria-live="polite"></p>
+    <a id="jump-queue" href="#queue-card" class="btn-quiet -ml-3 text-sm lg:hidden" hidden>Go to To check ↓</a>
+
+    <section aria-labelledby="folders-title" class="mt-4">
+      <h2 id="folders-title" class="sr-only">Folders</h2>
+      <div id="folders" class="grid grid-cols-4 gap-2 lg:grid-cols-8"></div>
+    </section>
+
+    <div class="mt-6 grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_360px]">
+      <div class="min-w-0">
+        <section id="pile" aria-labelledby="pile-title" class="card p-4 sm:p-5">
+          <div class="flex items-baseline justify-between gap-3">
+            <h2 id="pile-title" class="font-bold">The pile</h2>
+            <p class="text-sm text-slate"><span id="pile-count" class="tnum">13</span> unsorted files</p>
+          </div>
+          <ul id="pile-cards" class="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-4"></ul>
+        </section>
+
+        <section id="filed" aria-labelledby="filed-title" class="card overflow-hidden" hidden>
+          <div class="border-b border-line p-4 sm:p-5">
+            <div class="flex flex-wrap items-baseline justify-between gap-2">
+              <h2 id="filed-title" class="font-bold">Filed documents</h2>
+              <p id="result-count" class="text-sm text-slate tnum" aria-live="polite"></p>
+            </div>
+            <label for="search" class="sr-only">Search documents</label>
+            <div class="relative mt-3">
+              <svg class="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5L21 21"/></svg>
+              <input id="search" type="search" class="field pl-9" placeholder="Search name, vendor, folder or text — try “Harbor”" autocomplete="off">
+            </div>
+            <div class="mt-3 flex flex-wrap items-center gap-2">
+              <span class="text-xs font-semibold text-slate">Saved rules:</span>
+              <div id="rule-chips" class="flex flex-wrap gap-2"></div>
+              <button type="button" id="clear-filters" class="btn-quiet text-xs" hidden>Clear filters</button>
+            </div>
+          </div>
+          <ul id="filed-list" class="divide-y divide-line"></ul>
+          <p id="filed-empty" class="p-6 text-center text-sm text-slate" hidden>No documents match. Try another word or clear the filters.</p>
+        </section>
+      </div>
+
+      <aside class="flex min-w-0 flex-col gap-6" aria-label="Review and rules">
+        <section id="queue-card" aria-labelledby="queue-title" class="card p-4 sm:p-5">
+          <div class="flex items-center justify-between gap-2">
+            <h2 id="queue-title" class="font-bold">To check</h2>
+            <span id="queue-count" class="badge bg-paper text-slate">0</span>
+          </div>
+          <p id="queue-empty" class="mt-2 text-sm text-slate">Sort the pile first. Anything the AI is unsure about waits here with its reason.</p>
+          <ul id="queue" class="mt-3 space-y-3"></ul>
+        </section>
+
+        <section id="rules-card" aria-labelledby="rules-title" class="card p-4 sm:p-5">
+          <h2 id="rules-title" class="font-bold">Your rules</h2>
+          <p class="mt-1 text-sm text-slate">Rules run before the AI. A document you moved yourself stays put.</p>
+          <ul id="rules" class="mt-3 space-y-2"></ul>
+
+          <form id="rule-form" class="mt-5 border-t border-line pt-4" novalidate>
+            <h3 class="text-sm font-bold">Add a rule</h3>
+            <div class="mt-3 grid grid-cols-[1fr_auto] gap-2">
+              <div>
+                <label for="rule-field" class="block text-xs font-medium text-slate">If the</label>
+                <select id="rule-field" class="field mt-1 py-2">
+                  <option value="vendor">vendor</option>
+                  <option value="filename">file name</option>
+                  <option value="text">text</option>
+                </select>
+              </div>
+              <div>
+                <span class="block text-xs font-medium text-slate" aria-hidden="true">&nbsp;</span>
+                <span class="mt-1 inline-flex h-[38px] items-center rounded-lg bg-paper px-3 text-sm text-slate">contains</span>
+              </div>
+            </div>
+            <label for="rule-value" class="mt-3 block text-xs font-medium text-slate">this text</label>
+            <input id="rule-value" class="field mt-1 font-mono" placeholder="Adobe" autocomplete="off" aria-describedby="rule-preview">
+            <label for="rule-folder" class="mt-3 block text-xs font-medium text-slate">file it in</label>
+            <select id="rule-folder" class="field mt-1 py-2"></select>
+            <div id="rule-preview" class="mt-3 rounded-lg bg-paper p-3 text-sm text-slate" aria-live="polite">Type something to see which documents this rule would match.</div>
+            <button type="submit" id="rule-save" class="btn-primary mt-3 w-full" disabled>Make it a rule</button>
+          </form>
+        </section>
+      </aside>
+    </div>
+
+    <section class="mt-12 flex flex-col items-start gap-4 rounded-2xl bg-ink p-6 text-white sm:flex-row sm:items-center sm:justify-between sm:p-8">
+      <div>
+        <h2 class="text-xl font-bold">Want this for your own clients?</h2>
+        <p class="mt-1 text-white/75">Checkout isn't live yet. Leave your email and we'll tell you when it opens.</p>
+      </div>
+      <a href="./#pricing" class="btn shrink-0 bg-teal-300 px-5 py-3 text-ink hover:bg-white">See pricing</a>
+    </section>
+  </main>
+
+
+  <footer class="border-t border-line">
+    <div class="mx-auto flex max-w-6xl flex-col gap-4 px-4 py-8 text-sm text-slate sm:flex-row sm:items-center sm:justify-between sm:px-6">
+      <div class="flex items-center gap-3">
+        <img src="img/mark.svg" alt="" width="24" height="24" class="h-6 w-6">
+        <span>© 2026 Clerkbox. An early product: checkout isn't live yet.</span>
+      </div>
+      <nav aria-label="Footer" class="flex gap-4">
+        <a href="demo.html" class="hover:text-ink">Demo</a>
+        <a href="./#pricing" class="hover:text-ink">Pricing</a>
+        <a href="./#faq" class="hover:text-ink">FAQ</a>
+        <a href="./#early-access" class="hover:text-ink">Early access</a>
+      </nav>
+    </div>
+  </footer>
+</body>
+</html>

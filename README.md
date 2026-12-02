@@ -1,157 +1,167 @@
-# Faem
+# Clerkbox
 
-Faem sorts a client's pile of documents into the folders a preparer actually works from, then lets that preparer search the same pile. It is a product of its own for accounting offices, not a second ledger and not a practice-management suite. Its name comes from แฟ้ม ("folder"), and its mascot is Muek the octopus: see [brand/](brand/README.md).
+**Drop the pile. Get client-ready folders.**
 
-The code still says `vault` in a few places nobody sees: the Rust crate, the Compose project, the database, and `VAULT_PORT`.
+Clerkbox turns a client's year-end pile of documents (PDFs, phone photos of receipts, spreadsheets) into client-ready folders for tax preparers and small bookkeeping and tax practices (1 to 10 people) in the US, UK, Canada and Australia. Your rules run first and the AI (Jev) second. Every document shows where it went, why, and how sure Clerkbox is. Anything it is unsure about waits in **To check**. A move you make sticks, and one rule both files new uploads and searches what is already filed.
 
-The demo firm is **Northline Ledger**. The four clients are fictional: **ร้านกาแฟบ้านสวน** (a Thai café, Nok), **Paypers Studio** (Ploy), **Harbor Bakehouse**, and **Lumen Clinic**. Nothing in the sample files is a real person or a real business.
+This repository holds three things:
 
-## Run it
+| Path | What | Where it runs |
+|---|---|---|
+| `backend/`, `frontend/` | The app: Rust API, Postgres, React web app | `make up` on your machine |
+| `site/` | The public website: landing page, in-browser demo, pricing with a counted "checkout isn't live yet" modal | GitHub Pages, https://0xruangsak.github.io/financial-document-sorter/ |
+| `pitch/`, `landing/` | The pitch deck and the in-app early-access page | Served by the app at `/pitch/` and `/landing/` (never published to Pages) |
 
-On a Mac with Docker Desktop running:
+Brand (logo, colours, type, tone of voice): [brand/README.md](brand/README.md). UX research behind the app: [docs/ux-research.md](docs/ux-research.md). Competitors: [docs/competitors-2026.md](docs/competitors-2026.md).
+
+## Run the app
+
+With Docker running:
 
 ```bash
 make up
 ```
 
-The first run copies `.env.example` to `.env`, builds the images (a few minutes, for the Rust API), starts Postgres, the API, and the web app, and waits until they answer. Then it prints where to go:
+The first run copies `.env.example` to `.env`, builds the images (a few minutes, for the Rust API), starts Postgres, the API and the web app, waits until they answer, and prints:
 
 ```
-  Faem is running.
+  Clerkbox is running.
 
   App             http://localhost:8080/
-  Sales demo      http://localhost:8080/#/baansuan/inbox   the Thai café's monthly pile, 9 Thai files
-  Demo start      http://localhost:8080/#/studio/inbox   Paypers Studio's unsorted pile
-  Rules           http://localhost:8080/#/rules
-  Pitch deck      http://localhost:8080/pitch/   the Faem sales pitch (Thai); arrow keys move, N shows speaker notes
-  Landing page    http://localhost:8080/landing/   the pilot sign-up page for accounting offices (Thai)
+  Demo pile       http://localhost:8080/#/ortiz/inbox   Ortiz Design Studio's 13 unsorted files (US)
+  To check        http://localhost:8080/#/ortiz/review   the review queue, after a sort
+  Rules           http://localhost:8080/#/rules   write a rule and see what it would match before saving
+  Pitch deck      http://localhost:8080/pitch/   arrow keys move, N shows speaker notes
+  Landing page    http://localhost:8080/landing/   early-access sign-up; emails go to the signups table
   API health      http://localhost:8080/api/health
-
-  AI sorting      off, so rules and keywords sort (add JEV_API_KEY to .env to turn it on)
 ```
 
-The API log follows below the links. **Ctrl+C stops everything and removes the containers, the network, and the database and upload volumes**, then checks that nothing is left. The next `make up` starts from the seeded demo again, with Paypers Studio's pile unsorted. Built images stay, so the second start takes seconds.
+**Ctrl+C stops everything and removes the containers, the network, and the database and upload volumes.** The next `make up` starts from the seeded demo again. Built images stay, so the second start takes seconds.
 
 | Command | What it does |
 |---|---|
 | `make up` | Build, start, print the links, follow the API log. Ctrl+C cleans up. |
 | `make down` | Remove a stack started some other way (for example `docker compose up -d`), volumes included. |
 | `make clean` | Everything `make down` removes, plus the images this project built. |
-| `make test` | Backend tests. No database and no network. |
-| `VAULT_PORT=8090 make up` | Use another port when 8080 is taken. |
+| `make test` | Backend tests (no database, no network) and a frontend type-check and build. |
+| `CLERKBOX_PORT=8090 make up` | Use another port when 8080 is taken. |
 
-Put the Jev key in `.env` for live classification. The demo still files every sample when the key is missing or the API is down.
-
-### The demo, in order
-
-The sales demo, in two minutes, is on the deck's appendix slide: open **ร้านกาแฟบ้านสวน**, press **Sort 9 files** (7 file themselves, 2 wait to be checked), move the milk receipt to Expenses and accept the rule.
-
-The longer walk-through uses Paypers Studio:
-
-1. Open the **Demo start** link. Paypers Studio's eleven files sit in the inbox as a loose pile. They are already searchable; nothing is filed yet.
-2. Press **Sort 11 files**. Each paper leaves the pile as it is filed and the folder counts tick up. Staples goes to Expenses because a rule says so, even though the page is a store receipt. The W-2 and the payroll register go by rule too. The coffee photo goes to Jev when the key works.
-3. The run ends with **Check 3 files**. It opens the first unsure file and asks one question: does it belong here? Press **Yes, keep it** or pick another folder, and Faem moves on to the next one by itself. After the last one it says so, and the inbox reads **All caught up**.
-4. One of the three is the coffee photo. A shop receipt can belong in Receipts or Expenses depending on the firm's habit, so Faem asks (**Keep in Receipts** or **Move to Expenses**, side by side) until a rule decides. Move it to Expenses and Faem offers **Always file Bluebottle Coffee in Expenses?** One click makes it a rule for this client (or for every client), and the rule can be undone right there; you never had to open the Rules page.
-5. Open **Rules** to see it written as a sentence beside the firm's other rules. **Re-run rules** moves files already filed.
-6. **Reset the demo pile** (under the folders) runs the demo again without a restart.
-
-Harbor Bakehouse and Lumen Clinic boot already sorted, so a search for Sysco is not an empty state.
+Put a Jev key in `.env` (`JEV_API_KEY=…`) for live AI filing. Without it, rules and keyword reading file every sample, so the demo always completes.
 
 ### Develop without Docker
 
-With Postgres 16 at `postgres://vault:vault@127.0.0.1:5432/vault` (or `DATABASE_URL` set), start the API in one terminal:
+With Postgres 16 at `postgres://clerkbox:clerkbox@127.0.0.1:5432/clerkbox` (or `DATABASE_URL` set):
 
 ```bash
 cd backend && SAMPLES_DIR=../samples cargo run
 ```
 
-and the web app in another. It is at <http://localhost:5173> and proxies `/api` to port 3000:
-
 ```bash
 cd frontend && npm ci && npm run dev
 ```
 
-## What you can do
+The web app is then at <http://localhost:5173> and proxies `/api` to port 3000.
 
-- Drop files anywhere on a client's page, or press **Add files**. Up to 25 at a time, 12 MB each. They land in that client's **inbox** and wait. Text is read on arrival (PDF text, text files, and the cells of `.xlsx` spreadsheets), so the inbox is searchable and the file panel can show what Faem read from a spreadsheet. Other types are stored and filed from the filename. Programs (`.exe` and the like) and compressed folders (`.zip`, which should be unzipped first) are refused with a reason, and so is a file that is not what its name says (a "PDF" that is not a readable PDF), with a note to ask the client for a new copy. A file the client already sent is reported instead of added twice, with **Open it**, and a file that is already in another client is added but flagged, with **Delete it here** in the message.
-- **Sort** files everything in the inbox, one at a time, and shows each one as it lands.
-- **All folders** shows the result as folders: each one with its count, its first few files, and how many need review. Open one to see its files.
-- Folders, per client: Income, Expenses, Payroll, Bank Statements, Tax Forms, Invoices, Receipts, Other. Plus **To check** for anything filed without confidence.
-- Rules on the vendor, the file name, or the text (`contains`, or a regular expression with `matches the pattern`). Higher priority wins. A hit files the document and Jev is not called. A rule can also list its files in the sidebar, under **Files by rule**.
-- Search one client's files, inbox included. Every word has to appear somewhere: file name, vendor, folder name, or the text. When nothing matches exactly, a typo falls back to close matches, and the page says so. Numbers stay exact. Matches in other clients are listed with their amount and open in that client.
-- Open a file to see why it is where it is, in one sentence. Change its folder and it moves at once. Undo (or Ctrl+Z) puts it back exactly as it was, review flag included. **History** lists every file moved or checked by hand, newest first, with where it came from and **Put back**. While the file panel is open, what a keep or move did is said inside the panel, with Undo, so nothing covers its buttons; the browser's Back button closes the panel. Send it back to the inbox, or delete it after a confirmation.
-- **Check** walks through the unsure files one at a time, in list order: keep each one with one click, move it, or skip it for now, and the next one opens by itself. Each row in **To check** also has its own Keep button.
-- Move a file whose vendor is known and Faem offers to make it a rule, so the same vendor goes to the same folder next time.
-- Every screen shows one next step when there is one: sort what is waiting, then review what is unsure.
-- Folder tiles show each file's vendor and amount, and mark files a rule filed.
-- Opening the app without a link returns to the page used last on that device. On a new device it opens a client with files waiting, else the client worked on most recently.
-- A manual move sticks; **Re-run rules** will not overwrite it, and says which matching files it left alone. A file you only kept ("yes, it belongs here") does follow a newer rule.
-- Confidence is shown as Sure, Fairly sure, or Unsure with the percentage. Under 0.72, or a low "does this fit one folder?" score paired with confidence under 0.90, the file is marked To check. A file you moved says "Set by you" instead.
-- The address bar follows the page (`#/studio/folder/receipts`), so back, reload, and links work.
+## The demo (about two minutes)
+
+The demo practice is **Fernhill Tax & Bookkeeping** (fictional). Its clients:
+
+| Client | Country | Currency | Tax year | State at start |
+|---|---|---|---|---|
+| Ortiz Design Studio LLC | US | USD | 2025 | 13 unsorted files in the inbox |
+| Bramble & Rye Bakery Ltd | UK | GBP | 2024–25 | Already sorted |
+| North Pine Plumbing Inc. | Canada | CAD | 2025 | Already sorted |
+| Saltwater Physio Pty Ltd | Australia | AUD | 2024–25 | Already sorted |
+
+1. Open **Demo pile**. Ortiz's 13 files sit in the inbox as a pile: a W-2, a 1099-NEC, a 1099-MISC, a bank statement, a Staples receipt, a phone photo of a coffee receipt, invoices, a payroll register, a payout summary, a mileage log and a note from the client. They are already searchable; nothing is filed yet.
+2. Press **Sort 13 files**. Each paper leaves the pile and lands in a folder; the progress panel shows the file, the folder, how it was filed and a confidence badge. The W-2 and 1099s go by the rule *Tax forms by filename*, the payroll register by *Payroll registers*, and Staples goes to **Expenses** by the firm rule *Staples is always Expenses* even though the page reads like a store receipt.
+3. The run ends with **Check N files**. Each flagged file says why in one sentence. Keep it with **E**, move it with **1–8** (folders in list order), skip with **S**. The next one opens by itself.
+4. Move the Adobe invoice to **Expenses**. Clerkbox offers **Always file Adobe in Expenses?** for this client or every client. One click makes it a rule, and it can be undone right there.
+5. Open **Rules**. Start a rule (for example *text contains "mileage" → Expenses*) and the preview lists every file it matches across clients before you save, and how many it would move. Files you moved by hand are never overwritten.
+6. Search **Adobe** (press **/** to jump to the box). Filter the results by folder, by how they were filed, or to files still to check. Matches in other clients are listed underneath.
+7. Open **Bramble & Rye** to see GBP amounts and UK dates, or **Saltwater Physio** for AUD.
+8. **Reset the demo pile** (under the folders) runs it again without a restart.
+
+## What the app does
+
+- **Drop zone and inbox.** Drop files anywhere on a client's page, or press **Choose files**. Up to 25 at a time, 12 MB each. Text is read on arrival (PDF text layer, text files, `.xlsx` cells, and the text carried by the generated sample photo), so the inbox is searchable before anything is filed. Programs and archives are refused with a reason; a damaged file asks for a new copy; a file the client already sent is reported, not added twice; a file that also sits in another client is flagged.
+- **Sort with live progress.** Sort files the inbox one document at a time over server-sent events. The pile shrinks, folder counts tick up, and the last few filings are listed with folder, method and confidence.
+- **Eight folders per client:** Income, Expenses, Payroll, Bank Statements, Tax Forms (W-2, 1099, P60, P45, T4, T5, PAYG/income statement…), Invoices (asks to be paid), Receipts (proof it was paid), Other.
+- **Why and how sure, on every file.** One sentence says why a file is where it is ("Your rule *Staples is always Expenses* sent it to Expenses."). Confidence shows as **Sure** (≥ 90%), **Likely** (72–89%) or **Check** (< 72% or flagged), always with the number. A file you moved says **Set by you**.
+- **Review queue (To check).** Low-confidence files wait with their reason. One-by-one checking with keyboard triage (E keep, 1–8 move, S skip), or one-click **Keep** on each row.
+- **Overrides that stick.** Change a folder and the file moves at once, with Undo (or Ctrl+Z). **History** lists every hand change with **Put back**. Re-running rules never overwrites a hand move, and says which files it left alone.
+- **Rules.** On the vendor, the file name or the text (`contains`, or a regular expression). Higher priority wins. A rule hit files the document and the AI is not called. The rules builder shows a **live preview** of matches and what it would move before you save. Any rule can sit in the sidebar under **Files by rule**: the same rule files and searches.
+- **Search.** Every word must appear in the file name, vendor, folder or text; a typo falls back to close matches and says so. Filter results by folder, method or to-check. Matches in other clients are listed with their amounts.
+- **Global.** Each client has a country (US, UK, CA, AU). Amounts show in the document's currency ($, £, CA$, A$); a bare "$" takes the client's currency. Dates read day-first for UK and Australian clients (`05/04/2025` is 5 April) and display in that country's style. Tax years show as 2025 or 2024–25.
+- **Accessible.** Keyboard reachable throughout, visible focus, live regions for sort progress and rule previews, reduced-motion respected, and the layout works down to phone width.
+
+## The public site (`site/`)
+
+A static site published to GitHub Pages by `.github/workflows/pages.yml` on every push to `main` that touches `site/`. The workflow builds `site/` and uploads **only `site/dist`**, so the app, the pitch and the rest of the repository are never published. The repository stays private.
+
+- **Landing page** with how it works, pricing, FAQ and an early-access email form.
+- **In-browser demo** with no sign-up: Ortiz Design Studio's pile from precomputed JSON (`site/data/demo.json`), **Sort the pile** animates each file into its folder with reason and confidence, add a rule and watch it override the AI and filter search.
+- **Pricing:** Season Pass $79 one-time (60 days), Solo $19/mo, Practice $49/mo, Firm $129/mo. Every checkout button opens a modal that says checkout isn't live yet and offers early access. No card fields.
+
+Run it locally, read the click and waitlist counts, and switch on email capture: see [site/README.md](site/README.md).
 
 ## Architecture
 
 ```
-browser :8080  →  nginx (web)      /pitch/  →  pitch/ (read-only mount)
+browser :8080  →  nginx (web)      /pitch/    →  pitch/   (read-only mount)
                                    /landing/  →  landing/ (read-only mount)
                     /api  →  Rust / axum :3000  →  Postgres 16
                                       ↘  Jev  POST /v1/systemone
                                       ↘  files on a Docker volume
+
+GitHub Pages  ←  .github/workflows/pages.yml  ←  site/ (static, built with Tailwind)
 ```
 
-A file is in one of two states. **Waiting** (`folder_slug = 'inbox'`, classifier `pending`) after an upload or on first boot. **Filed** after a sort or a manual move. `POST /api/clients/:id/sort` streams each filed document as a server-sent event. A sort claims each file before classifying it, so two sorts at once never file the same document twice, and a crash hands claimed files back to the inbox on the next boot.
+A file is **waiting** (`folder_slug = 'inbox'`, classifier `pending`) after an upload or on first boot, and **filed** after a sort or a manual move. `POST /api/clients/:id/sort` streams each filed document. A sort claims each file before classifying it, so two sorts never file the same document twice, and a crash hands claimed files back to the inbox on the next boot. `POST /api/rules/preview` answers the rules builder's live preview without saving anything.
 
 Classification, in order:
 
-1. **Rules.** Preparer patterns. Deterministic. Tested without a network.
-2. **Jev** (`jev-latest` on `https://api.typesafe.ai/v1/systemone`) when no rule matches and `JEV_API_KEY` is set. One request asks a Choice for the folder, a Noul for whether a single folder fits, and Choices that pick the vendor, the total, and the document date from spans a regex already found. Code copies the chosen span and parses it. Jev does not invent the amount. PNG and JPEG pages are attached with the `TypeSafe-Danger-Zone-Images: true` header, resized into Jev's pixel limits. TypeSafe still marks images as not production-ready.
-3. **Keywords.** If the key is missing, the call fails, or the answer is unusable, phrase matching files the document so the demo still completes.
+1. **Rules.** The practice's own patterns. Deterministic, tested without a network.
+2. **Jev** (`jev-latest`) when no rule matches and `JEV_API_KEY` is set. One request asks for the folder, whether a single folder fits, and which of the regex-found spans are the vendor, total and date. Code copies the chosen span and parses it; the AI does not invent amounts. Images are sent with TypeSafe's image header; TypeSafe still marks image input as not production-ready.
+3. **Keywords.** If the key is missing, the call fails, or the answer is unusable, phrase matching files the document (US, UK, Canadian and Australian form names and terms) so the demo always completes.
 
-The seed path does not call Jev, so a cold start does not depend on the network. Sorting the inbox does.
-
-Text comes from the PDF text layer, from plain text and CSV, and from a `vault-text` PNG chunk on the generated samples. A photo with none of those is classified from its filename and, when Jev accepts the pixels, from the image.
+The seed path never calls Jev, so a cold start does not depend on the network.
 
 ## Decisions
 
-- **Inbox first.** The pile exists on screen before anything is filed, and nothing is filed until someone presses Sort. That is the moment the pitch is about, so the app shows it instead of hiding it in a folder on disk. See [docs/ux-review.md](docs/ux-review.md) for the audit behind the redesign.
-- **English only.** The sample documents and the app are English; the landing page is Thai. Reading Thai documents is the first thing the pilot has to prove.
-- **No accounts.** The laptop is the trust boundary. Do not put this on an open network.
-- **Eight folders**, split so an invoice (asks to be paid) is not a receipt (already paid), and Expenses is where a firm rule can send a receipt it does not want left in Receipts. Staples is that example.
-- **Rules beat the model on purpose.** Skipping the API call is the feature, not a shortcut. Every file says which rule moved it.
-- **Plain words on screen.** The API's classifier names (`rule`, `jev`, `keyword`, `manual`, `pending`) become "Rule", "AI", "Keywords", "You", and "Not sorted yet". Labels live in `frontend/src/labels.ts`.
-- **Astryx for the controls, Faem for the look.** Components are Astryx (`@astryxdesign/core` 0.7.17). The Faem look is an Astryx theme made with the theme editor (`frontend/themes/faem`): coral ink `#B83A29` accent, Anuphan, rounded corners, light only. The app uses theme tokens, not hex values. Change the theme with `npx astryx experimental theme editor set faem …`. The brand itself (name, Muek, colours, type) is in [brand/](brand/README.md).
-- **One piece of motion.** A paper leaving the pile as it is filed. It respects reduced motion.
-- **Demo names** are fictional: ร้านกาแฟบ้านสวน and its suppliers, Paypers Studio (Ploy), Harbor Bakehouse, Lumen Clinic, and Mira Chen. No Acme, no John Doe.
-- **Jev key** lives in gitignored `.env`. `.env.example` has a placeholder. Compose reads `.env`. A placeholder or a blank key turns Jev off.
-- **Postgres** is the only database. Schema is `backend/migrations`, applied by the API on boot.
+- **Rules beat the AI on purpose.** Skipping the model call is the feature. Every file says which rule moved it.
+- **Nothing is silently misfiled.** Below 0.72 confidence, or a weak "does one folder fit?" score under 0.90, a file goes to To check with its reason.
+- **Inbox first.** The pile exists on screen before anything is filed, and nothing is filed until someone presses Sort.
+- **Eight fixed folders**, split so an invoice (asks to be paid) is not a receipt (already paid), and Expenses is where a practice rule can send a receipt it does not want in Receipts (Staples).
+- **Plain words on screen.** Classifier names (`rule`, `jev`, `keyword`, `manual`) show as "Rule", "AI", "Words in the file" and "You". Labels live in `frontend/src/labels.ts`.
+- **Astryx for the controls, Clerkbox for the look.** Components are Astryx (`@astryxdesign/core`). The Clerkbox theme (`frontend/themes/clerkbox`) is made with the Astryx theme editor: teal `#0F766E` accent, Inter, ink text on a paper background, 8 px corners, light only. Change it with `npx astryx experimental theme editor set clerkbox …`.
+- **English only.** The app, samples, site and deck are English. Form names follow each country (W-2, P60, T4, PAYG).
+- **No accounts yet.** The machine running `make up` is the trust boundary. Do not expose it to an open network.
+- **Demo content is fictional.** Fernhill Tax & Bookkeeping, its preparers and its four clients are invented. Staples and Adobe appear as everyday vendors only.
+- **Jev key** lives in the gitignored `.env`. A placeholder or blank key turns the AI off.
 
 ## Layout
 
 | Path | What |
 |---|---|
-| `backend/` | Rust API, classifier, rules, tests |
-| `frontend/` | Vite, React 19, Tailwind v4, Astryx |
-| `frontend/themes/faem/` | The Faem Astryx theme, owned by the theme editor |
-| `brand/` | Faem's name, Muek the octopus (`muek.svg`, `mark.svg`), colours and type |
-| `samples/` | Generated PDFs, spreadsheets and one receipt image. `manifest.json` names the clients, the sorted library, the rules, and the piles: Paypers Studio's (`inbox/`) and the Thai café's (`piles/baansuan/`). Regenerate with `python3 scripts/generate_samples.py`; the Thai PDFs with `node scripts/generate_thai_samples.cjs` (Playwright and a Thai font) |
-| `scripts/up.sh` | What `make up` runs |
-| `docs/problem-solution-fit.md` | Is the pain real, what firms do today, what already exists, and the fit verdict, with sources and an interview script |
-| `docs/market-research.md` | Earlier competitor and price notes (see the correction at its top) |
-| `docs/ux-review.md` | The usability audit and what changed |
-| `landing/` | The Faem landing page for Thai accounting offices, served at `/landing/`: one page, Muek, and an email box on the first screen and at the end. Emails go to `POST /api/signups` and into the `signups` table. Read them with `docker compose exec db psql -U vault -c "select email, source, created_at from signups"` while `make up` runs; Ctrl+C deletes the database, so copy them out first. |
-| `pitch/index.html` | The Faem sales pitch for Thai accounting offices, also served at `/pitch/`: the monthly pile, why it is heavy, what Faem does, the live demo, Thai documents, rules, and the pilot ask. Arrow keys move, N shows notes, F is full screen, print for a PDF. The earlier internal research deck is in git history; its findings are in `docs/problem-solution-fit.md`. |
+| `backend/` | Rust crate `clerkbox-api`: HTTP API, classifier, rules, extraction, tests. Migrations in `backend/migrations`, applied on boot. |
+| `frontend/` | Vite, React 19, Tailwind v4, Astryx. Theme in `frontend/themes/clerkbox/`. |
+| `samples/` | Generated English sample documents and `manifest.json` (clients with country, the sorted library, the seeded rules, the Ortiz pile). Regenerate with `python3 scripts/generate_samples.py`. |
+| `site/` | Public website and in-browser demo (GitHub Pages). |
+| `pitch/` | The Clerkbox pitch deck, served at `/pitch/`. Arrow keys move, N shows notes, F full screen, print for a PDF. |
+| `landing/` | Early-access page served at `/landing/`. Emails go to `POST /api/signups` and the `signups` table; read them with `docker compose exec db psql -U clerkbox -c "select email, source, plan, created_at from signups"` while `make up` runs (Ctrl+C deletes the database, so copy them out first). |
+| `brand/` | Logo, wordmark, favicon, colours, type, tone of voice. |
+| `docs/` | UX research, competitor notes, market research. |
+| `scripts/up.sh` | What `make up` runs. |
 
 ## Tests
 
-`make test` runs 39 tests: rule priority, a rule outranking a confident Jev answer, keyword folders, money and date parsing, filename patterns, client-scoped rules, a broken regular expression, reading a PDF text layer, the inbox state, which file types may open in the browser, which files are programs, archives or damaged, which emails the landing page accepts, reading a spreadsheet's cells, Thai documents (folders, baht, Buddhist-era dates, Thai PDF glyphs), why a shop receipt asks, what a file without words says, and that the shipped sample manifest parses and names a real pile. It does not call Jev and does not need Postgres.
+`make test` runs the backend tests and type-checks and builds the frontend. The backend tests cover rule priority, a rule outranking a confident AI answer, keyword folders for US/UK/CA/AU documents, money in USD/GBP/CAD/AUD, US and day-first dates, currency fallback to the client's country, filename patterns, client-scoped rules, broken regular expressions, PDF text layers, spreadsheets, the sample photo's embedded text, file-type safety, review flags and their reasons, the landing page's email check, and an end-to-end check that every shipped sample lands in its intended folder with the seeded rules. They do not call Jev and do not need Postgres. CI (`.github/workflows/test.yml`) runs the same on every pull request.
 
 ## Open issues
 
-- No login, no audit log beyond the classifier label, no multi-firm tenancy.
-- Uploaded HTML, SVG, and other types a browser could run download instead of opening; only PDFs, images, and plain text open in the tab.
-- No publish to Xero, QuickBooks, or Google Drive.
-- No true OCR for an arbitrary phone photo beyond what Jev can see, and TypeSafe still calls image input a prototype.
-- Vendor and total extraction only chooses among regex spans (or a vendor already stored). A photo with no text layer can file correctly and still have a blank vendor.
-- Re-run rules does not re-ask Jev. It only re-runs rules, and it leaves hand-moved files alone.
-- English documents only.
-- The web bundle is one large JavaScript file. Fine for a local pitch, not a public launch.
+- No login, no audit log beyond the classifier label, no multi-practice tenancy.
+- No publish to Xero, QuickBooks, Drive or a practice-management tool.
+- No true OCR for an arbitrary phone photo beyond what Jev can see; the sample photo carries its text.
+- Re-run rules does not re-ask the AI; it only re-runs rules and leaves hand-moved files alone.
+- Accuracy has not been measured on real client piles. Do not quote a number until it has.

@@ -3,10 +3,10 @@ import { useMediaQuery } from '@astryxdesign/core/hooks';
 import { VStack } from '@astryxdesign/core/Layout';
 import { Table, pixel, proportional, type TableColumn } from '@astryxdesign/core/Table';
 import { Text } from '@astryxdesign/core/Text';
-import { Token } from '@astryxdesign/core/Token';
 import type { ReactNode } from 'react';
-import { formatMoney, type DocumentRow } from './api';
-import { sortedBy, timeAgo } from './labels';
+import { formatMoney, type Country, type DocumentRow } from './api';
+import { Confidence } from './Confidence';
+import { formatDate, reason, sortedBy, timeAgo } from './labels';
 
 interface Props {
   docs: DocumentRow[];
@@ -18,11 +18,13 @@ interface Props {
   /** Set in Your changes: each row says what changed and can be put back. */
   onPutBack?: (doc: DocumentRow) => void;
   empty: ReactNode;
+  /** The client's country, for how dates read. */
+  country?: Country;
 }
 
 type Row = DocumentRow & Record<string, unknown>;
 
-export function DocumentTable({ docs, showFolder, folderName, onOpen, onKeep, onPutBack, empty }: Props) {
+export function DocumentTable({ docs, showFolder, folderName, onOpen, onKeep, onPutBack, empty, country = 'US' }: Props) {
   const wide = useMediaQuery('(min-width: 768px)');
   const columns: TableColumn<Row>[] = [
     {
@@ -44,8 +46,12 @@ export function DocumentTable({ docs, showFolder, folderName, onOpen, onKeep, on
               {doc.vendor || doc.excerpt || 'No text found in this file'}
             </Text>
             {doc.needsReview && (
-              <Token label="To check" size="sm" color="yellow" />
+              <Text type="supporting" display="block" className="text-on-warning-muted">
+                <Text type="supporting" weight="semibold">Why: </Text>
+                {reason(doc, folderName(doc.folderSlug))}
+              </Text>
             )}
+            {!wide && doc.folderSlug !== 'inbox' && <Confidence doc={doc} />}
             {!wide && showFolder && (
               <Text type="supporting" color="secondary">
                 {folderName(doc.folderSlug)}
@@ -86,15 +92,32 @@ export function DocumentTable({ docs, showFolder, folderName, onOpen, onKeep, on
     width: pixel(wide ? 130 : 110),
     renderCell: (doc) => {
       const money = formatMoney(doc.amountCents, doc.currency);
-      if (!money) return <Text color="disabled">None found</Text>;
+      const date = formatDate(doc.docDate, country);
       return (
-        <Text hasTabularNumbers weight="medium">
-          {money}
-        </Text>
+        <VStack gap={0} hAlign="end">
+          {money ? (
+            <Text hasTabularNumbers weight="medium">
+              {money}
+            </Text>
+          ) : (
+            <Text color="disabled">No amount</Text>
+          )}
+          {date && (
+            <Text type="supporting" color="secondary" hasTabularNumbers>
+              {date}
+            </Text>
+          )}
+        </VStack>
       );
     },
   });
   if (wide) {
+    columns.push({
+      key: 'confidence',
+      header: 'Confidence',
+      width: pixel(140),
+      renderCell: (doc) => <Confidence doc={doc} />,
+    });
     columns.push({
       key: 'classifier',
       header: 'Sorted by',

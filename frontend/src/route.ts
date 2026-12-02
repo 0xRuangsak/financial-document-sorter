@@ -5,8 +5,8 @@ import { useCallback, useEffect, useState } from 'react';
  * link all land on the same client and folder.
  *
  *   #/rules
- *   #/studio/inbox     #/studio/all     #/studio/review     #/studio/changed
- *   #/studio/folder/receipts             #/studio/saved/<rule id>
+ *   #/ortiz/inbox     #/ortiz/all     #/ortiz/review     #/ortiz/changed
+ *   #/ortiz/folder/receipts             #/ortiz/saved/<rule id>
  */
 export type View =
   | { kind: 'inbox' }

@@ -1,0 +1,15 @@
+{
+  "name": "clerkbox-site",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Clerkbox public website (static, built to dist/ for GitHub Pages)",
+  "type": "module",
+  "scripts": {
+    "build": "node build.mjs",
+    "serve": "npm run build && python3 -m http.server 8080 -d dist"
+  },
+  "devDependencies": {
+    "@tailwindcss/cli": "4.3.5",
+    "tailwindcss": "4.3.5"
+  }
+}

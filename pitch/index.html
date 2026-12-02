@@ -1,139 +1,225 @@
 <!doctype html>
-<html lang="th">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Faem</title>
-<link rel="icon" href="img/mark.svg" type="image/svg+xml">
+<title>Clerkbox pitch</title>
+<meta name="description" content="Clerkbox turns a client's year-end pile of documents into client-ready folders for small tax and bookkeeping practices.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Mitr:wght@500;600&family=Anuphan:wght@400;500;600&display=swap">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500&display=swap">
 <style>
-  /* The Faem sales deck. One idea per slide; the demo is the middle of it. */
+  /* The Clerkbox deck. One idea per slide; the live demo sits near the end.
+     Keys: arrows / PageUp / PageDown move, N toggles speaker notes, F full screen.
+     Print (Ctrl+P, landscape, no margins) gives one slide per page. */
   :root {
-    --ink: #1C2340;
-    --ink-soft: #4A5168;
-    --paper: #FFFFFF;
-    --coral: #FF6B57;
-    --coral-ink: #B83A29;
-    --coral-tint: #FFF0EC;
-    --manila: #F7C948;
-    --manila-tint: #FFF7DD;
-    --ok-ink: #177366;
-    --line: #EDE6E2;
-    --font-display: "Mitr", "Anuphan", system-ui, sans-serif;
-    --font-body: "Anuphan", "Noto Sans Thai", system-ui, sans-serif;
+    --ink: #0B1F33;
+    --slate: #4B5B6B;
+    --teal: #0F766E;
+    --teal-700: #115E59;
+    --teal-50: #E7F5F2;
+    --teal-300: #5EEAD4;
+    --manila: #F2B544;
+    --manila-50: #FDF4E1;
+    --paper: #F7F7F4;
+    --white: #FFFFFF;
+    --line: #E2E5E9;
+    --sure: #15803D;
+    --likely: #B45309;
+    --check: #B91C1C;
+    --font: "Inter", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    --mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
     color-scheme: light;
   }
   * { box-sizing: border-box; }
   html, body { height: 100%; }
-  body { margin: 0; background: var(--paper); color: var(--ink); font-family: var(--font-body); font-size: clamp(16px, 0.9vw + 8px, 22px); line-height: 1.6; overflow: hidden; }
-  h1, h2, h3 { font-family: var(--font-display); font-weight: 600; margin: 0; text-wrap: balance; }
-  h1 { font-size: clamp(36px, 4.6vw, 76px); line-height: 1.2; }
-  h2 { font-size: clamp(28px, 3.3vw, 54px); line-height: 1.25; }
-  h3 { font-size: 1.15em; font-weight: 500; line-height: 1.4; }
+  body { margin: 0; background: var(--paper); color: var(--ink); font-family: var(--font); font-size: clamp(15px, 0.75vw + 7px, 21px); line-height: 1.5; overflow: hidden; }
+  h1, h2, h3 { font-weight: 700; margin: 0; letter-spacing: -0.02em; text-wrap: balance; }
+  h1 { font-size: clamp(36px, 4.4vw, 76px); line-height: 1.06; }
+  h2 { font-size: clamp(28px, 2.9vw, 50px); line-height: 1.12; }
+  h3 { font-size: 1.05em; line-height: 1.3; letter-spacing: -0.01em; }
   p { margin: 0; }
+  ul, ol { margin: 0; padding: 0; list-style: none; }
   .nb { white-space: nowrap; }
-  .hl { color: var(--coral-ink); }
-  .soft { color: var(--ink-soft); }
-  .eyebrow { font-family: var(--font-display); font-weight: 500; color: var(--coral-ink); font-size: 0.9em; }
-  .small { font-size: 0.75em; color: var(--ink-soft); }
-  a { color: var(--coral-ink); }
-  :focus-visible { outline: 3px solid var(--coral); outline-offset: 3px; border-radius: 6px; }
+  .teal { color: var(--teal); }
+  .soft { color: var(--slate); }
+  .eyebrow { font-weight: 600; font-size: 0.78em; letter-spacing: 0.08em; text-transform: uppercase; color: var(--teal); }
+  .small { font-size: 0.74em; color: var(--slate); }
+  .lede { font-size: 1.15em; color: var(--slate); max-width: 38em; }
+  a { color: var(--teal); }
+  code, .mono { font-family: var(--mono); font-size: 0.86em; font-weight: 500; font-variant-ligatures: none; }
+  code.block { display: block; margin: 6px 0; padding: 10px 12px; border-radius: 10px; overflow-wrap: anywhere; line-height: 1.5; }
+  code { background: var(--teal-50); color: var(--teal-700); border-radius: 6px; padding: 1px 6px; }
+  .num { font-variant-numeric: tabular-nums; }
+  :focus-visible { outline: 3px solid var(--teal); outline-offset: 3px; border-radius: 6px; }
 
   #deck { height: 100%; }
-  .slide { display: none; height: 100%; padding: clamp(24px, 5vh, 64px) clamp(20px, 6vw, 112px) 88px; overflow-y: auto; }
+  .slide { display: none; height: 100%; padding: clamp(24px, 5vh, 64px) clamp(20px, 6vw, 112px) 84px; overflow-y: auto; }
   .slide.on { display: flex; flex-direction: column; justify-content: center; }
-  .slide.tint { background: var(--coral-tint); }
-  .slide.dark { background: var(--ink); color: var(--paper); }
-  .slide.dark .eyebrow { color: var(--manila); }
-  .slide.dark .soft { color: #C9CDDB; }
-  .wrap { display: grid; gap: clamp(16px, 3vh, 36px); width: min(1240px, 100%); margin: 0 auto; }
-  .slide.on .wrap { animation: rise .35s ease-out; }
-  @keyframes rise { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
-  @media (prefers-reduced-motion: reduce) { .slide.on .wrap { animation: none; } }
+  .slide.white { background: var(--white); }
+  .slide.dark { background: var(--ink); color: var(--white); }
+  .slide.dark .eyebrow { color: var(--teal-300); }
+  .slide.dark .soft, .slide.dark .lede { color: #C3CDD8; }
+  .wrap { display: grid; gap: clamp(14px, 2.6vh, 32px); width: min(1280px, 100%); margin: 0 auto; }
+  .slide.on > .wrap { animation: rise .3s ease-out; }
+  @keyframes rise { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+  @media (prefers-reduced-motion: reduce) { .slide.on > .wrap { animation: none; } }
+  .head { display: grid; gap: 10px; }
 
-  .split { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: clamp(20px, 4vw, 64px); align-items: center; }
-  .logo { display: inline-flex; align-items: center; gap: 12px; font-family: var(--font-display); font-weight: 600; font-size: 1.5em; }
-  .logo img { width: 1.8em; height: 1.8em; }
-  .muek { width: min(420px, 100%); justify-self: center; }
+  .split { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr); gap: clamp(20px, 4vw, 64px); align-items: center; }
+  .split.even { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .card { background: var(--white); border: 1px solid var(--line); border-radius: 16px; padding: clamp(14px, 1.6vw, 24px); }
+  .stack { display: grid; gap: clamp(10px, 1.6vh, 18px); align-content: start; }
 
-  /* the pile in a chat */
-  .chat { display: grid; gap: 10px; padding: 20px; border-radius: 24px; background: #E9F3EC; max-width: 520px; }
-  .chat .who { font-size: 0.75em; color: var(--ink-soft); }
-  .bubble { justify-self: start; background: var(--paper); border-radius: 4px 18px 18px 18px; padding: 8px 14px; box-shadow: 0 1px 0 rgba(0,0,0,.06); }
-  .bubble.file { display: flex; align-items: center; gap: 10px; }
-  .kind { font-family: var(--font-display); font-weight: 500; font-size: 0.65em; color: var(--coral-ink); border: 1.5px solid var(--coral-ink); border-radius: 6px; padding: 0 6px; }
-  .quote { font-size: 1.05em; border-left: 4px solid var(--coral); padding-left: 18px; }
-  .quote cite { display: block; margin-top: 8px; font-style: normal; font-size: 0.7em; color: var(--ink-soft); }
+  /* title */
+  .wordmark { height: clamp(48px, 6vw, 88px); width: auto; display: block; }
+  .brandline { display: inline-flex; align-items: center; gap: 12px; font-weight: 700; font-size: 1.4em; letter-spacing: -0.02em; }
+  .brandline img { width: 1.6em; height: 1.6em; }
+  .brandline b span { color: var(--teal-300); }
 
-  /* numbers */
-  .stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: clamp(16px, 2.5vw, 36px); }
-  .stat { display: grid; gap: 6px; align-content: start; padding: clamp(16px, 2vw, 28px); border-radius: 22px; background: var(--paper); border: 1px solid var(--line); }
-  .stat b { font-family: var(--font-display); font-weight: 600; font-size: clamp(40px, 4.6vw, 80px); line-height: 1.1; color: var(--coral-ink); letter-spacing: -0.02em; }
+  /* pile and folders */
+  .pile { display: grid; gap: 8px; }
+  .doc { display: flex; align-items: center; gap: 10px; padding: 8px 12px; border-radius: 10px; background: var(--white); border: 1px solid var(--line); min-width: 0; font-size: 0.82em; }
+  .doc .mono { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .pile .doc:nth-child(4n+1) { transform: rotate(-1.1deg); }
+  .pile .doc:nth-child(4n+3) { transform: rotate(0.9deg); margin-left: 14px; }
+  .kind { flex: none; font-weight: 700; font-size: 0.68em; letter-spacing: 0.04em; color: var(--slate); border: 1.5px solid var(--line); border-radius: 5px; padding: 1px 6px; }
+  .kind.photo { color: var(--likely); border-color: #F3D9B8; }
+  .folders { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 18px 12px; padding-top: 10px; }
+  .folder { position: relative; padding: 14px 12px 10px; border-radius: 3px 12px 12px 12px; background: var(--manila); font-weight: 600; font-size: 0.86em; line-height: 1.25; color: var(--ink); }
+  .folder::before { content: ""; position: absolute; left: 0; top: -9px; width: 44%; height: 11px; border-radius: 7px 7px 0 0; background: var(--manila); }
+  .folder small { display: block; font-weight: 400; font-size: 0.78em; color: #5A4A22; margin-top: 2px; }
+  .folder.review { background: var(--white); border: 2px dashed var(--check); }
+  .folder.review::before { display: none; }
+  .arrow { width: 56px; height: 56px; justify-self: center; color: var(--teal); }
 
-  /* steps */
-  .steps { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: clamp(14px, 2vw, 28px); padding: 0; margin: 0; list-style: none; counter-reset: step; }
-  .steps li { counter-increment: step; display: grid; gap: 10px; align-content: start; padding: clamp(18px, 2vw, 30px); border-radius: 22px; background: var(--paper); border: 1px solid var(--line); }
-  .steps li::before { content: counter(step); display: grid; place-items: center; width: 56px; height: 56px; border-radius: 50%; background: var(--coral); color: var(--ink); font-family: var(--font-display); font-weight: 600; font-size: 26px; }
-  .steps p { color: var(--ink-soft); }
+  /* chips */
+  .chips { display: flex; flex-wrap: wrap; gap: 8px; }
+  .chip { padding: 4px 12px; border-radius: 999px; background: var(--white); border: 1px solid var(--line); font-weight: 500; font-size: 0.84em; }
+  .chip.teal { background: var(--teal-50); border-color: #C5E6DF; color: var(--teal-700); }
 
-  /* folders */
-  .folders { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px 12px; }
-  .folder { position: relative; padding: 16px 12px 10px; border-radius: 4px 14px 14px 14px; background: var(--manila); font-family: var(--font-display); font-weight: 500; line-height: 1.3; }
-  .folder::before { content: ""; position: absolute; left: 0; top: -9px; width: 46%; height: 12px; border-radius: 8px 8px 0 0; background: var(--manila); }
-  .folder small { display: block; font-family: var(--font-body); font-weight: 400; font-size: 0.7em; color: var(--ink-soft); }
+  /* grids of cards */
+  .grid-3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: clamp(12px, 1.6vw, 24px); }
+  .grid-4 { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: clamp(12px, 1.4vw, 20px); }
+  .grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: clamp(12px, 1.6vw, 24px); }
+  .card h3 { margin-bottom: 6px; }
+  .card p { color: var(--slate); font-size: 0.9em; }
+  .flag { display: inline-block; font-weight: 700; font-size: 0.72em; letter-spacing: 0.06em; text-transform: uppercase; color: var(--teal); margin-bottom: 6px; }
 
-  /* screenshots */
-  .shot { display: block; width: 100%; height: auto; max-height: 62vh; object-fit: contain; object-position: left top; border-radius: 18px; border: 1px solid var(--line); box-shadow: 0 18px 40px -24px rgba(28,35,64,.45); background: var(--paper); }
-  .tags { display: flex; flex-wrap: wrap; gap: 10px; }
-  .tag { padding: 6px 14px; border-radius: 999px; background: var(--manila-tint); border: 1px solid #F0DFA6; font-weight: 500; }
-  .facts { display: grid; gap: 14px; }
-  .facts p { display: flex; gap: 12px; }
-  .facts p::before { content: ""; flex: none; width: 12px; height: 12px; margin-top: 0.55em; border-radius: 50%; background: var(--coral); }
-  .live { display: inline-flex; align-items: center; gap: 10px; font-family: var(--font-display); font-weight: 500; color: var(--coral-ink); }
-  .live::before { content: ""; width: 12px; height: 12px; border-radius: 50%; background: var(--coral); box-shadow: 0 0 0 6px rgba(255,107,87,.2); }
+  /* flow */
+  .flow { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 12px; counter-reset: step; }
+  .flow li { counter-increment: step; position: relative; display: grid; gap: 6px; align-content: start; padding: 18px 16px; border-radius: 16px; background: var(--white); border: 1px solid var(--line); }
+  .flow li::before { content: counter(step); display: grid; place-items: center; width: 36px; height: 36px; border-radius: 50%; background: var(--teal); color: var(--white); font-weight: 700; font-size: 0.85em; margin-bottom: 4px; }
+  .flow li p { color: var(--slate); font-size: 0.82em; }
+  .flow li.hi { background: var(--teal-50); border-color: #C5E6DF; }
 
-  /* the ask */
-  .offer { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: clamp(14px, 2vw, 28px); }
-  .offer div { padding: clamp(18px, 2vw, 28px); border-radius: 22px; background: rgba(255,255,255,.07); border: 1px solid rgba(255,255,255,.16); display: grid; gap: 6px; align-content: start; }
-  .offer b { font-family: var(--font-display); font-weight: 500; font-size: 1.15em; color: var(--manila); }
-  .url { font-family: var(--font-display); font-weight: 500; font-size: 1.25em; color: var(--paper); background: var(--coral-ink); border-radius: 14px; padding: 10px 20px; justify-self: start; text-decoration: none; }
+  /* document cards with confidence */
+  .dcard { display: grid; gap: 8px; padding: 14px 16px; border-radius: 14px; background: var(--white); border: 1px solid var(--line); }
+  .dcard .top { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+  .dcard .name { font-family: var(--mono); font-weight: 500; font-size: 0.8em; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .dcard .to { font-weight: 600; font-size: 0.9em; }
+  .dcard .to::before { content: ""; display: inline-block; width: 14px; height: 10px; margin-right: 8px; border-radius: 1px 4px 4px 4px; background: var(--manila); vertical-align: 0; }
+  .dcard .why { color: var(--slate); font-size: 0.82em; }
+  .band { flex: none; font-weight: 700; font-size: 0.72em; border-radius: 999px; padding: 2px 10px; font-variant-numeric: tabular-nums; }
+  .band.sure { color: var(--sure); background: #E8F5EC; }
+  .band.likely { color: var(--likely); background: #FDF1E3; }
+  .band.check { color: var(--check); background: #FCEBEB; }
+  .ask { display: grid; gap: 10px; padding: 14px 16px; border-radius: 14px; background: var(--ink); color: var(--white); }
+  .ask p { font-weight: 600; }
+  .ask .btns { display: flex; flex-wrap: wrap; gap: 8px; }
+  .btn { display: inline-block; font-weight: 600; font-size: 0.78em; border-radius: 8px; padding: 6px 12px; background: var(--teal); color: var(--white); }
+  .btn.ghost { background: transparent; border: 1px solid #3A4F66; color: #C3CDD8; }
 
-  /* demo steps (appendix) */
-  .run { display: grid; gap: 10px; padding: 0; margin: 0; list-style: none; counter-reset: run; }
-  .run li { counter-increment: run; display: grid; grid-template-columns: 2.2em minmax(0, 1fr); gap: 10px; }
-  .run li::before { content: counter(run); font-family: var(--font-display); font-weight: 600; color: var(--coral-ink); }
-  code { font-size: 0.9em; background: var(--coral-tint); border-radius: 6px; padding: 1px 6px; }
-  .sources { columns: 2; column-gap: 40px; font-size: 0.72em; padding-left: 1.2em; margin: 0; }
-  .sources li { margin-bottom: 6px; break-inside: avoid; }
+  /* rule */
+  .rule { display: grid; gap: 12px; }
+  .rule .sentence { font-size: 1.05em; line-height: 1.7; }
+  .rule .sentence code { font-size: 0.82em; }
+  .meter { display: flex; flex-wrap: wrap; gap: 10px; }
+  .meter span { padding: 6px 12px; border-radius: 10px; background: var(--teal-50); color: var(--teal-700); font-weight: 600; font-size: 0.82em; }
+  .hits { display: grid; gap: 6px; }
 
+  /* screenshots with fallback */
+  .shot { margin: 0; display: grid; gap: 8px; }
+  .shot img { display: block; width: 100%; height: auto; max-height: 60vh; object-fit: contain; object-position: left top; border-radius: 14px; border: 1px solid var(--line); box-shadow: 0 18px 40px -24px rgba(11,31,51,.45); background: var(--white); }
+  .shot .fallback { display: none; }
+  .shot figcaption { font-size: 0.7em; color: var(--slate); }
+  .shot.missing img { display: none; }
+  .shot.missing .fallback { display: grid; }
+  .shot:not(.missing) .fallback-note { display: none; }
+
+  /* tables */
+  table { width: 100%; border-collapse: collapse; font-size: 0.78em; background: var(--white); border-radius: 14px; overflow: hidden; border: 1px solid var(--line); }
+  th, td { text-align: left; vertical-align: top; padding: 9px 14px; border-bottom: 1px solid var(--line); }
+  th { font-size: 0.86em; font-weight: 600; color: var(--slate); background: #FBFBFA; }
+  tr:last-child td { border-bottom: 0; }
+  td b { font-weight: 600; }
+  tr.us td { background: var(--teal-50); }
+
+  /* pricing */
+  .tiers { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: clamp(12px, 1.4vw, 20px); }
+  .tier { display: grid; gap: 8px; align-content: start; padding: clamp(16px, 1.6vw, 24px); border-radius: 16px; background: var(--white); border: 1px solid var(--line); }
+  .tier.feature { border: 2px solid var(--teal); }
+  .tier h3 { font-size: 1em; }
+  .tier .price { color: var(--ink); font-weight: 700; font-size: clamp(30px, 2.8vw, 48px); letter-spacing: -0.02em; line-height: 1.05; font-variant-numeric: tabular-nums; }
+  .price small { font-size: 0.4em; font-weight: 500; color: var(--slate); letter-spacing: 0; }
+  .tier p { color: var(--slate); font-size: 0.84em; }
+  .tier ul { display: grid; gap: 4px; font-size: 0.82em; }
+  .tier li::before { content: "– "; color: var(--teal); font-weight: 700; }
+
+  /* demo script */
+  .run { display: grid; gap: 6px; counter-reset: run; }
+  .run li { counter-increment: run; display: grid; grid-template-columns: 1.8em minmax(0, 1fr); gap: 8px; font-size: 0.82em; line-height: 1.4; }
+  .run li::before { content: counter(run); font-weight: 700; color: var(--teal); font-variant-numeric: tabular-nums; }
+  .live { display: inline-flex; align-items: center; gap: 10px; font-weight: 700; color: var(--teal); font-size: 0.78em; letter-spacing: 0.08em; text-transform: uppercase; }
+  .live::before { content: ""; width: 10px; height: 10px; border-radius: 50%; background: var(--teal); box-shadow: 0 0 0 5px rgba(15,118,110,.18); }
+
+  /* do / don't */
+  .nolist { display: grid; gap: 12px; }
+  .nolist li { display: grid; grid-template-columns: 28px minmax(0, 1fr); gap: 12px; align-items: start; }
+  .nolist li::before { content: ""; width: 22px; height: 22px; margin-top: 2px; border-radius: 50%; border: 2px solid var(--slate); background: linear-gradient(45deg, transparent 45%, var(--slate) 45%, var(--slate) 55%, transparent 55%); }
+  .nolist b { display: block; }
+  .nolist span { color: var(--slate); font-size: 0.9em; }
+  .yeslist li::before { border-color: var(--teal); background: var(--teal-50); }
+
+  /* next steps on dark */
+  .offer { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: clamp(12px, 1.6vw, 24px); }
+  .offer div { padding: clamp(16px, 1.8vw, 26px); border-radius: 16px; background: rgba(255,255,255,.06); border: 1px solid rgba(255,255,255,.14); display: grid; gap: 6px; align-content: start; }
+  .offer b { font-size: 1.05em; color: var(--teal-300); }
+  .offer p { color: #C3CDD8; font-size: 0.9em; }
+  .url { font-weight: 600; color: var(--ink); background: var(--teal-300); border-radius: 10px; padding: 10px 18px; justify-self: start; text-decoration: none; }
+
+  /* speaker notes and the bar */
   .notes { display: none; }
-  #notes { display: none; position: fixed; left: 0; right: 0; bottom: 56px; max-height: 30vh; overflow-y: auto; background: #FFFBEA; border-top: 1px solid #F0DFA6; padding: 12px clamp(20px, 6vw, 112px); font-size: 0.8em; }
+  #notes { display: none; position: fixed; left: 0; right: 0; bottom: 52px; max-height: 32vh; overflow-y: auto; background: #FFFBEF; border-top: 1px solid #EFD9A6; padding: 12px clamp(20px, 6vw, 112px); font-size: 15px; line-height: 1.5; color: var(--ink); z-index: 3; }
+  #notes p + p { margin-top: 6px; }
   body.show-notes #notes { display: block; }
+  .bar { position: fixed; left: 0; right: 0; bottom: 0; height: 52px; display: flex; align-items: center; gap: 14px; padding: 0 clamp(12px, 3vw, 32px); background: rgba(255,255,255,.94); border-top: 1px solid var(--line); font-size: 14px; z-index: 4; color: var(--ink); }
+  .bar button { font: inherit; font-weight: 600; color: var(--teal-700); background: var(--teal-50); border: 0; border-radius: 8px; padding: 6px 14px; cursor: pointer; }
+  .bar button:hover { background: #D3EDE7; }
+  .bar button[aria-pressed="true"] { background: var(--teal); color: var(--white); }
+  .bar .hint { color: var(--slate); }
+  .track { flex: 1; height: 4px; border-radius: 2px; background: var(--line); overflow: hidden; }
+  .fill { height: 100%; width: 0; background: var(--teal); transition: width .2s; }
+  #count { font-variant-numeric: tabular-nums; }
 
-  .bar { position: fixed; left: 0; right: 0; bottom: 0; height: 56px; display: flex; align-items: center; gap: 14px; padding: 0 clamp(12px, 3vw, 32px); background: rgba(255,255,255,.94); border-top: 1px solid var(--line); font-size: 15px; z-index: 2; }
-  .bar button { font: inherit; font-weight: 500; color: var(--ink); background: var(--coral-tint); border: 0; border-radius: 999px; padding: 6px 16px; cursor: pointer; }
-  .bar button[aria-pressed="true"] { background: var(--manila); }
-  .track { flex: 1; height: 6px; border-radius: 3px; background: var(--line); overflow: hidden; }
-  .fill { height: 100%; width: 0; background: var(--coral); transition: width .2s; }
-
-  @media (max-width: 820px) {
+  @media (max-width: 900px) {
     body { overflow: auto; }
-    .split, .stats, .steps, .offer { grid-template-columns: minmax(0, 1fr); }
-    .folders { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-    .sources { columns: 1; }
-    .muek { width: min(260px, 70%); }
-    .shot { max-height: none; }
+    .split, .split.even, .grid-3, .grid-2, .offer, .flow { grid-template-columns: minmax(0, 1fr); }
+    .grid-4, .tiers, .folders { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .bar .hint { display: none; }
+    table { font-size: 0.72em; }
   }
 
   /* Printing gives one slide per page, for sending as a PDF. */
   @media print {
     @page { size: 1280px 800px; margin: 0; }
     * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
-    body { font-size: 20px; overflow: visible; }
-    .slide { display: flex !important; flex-direction: column; justify-content: center; height: 800px; overflow: hidden; break-after: page; padding: 48px 80px; }
+    html, body { height: auto; }
+    body { font-size: 17px; overflow: visible; }
+    .slide { display: flex !important; flex-direction: column; justify-content: center; height: 800px; overflow: hidden; break-after: page; padding: 44px 72px; }
     .slide .wrap { animation: none !important; }
-    .shot { max-height: 470px; }
+    .shot img { max-height: 440px; }
     .bar, #notes { display: none !important; }
   }
 </style>
@@ -141,181 +227,392 @@
 <body>
 <main id="deck">
 
-  <section class="slide" aria-label="Faem">
+  <!-- 1. Title -->
+  <section class="slide white" aria-label="Clerkbox">
     <div class="wrap split">
-      <div class="wrap">
-        <span class="logo"><img src="img/mark.svg" alt="">Faem</span>
-        <h1>กองเอกสารลูกค้า <span class="hl nb">เข้าแฟ้ม</span><span class="hl nb">ในคลิกเดียว</span></h1>
-        <p class="soft">สำหรับสำนักงานบัญชี ที่ลูกค้าส่งบิล สลิป สเตทเมนต์ และไฟล์เงินเดือนมาปนกันทุกเดือน</p>
+      <div class="stack">
+        <img class="wordmark" src="img/wordmark.svg" alt="Clerkbox">
+        <h1>Drop the pile. Get <span class="teal"><span class="nb">client-ready</span> folders.</span></h1>
+        <p class="lede">A sort desk for small tax and bookkeeping practices in the US, UK, Canada and Australia. Your rules first, AI second, and a reason on every document.</p>
       </div>
-      <img class="muek" src="img/muek.svg" alt="หมึก มาสคอตของ Faem ถือแฟ้มสองแฟ้ม">
+      <div class="split even" style="gap:14px" aria-hidden="true">
+        <div class="pile">
+          <p class="doc"><span class="kind">PDF</span><span class="mono">W2_2025_Maya_Ortiz.pdf</span></p>
+          <p class="doc"><span class="kind photo">JPG</span><span class="mono">IMG_4471.jpg</span></p>
+          <p class="doc"><span class="kind">PDF</span><span class="mono">Staples receipt.pdf</span></p>
+          <p class="doc"><span class="kind">PDF</span><span class="mono">bank_stmt_dec2025.pdf</span></p>
+          <p class="doc"><span class="kind">XLSX</span><span class="mono">mileage_log_2025.xlsx</span></p>
+          <p class="doc"><span class="kind">TXT</span><span class="mono">note_from_maya.txt</span></p>
+        </div>
+        <div class="folders" style="grid-template-columns:repeat(2,minmax(0,1fr))">
+          <p class="folder">Income</p><p class="folder">Expenses</p>
+          <p class="folder">Payroll</p><p class="folder">Bank Statements</p>
+          <p class="folder">Tax Forms</p><p class="folder">Invoices</p>
+          <p class="folder">Receipts</p><p class="folder">Other</p>
+        </div>
+      </div>
     </div>
-    <aside class="notes"><p>Faem มาจากคำว่า แฟ้ม หมึกมีแขน 8 ข้าง Faem มีแฟ้ม 8 แฟ้ม เปิดด้วยคำถาม: เดือนนี้ลูกค้าส่งเอกสารมาให้คุณกี่ไฟล์ และใครเป็นคนแยก</p></aside>
+    <aside class="notes">
+      <p>Open with a question: in January, how many files does one client send you, and who sorts them before anyone starts the return?</p>
+      <p>Clerkbox does one job: it turns that pile into eight client-ready folders, and it tells you where each file went and why. Everything you see today uses a fictional firm, Fernhill Tax &amp; Bookkeeping, and a fictional client, Ortiz Design Studio.</p>
+    </aside>
   </section>
 
-  <section class="slide tint" aria-label="ปัญหา">
+  <!-- 2. Problem -->
+  <section class="slide" aria-label="The problem">
     <div class="wrap split">
-      <div class="wrap">
-        <p class="eyebrow">ปัญหา</p>
-        <h2>ทุกเดือน เอกสารลูกค้า<span class="nb">มาเป็นกอง</span></h2>
-        <p class="soft">หนึ่งลูกค้า หนึ่งแชต ทุกอย่างปนกันมา ทีมบัญชีต้องเปิดดูและแยกเองทีละไฟล์ ก่อนเริ่มงานจริง</p>
-        <p class="quote">“Twelve group chats, one per client, full of photographed receipts, half-readable bank slips.”<cite>ผู้ก่อตั้งบริษัทซอฟต์แวร์ในกรุงเทพฯ เล่าถึง LINE ของสำนักงานบัญชี (Simplico, เม.ย. 2026)</cite></p>
+      <div class="stack">
+        <p class="eyebrow">The problem</p>
+        <h2>Every client sends <span class="nb">a year-end pile</span></h2>
+        <p class="lede">PDFs, phone photos of crumpled receipts, tax forms, bank statements and a spreadsheet, all in one email or upload, with file names like <code>IMG_4471.jpg</code>.</p>
+        <p class="lede">Someone at the practice opens each one and drops it into the right folder. That happens for every client, in the busiest weeks of the year, before return prep can start.</p>
       </div>
-      <div class="chat" aria-label="ตัวอย่างแชตลูกค้า">
-        <p class="who">ร้านกาแฟบ้านสวน (ลูกค้าสมมติ)</p>
-        <p class="bubble">พี่คะ ส่งเอกสารเดือนนี้นะคะ</p>
-        <p class="bubble file"><span class="kind">PDF</span>ใบเสร็จ นมสด พย.pdf</p>
-        <p class="bubble file"><span class="kind">PDF</span>statement พย.pdf</p>
-        <p class="bubble file"><span class="kind">XLSX</span>เงินเดือน พย.xlsx</p>
-        <p class="bubble file"><span class="kind">PDF</span>สปส 1-10 พย.pdf</p>
-        <p class="bubble file"><span class="kind">PDF</span>50ทวิ ค่าเช่า พย.pdf</p>
-        <p class="bubble">+ อีก 4 ไฟล์</p>
-      </div>
-    </div>
-    <aside class="notes"><p>แชตนี้เป็นภาพจำลอง ไฟล์ทั้ง 9 ไฟล์คือกองเดียวกับที่จะเดโมให้ดู</p></aside>
-  </section>
-
-  <section class="slide" aria-label="ทำไมหนัก">
-    <div class="wrap">
-      <p class="eyebrow">ทำไมหนัก</p>
-      <h2>คนน้อย งานซ้ำ<span class="nb">ทุกเดือน</span></h2>
-      <div class="stats">
-        <div class="stat"><b>11</b><p>บริษัท ต่อผู้ทำบัญชี 1 คน</p><p class="small">967,210 บริษัทที่ยังดำเนินกิจการ ต่อผู้ทำบัญชีที่ขึ้นทะเบียน 89,130 คน</p></div>
-        <div class="stat"><b>22K+</b><p>ธุรกิจที่ออก e-Tax Invoice</p><p class="small">จาก 967K บริษัท บิลส่วนใหญ่จึงยังมาเป็นกระดาษและรูปถ่าย</p></div>
-        <div class="stat"><b>ทุกเดือน</b><p>ภาษีซื้อขาย หัก ณ ที่จ่าย ประกันสังคม</p><p class="small">และปิดงบปีละครั้ง ช่วง ม.ค. ถึง พ.ค.</p></div>
+      <div class="card stack" style="gap:10px">
+        <p class="small"><b style="color:var(--ink)">From Maya Ortiz</b> · Ortiz Design Studio LLC (fictional) · 13 attachments</p>
+        <div class="pile">
+          <p class="doc"><span class="kind">PDF</span><span class="mono">1099-NEC Brightline Media.pdf</span></p>
+          <p class="doc"><span class="kind">PDF</span><span class="mono">adobe-invoice-nov.pdf</span></p>
+          <p class="doc"><span class="kind photo">JPG</span><span class="mono">IMG_4471.jpg</span></p>
+          <p class="doc"><span class="kind">PDF</span><span class="mono">payroll_register_Q4.pdf</span></p>
+          <p class="doc"><span class="kind">PDF</span><span class="mono">retainer_deposit_harbor.pdf</span></p>
+          <p class="doc"><span class="kind">PDF</span><span class="mono">1099-MISC_rent_2025.pdf</span></p>
+          <p class="doc"><span class="kind">TXT</span><span class="mono">note_from_maya.txt</span></p>
+        </div>
+        <p class="small">“Hi! Here's everything I could find. The coffee one was a client meeting.”</p>
       </div>
     </div>
-    <aside class="notes"><p>11:1 คือเราหารตัวเลขสองตัวของกระทรวงพาณิชย์ (สำนักข่าวพาณิชย์ ส.ค. 2026) ตัวเลข e-Tax Invoice จากกรมสรรพากร ข่าวที่ 21/2569 ยังไม่มีใครวัดว่าสำนักงานใช้เวลาแยกเอกสารเดือนละกี่ชั่วโมง เราจึงอยากคุยกับคุณ</p></aside>
+    <aside class="notes">
+      <p>This is the demo pile, and it is what a client really sends: messy names, a phone photo, a note instead of a label.</p>
+      <p>We are not putting a number of hours on this slide because nobody has measured the sorting step on its own. What is measured is adjacent: 65.2% of 367 firm owners named client documents as their top workflow problem (Financial Cents, 2024 State of Accounting Workflow Automation: https://landingpage.financial-cents.com/hubfs/2024%20Report%20-%20State%20of%20Accounting%20Workflow%20Automation.pdf). Most of that is collecting documents, not sorting them. Vendor claims of 20 to 50 minutes saved per client exist (Canopy, via CPA Practice Advisor) but they are vendor claims. Measuring the sort step is part of the pilot.</p>
+    </aside>
   </section>
 
-  <section class="slide tint" aria-label="Faem ทำอะไร">
+  <!-- 3. Who -->
+  <section class="slide white" aria-label="Who it is for">
     <div class="wrap">
-      <p class="eyebrow">Faem ทำอะไร</p>
-      <h2>วางทั้งกอง กดครั้งเดียว <span class="nb">ตรวจแค่ที่ไม่แน่ใจ</span></h2>
-      <ol class="steps">
-        <li><h3>วางไฟล์ทั้งกอง</h3><p>PDF สเปรดชีต รูป ลากมาวางได้ครั้งละ 25 ไฟล์</p></li>
-        <li><h3>กดแยกครั้งเดียว</h3><p>Faem อ่านเอกสารภาษาไทย แล้วส่งทุกไฟล์เข้าแฟ้ม กฎของสำนักงานคุณมาก่อนเสมอ</p></li>
-        <li><h3>ตรวจเฉพาะที่ไม่แน่ใจ</h3><p>ย้ายครั้งเดียว Faem ถามว่าจะทำแบบนี้<span class="nb">กับครั้งต่อไปไหม</span></p></li>
+      <div class="head">
+        <p class="eyebrow">Who it is for</p>
+        <h2>Practices of 1 to 10 people, <span class="nb">in tax season</span></h2>
+        <p class="lede">The preparer who sorts the pile themselves, or hands it to the one assistant who does. No practice-management migration, no IT team.</p>
+      </div>
+      <div class="grid-4">
+        <div class="card"><span class="flag">United States</span><h3>W-2, <span class="nb">1099-NEC,</span> <span class="nb">1099-MISC</span></h3><p>USD, calendar tax year.</p></div>
+        <div class="card"><span class="flag">United Kingdom</span><h3>P60, P45, P11D</h3><p>GBP, tax year 6 April to 5 April.</p></div>
+        <div class="card"><span class="flag">Canada</span><h3>T4, T4A, T5</h3><p>CAD, calendar tax year.</p></div>
+        <div class="card"><span class="flag">Australia</span><h3>PAYG income statement</h3><p>AUD, tax year 1 July to 30 June.</p></div>
+      </div>
+      <div class="chips">
+        <span class="chip teal">Solo preparers</span>
+        <span class="chip teal">Small bookkeeping and tax practices</span>
+        <span class="chip teal">Seasonal staff in January to April</span>
+        <span class="chip">English only</span>
+      </div>
+    </div>
+    <aside class="notes">
+      <p>Four countries, one product. The folders are the same everywhere; the form names, currency and date format follow the client's country. The demo library has one client from each: Ortiz Design Studio (Austin, US), Bramble &amp; Rye Bakery (Bristol, UK), North Pine Plumbing (Calgary, Canada) and Saltwater Physio (Brisbane, Australia).</p>
+      <p>Why small practices: the big suites already bundle AI intake, and larger firms buy those suites. A practice of three is the one still dragging files by hand, or paying for a suite it only half uses.</p>
+    </aside>
+  </section>
+
+  <!-- 4. How it works -->
+  <section class="slide" aria-label="How it works">
+    <div class="wrap">
+      <div class="head">
+        <p class="eyebrow">How it works</p>
+        <h2>Rules first. AI second. <span class="nb">You check the few.</span></h2>
+      </div>
+      <ol class="flow">
+        <li><h3>Drop the pile</h3><p>PDFs, phone photos, spreadsheets and notes for one client.</p></li>
+        <li class="hi"><h3>Your rules run first</h3><p>“Staples is always Expenses.” A matching rule decides, and the AI is not asked.</p></li>
+        <li><h3>AI files the rest</h3><p>Each file gets a folder, a one-sentence reason and a confidence score.</p></li>
+        <li class="hi"><h3>Check the few</h3><p>Low-confidence files wait in To check with the reason. Keep or move each one.</p></li>
+        <li><h3>Client-ready folders</h3><p>Eight folders, the same for every client.</p></li>
       </ol>
-      <div class="folders" role="list" aria-label="แฟ้มทั้ง 8">
-        <p class="folder" role="listitem">รายรับ<small>Income</small></p>
-        <p class="folder" role="listitem">รายจ่าย<small>Expenses</small></p>
-        <p class="folder" role="listitem">เงินเดือน<small>Payroll</small></p>
-        <p class="folder" role="listitem">สเตทเมนต์<small>Bank Statements</small></p>
-        <p class="folder" role="listitem">แบบภาษี<small>Tax Forms</small></p>
-        <p class="folder" role="listitem">ใบแจ้งหนี้<small>Invoices</small></p>
-        <p class="folder" role="listitem">ใบเสร็จ<small>Receipts</small></p>
-        <p class="folder" role="listitem">อื่นๆ<small>Other</small></p>
+      <div class="folders">
+        <p class="folder">Income<small>Sales, payouts, deposits</small></p>
+        <p class="folder">Expenses<small>Costs of the business</small></p>
+        <p class="folder">Payroll<small>Registers, payslips</small></p>
+        <p class="folder">Bank Statements<small>Bank and card</small></p>
+        <p class="folder">Tax Forms<small>W-2, 1099, P60, T4, PAYG</small></p>
+        <p class="folder">Invoices<small>Asks to be paid</small></p>
+        <p class="folder">Receipts<small>Proof something was paid</small></p>
+        <p class="folder">Other<small>Notes, everything else</small></p>
       </div>
     </div>
-    <aside class="notes"><p>ชื่อแฟ้มในแอปตอนนี้เป็นภาษาอังกฤษ ชื่อใต้แต่ละแฟ้มคือชื่อที่จะเห็นในเดโม</p></aside>
+    <aside class="notes">
+      <p>The order matters. A firm rule always beats the AI. The AI only sees what no rule matched, and anything it is unsure of goes to To check instead of being filed quietly.</p>
+      <p>The AI is called Jev inside the app, so a preparer can see which model answered. On this slide we just say AI.</p>
+    </aside>
   </section>
 
-  <section class="slide" aria-label="เดโม">
+  <!-- 5. Every document explains itself -->
+  <section class="slide white" aria-label="Every document explains itself">
     <div class="wrap split">
-      <div class="wrap">
-        <p class="live">เดโมสด</p>
-        <h2>9 ไฟล์ของร้านกาแฟ <span class="nb">กดครั้งเดียว</span></h2>
-        <div class="facts">
-          <p><span><b>7 ไฟล์</b> เข้าแฟ้มเอง พร้อมยอดเงินบาทและวันที่</span></p>
-          <p><span><b>2 ไฟล์</b> รอให้คุณตรวจ: ใบเสร็จ (จะลงรายจ่ายหรือใบเสร็จ แล้วแต่สำนักงาน) และโน้ตจากลูกค้า</span></p>
-          <p><span>ไม่มีอะไรเข้าแฟ้มจนกว่าคุณจะกด</span></p>
+      <div class="stack">
+        <p class="eyebrow">Nothing is silently misfiled</p>
+        <h2>Every document says <span class="nb">where, why,</span> <span class="nb">and how sure</span></h2>
+        <p class="lede">Folder, a one-sentence reason, and a confidence band with a number: Sure (90% and up), Likely (72 to 89%), Check (under 72%).</p>
+        <p class="lede">Move a file by hand and it stays moved. Clerkbox then offers to make it a rule.</p>
+      </div>
+      <figure class="shot">
+        <img src="screenshots/app-review.png" alt="Clerkbox To check queue with a file's folder, reason and confidence" onerror="this.parentNode.classList.add('missing')">
+        <div class="fallback stack" style="gap:10px">
+          <div class="dcard">
+            <div class="top"><span class="name">Staples receipt.pdf</span><span class="band sure">Sure 100%</span></div>
+            <p class="to">Expenses</p>
+            <p class="why">Filed by your rule “Staples is always Expenses”. The AI would have said Receipts.</p>
+          </div>
+          <div class="dcard">
+            <div class="top"><span class="name">IMG_4471.jpg</span><span class="band check">Check 58%</span></div>
+            <p class="to">Receipts</p>
+            <p class="why">Phone photo of a Cedar Street Coffee receipt. The total is faint.</p>
+          </div>
+          <div class="ask">
+            <p>You moved adobe-invoice-nov.pdf to Expenses. Always file Adobe in Expenses?</p>
+            <div class="btns"><span class="btn">Make it a rule</span><span class="btn ghost">Just this once</span></div>
+          </div>
+        </div>
+        <figcaption class="fallback-note">Illustration from the demo pile. Scores here are examples, not measured accuracy.</figcaption>
+      </figure>
+    </div>
+    <aside class="notes">
+      <p>This is the trust slide. Tools that rename and tag uploads publicly show no per-document reason or confidence. We show both on every file, always as a word plus a number, never colour alone.</p>
+      <p>The scores on the slide are examples from the demo pile. We have not measured accuracy on real client documents and we do not claim a number. The pilot will measure the override rate instead.</p>
+    </aside>
+  </section>
+
+  <!-- 6. One rule files and searches -->
+  <section class="slide" aria-label="One rule files and searches">
+    <div class="wrap split">
+      <div class="stack">
+        <p class="eyebrow">One rule, two jobs</p>
+        <h2>Write a rule once. It files <span class="nb">and it searches.</span></h2>
+        <p class="lede">The same rule files next season's uploads and finds every document already filed. A live preview shows what it matches before you save it.</p>
+        <div class="chips">
+          <span class="chip">Vendor contains</span><span class="chip">Text contains</span><span class="chip">File name matches</span>
         </div>
       </div>
-      <img class="shot" src="screenshots/cafe-sorted.png" alt="หลังกดแยก: Sorted 9 files แฟ้มทั้ง 8 พร้อมไฟล์ภาษาไทยและยอดเงินบาท 2 ไฟล์รอตรวจ">
-    </div>
-    <aside class="notes"><p>สลับไปที่แอป เปิดร้านกาแฟบ้านสวน กด Sort 9 files ไฟล์ตัวอย่างเขียนขึ้นเพื่อเดโม จึงไม่ได้บอกความแม่นกับเอกสารจริง ถ้าไม่มีเน็ต ใช้ภาพนี้แทน</p></aside>
-  </section>
-
-  <section class="slide tint" aria-label="อ่านภาษาไทย">
-    <div class="wrap split">
-      <div class="wrap">
-        <p class="eyebrow">อ่านเอกสารไทย</p>
-        <h2>รู้จักเอกสาร<span class="nb">ที่สำนักงานไทยเจอ</span></h2>
-        <div class="tags">
-          <span class="tag">ใบกำกับภาษี</span><span class="tag">ใบแจ้งหนี้</span><span class="tag">ใบเสร็จรับเงิน</span>
-          <span class="tag">50 ทวิ</span><span class="tag">ภ.พ.30</span><span class="tag">ภ.ง.ด.</span>
-          <span class="tag">สปส. 1-10</span><span class="tag">รายการเดินบัญชี</span><span class="tag">สรุปยอดขาย</span>
+      <figure class="shot">
+        <img src="screenshots/app-rules.png" alt="Clerkbox Rules page with a live preview of matching files" onerror="this.parentNode.classList.add('missing')">
+        <div class="fallback card rule">
+          <p class="small"><b style="color:var(--ink)">Firm rule · Tax forms by filename</b> · priority 250</p>
+          <p class="sentence">If the <b>file name</b> matches<code class="block">(?i)(^|[^a-z0-9])(w-?2|1099(-nec|-misc)?|1040|p60|p45|p11d|t4a?|t5|payg)([^a-z0-9]|$)</code>file it in <b>Tax Forms</b>.</p>
+          <div class="meter"><span>Files new uploads</span><span>Finds what is already filed</span></div>
+          <div class="hits">
+            <p class="doc"><span class="kind">PDF</span><span class="mono">W2_2025_Maya_Ortiz.pdf</span></p>
+            <p class="doc"><span class="kind">PDF</span><span class="mono">1099-NEC Brightline Media.pdf</span></p>
+            <p class="doc"><span class="kind">PDF</span><span class="mono">1099-MISC_rent_2025.pdf</span></p>
+          </div>
         </div>
-        <p class="soft">ยอดเงินเป็นบาท วันที่แบบ พ.ศ. (12 พ.ย. 2568) และบอกทุกครั้งว่าทำไมไฟล์นี้อยู่แฟ้มนี้</p>
-      </div>
-      <img class="shot" src="screenshots/cafe-invoice.png" alt="ใบกำกับภาษี เมล็ดกาแฟ.pdf อยู่ในแฟ้ม Invoices เพราะไฟล์มีคำว่า ใบกำกับภาษี ยอด ฿7,704.00 วันที่ 3 พ.ย. 2025">
+        <figcaption class="fallback-note">Illustration of a seeded firm rule and the files it matches in the demo pile.</figcaption>
+      </figure>
     </div>
-    <aside class="notes"><p>อ่านได้จาก PDF สเปรดชีต และไฟล์ข้อความ รูปถ่ายบิลต้องเปิดใช้ AI ที่อ่านรูป ซึ่งยังเป็นขั้นทดลอง</p></aside>
+    <aside class="notes">
+      <p>Capture tools like Dext have strong rules, but most rules apply only to new items. Our rule is also a saved search, so it closes that forward-only gap: it reaches back into everything already filed.</p>
+      <p>Three rules ship in the demo firm: “Staples is always Expenses” (vendor, priority 300), “Tax forms by filename” (pattern, 250) and “Payroll registers” (text contains “payroll register”, 220). A preparer can write one in plain words; the pattern is only for advanced rules.</p>
+    </aside>
   </section>
 
-  <section class="slide" aria-label="จำวิธีของสำนักงาน">
-    <div class="wrap split">
-      <div class="wrap">
-        <p class="eyebrow">จำวิธีของสำนักงานคุณ</p>
-        <h2>แก้ครั้งเดียว <span class="nb">Faem จำ</span></h2>
-        <div class="facts">
-          <p><span>ร้านนี้ลงใบเสร็จนมสดเป็นรายจ่าย ย้ายให้ดูครั้งเดียว</span></p>
-          <p><span>Faem ถามว่าจะทำแบบนี้ทุกครั้งไหม เฉพาะลูกค้ารายนี้ หรือทุกราย</span></p>
-          <p><span>กฎของสำนักงานมาก่อนเสมอ เดือนหน้าเข้าแฟ้มเอง</span></p>
-        </div>
-      </div>
-      <img class="shot" src="screenshots/cafe-rule.png" alt="ย้าย ใบเสร็จ นมสด พย.pdf ไป Expenses แล้ว Faem ถาม: Always file ฟาร์มนมบ้านไร่ in Expenses? ตอบได้ว่า ใช่ สำหรับร้านกาแฟบ้านสวน หรือทุกลูกค้า">
-    </div>
-    <aside class="notes"><p>ในเดโม: กด Check 2 files กด Move to Expenses ที่ใบเสร็จนมสด แล้วกด Yes, for ร้านกาแฟบ้านสวน</p></aside>
-  </section>
-
-  <section class="slide dark" aria-label="ชวนร่วมทดลอง">
+  <!-- 7. Competitors -->
+  <section class="slide white" aria-label="Competitors">
     <div class="wrap">
-      <span class="logo"><img src="img/mark.svg" alt="">Faem</span>
-      <h2>หาสำนักงานบัญชี<span class="nb">มาร่วมทดลอง</span></h2>
+      <div class="head">
+        <p class="eyebrow">What firms already use</p>
+        <h2>Capture tools, document vaults, <span class="nb">practice suites</span></h2>
+      </div>
+      <table>
+        <thead><tr><th style="width:15%">Product</th><th style="width:35%">What it is</th><th style="width:22%">Public price</th><th>Sorting a year-end pile</th></tr></thead>
+        <tbody>
+          <tr><td><b>Sortio</b></td><td>AI file organizer for desktop; listed in Clio's legal app directory</td><td>Sources conflict; not confirmed on a pricing page</td><td>Rules plus AI plus review, but horizontal. No tax folders found.</td></tr>
+          <tr><td><b>Kempt</b></td><td>No public product page found (Dec 2026)</td><td>Unknown</td><td>We make no claims about it.</td></tr>
+          <tr><td><b>Dext</b></td><td>Receipt and invoice capture that publishes to Xero and QBO</td><td>Business from about $25 to $32/mo; practice plans per client</td><td>Strong rules, mostly for new items. Extracts bookkeeping data; does not sort a tax pile.</td></tr>
+          <tr><td><b>Hubdoc</b></td><td>Xero's capture and sync add-on</td><td>$12/mo (reported)</td><td>Per-supplier settings; new documents go to a review tab.</td></tr>
+          <tr><td><b>SmartVault</b></td><td>Document vault and client portal for firms</td><td>From $65/user/mo, 2-user minimum</td><td>SmartRequestAI routes uploads to folders, $15 per return.</td></tr>
+          <tr><td><b>TaxDome</b></td><td>All-in-one practice management</td><td>From $1,500/yr for new customers (Nov 2026)</td><td>AI tags and renames uploads. No public per-file reason or confidence.</td></tr>
+          <tr class="us"><td><b>Clerkbox</b></td><td>A sort desk only</td><td>$79 a season, or from $19/mo</td><td>Your rules first, reason and confidence on every file, rule doubles as search.</td></tr>
+        </tbody>
+      </table>
+      <p class="small">Prices are public list prices checked 1 to 2 December 2026 and move often. Sources in the speaker notes.</p>
+    </div>
+    <aside class="notes">
+      <p>Be honest in the room: in the US, AI intake is already a bundled feature of suites firms pay for (TaxDome, Canopy, SmartVault, Financial Cents). Our case is for the practice that does not want a suite, and for the trust gap: none of them publicly show why a file went where it did.</p>
+      <p>Kempt: several searches found no product by that name, so we say so and make no claims. Sortio pricing conflicts between the App Store and a third-party review.</p>
+      <p>Sources: Dext rules help (help.dext.com), Dext pricing (dext.com/en/business/pricing; Capterra), hubdoc.com/pricing, smartvault.com/pricing, TaxDome help and CPA Practice Advisor (12 Nov 2026) on per-client pricing, CPA Practice Advisor (6 Aug 2024) on TaxDome AI, Sortio on the App Store and Clio app directory. Full list in docs/competitors-2026.md and docs/market-research.md.</p>
+    </aside>
+  </section>
+
+  <!-- 8. Venture money goes to return prep -->
+  <section class="slide" aria-label="Where the venture money went">
+    <div class="wrap">
+      <div class="head">
+        <p class="eyebrow">Where the venture money went</p>
+        <h2>AI tax startups moved to <span class="nb">full return prep</span></h2>
+        <p class="lede">They read documents as a means to an end: data entry into UltraTax, Drake, ProConnect and Lacerte, often priced per return.</p>
+      </div>
+      <div class="grid-2">
+        <div class="card stack" style="gap:10px">
+          <span class="flag">Y Combinator</span>
+          <p><b>Magnetic</b> (YC S25). AI tax preparer for CPA firms; enters data into UltraTax, Drake and ProConnect.</p>
+          <p><b>Soraban</b> (YC W21). Tax workflow platform from client request to delivery.</p>
+          <p><b>Combinely</b> (YC Spring 2025). An “AI coworker for accountants” across bookkeeping, payroll and tax.</p>
+        </div>
+        <div class="card stack" style="gap:10px">
+          <span class="flag">Venture-backed, not YC</span>
+          <p><b>Black Ore.</b> “Tax Autopilot”; per-return pricing for small firms since Oct 2026.</p>
+          <p><b>Filed.</b> Runs the return lifecycle; raised $17.2M in May 2025.</p>
+          <p><b>Juno.</b> Extraction into tax software at about $45 a return; $12M seed, Apr 2026.</p>
+        </div>
+      </div>
+      <p class="lede">None we found sells a stand-alone sort desk with preparer-written rules. That is the gap.</p>
+    </div>
+    <aside class="notes">
+      <p>Be precise about YC. Verified on their YC directory pages: Magnetic (S25), Soraban (W21), Combinely (Spring 2025). Black Ore (a16z, Founders Fund, General Catalyst, Khosla), Filed (led by Northzone) and Juno (Bonfire) are venture-backed and not YC. Accrual (General Catalyst, $75M, Feb 2026) is in the same group.</p>
+      <p>Sources: ycombinator.com/companies/magnetic, /soraban, /combinely; TNW on Black Ore for Small Firms; TechCrunch 21 May 2025 on Filed; Crunchbase News on Juno. Details in docs/competitors-2026.md.</p>
+      <p>These are not our enemies. A practice could sort with Clerkbox and still hand a clean folder set to any prep tool.</p>
+    </aside>
+  </section>
+
+  <!-- 9. Wedge -->
+  <section class="slide white" aria-label="Our wedge">
+    <div class="wrap">
+      <div class="head">
+        <p class="eyebrow">Our wedge</p>
+        <h2>A narrow, cheap sort desk <span class="nb">the preparer controls</span></h2>
+      </div>
+      <div class="grid-3">
+        <div class="card"><span class="flag">1 · Narrow</span><h3>Just the pile to folders</h3><p>No suite to migrate to, no per-return autopilot contract.</p></div>
+        <div class="card"><span class="flag">2 · Your rules win</span><h3>Rules run before the AI</h3><p>A firm rule is never overruled. A manual move sticks.</p></div>
+        <div class="card"><span class="flag">3 · Explained</span><h3>Reason and confidence on every file</h3><p>Low confidence goes to To check, with the reason.</p></div>
+        <div class="card"><span class="flag">4 · One rule, two jobs</span><h3>Files new uploads, finds old ones</h3><p>Live preview before you save.</p></div>
+        <div class="card"><span class="flag">5 · Priced for season</span><h3>$79 for 60 days</h3><p>Against $1,000+ a year per seat or $15 to $45 per return.</p></div>
+        <div class="card"><span class="flag">6 · Four countries</span><h3>US, UK, Canada, Australia</h3><p>Local form names, currency and date format.</p></div>
+      </div>
+    </div>
+    <aside class="notes">
+      <p>Comparison prices: TaxDome per seat $1,000 to $1,200 a year (per client from $1,500 a year for new customers since Nov 2026); SmartVault from $65 per user per month; SmartRequestAI $15 per return; Juno about $45 per return. All from docs/competitors-2026.md.</p>
+    </aside>
+  </section>
+
+  <!-- 10. Pricing -->
+  <section class="slide" aria-label="Pricing">
+    <div class="wrap">
+      <div class="head">
+        <p class="eyebrow">Pricing</p>
+        <h2>Pay for the season, <span class="nb">or by the month</span></h2>
+      </div>
+      <div class="tiers">
+        <div class="tier feature"><h3>Season Pass</h3><p class="price">$79 <small>one time</small></p><p>For the preparer who only needs it at tax time.</p><ul><li>1 preparer</li><li>Unlimited clients</li><li>60 days of tax season</li></ul></div>
+        <div class="tier"><h3>Solo</h3><p class="price">$19 <small>/ month</small></p><p>For a sole practitioner all year.</p><ul><li>1 user</li><li>Your own rules</li></ul></div>
+        <div class="tier"><h3>Practice</h3><p class="price">$49 <small>/ month</small></p><p>For a small team that shares one way of filing.</p><ul><li>Up to 5 users</li><li>Shared rules</li></ul></div>
+        <div class="tier"><h3>Firm</h3><p class="price">$129 <small>/ month</small></p><p>For a practice of up to ten.</p><ul><li>Up to 10 users</li><li>Firm-wide rules</li><li>Priority support</li></ul></div>
+      </div>
+      <p class="small">Prices in USD. Checkout is not live yet; pilot practices are invited from the early-access list.</p>
+    </div>
+    <aside class="notes">
+      <p>The Season Pass is the wedge price: a preparer can try Clerkbox for one season without a subscription. Monthly plans are for practices that sort all year.</p>
+      <p>Checkout is not open. We are not quoting document limits.</p>
+    </aside>
+  </section>
+
+  <!-- 11. Demo -->
+  <section class="slide white" aria-label="Live demo">
+    <div class="wrap split">
+      <div class="stack">
+        <p class="live">Live demo · 2 minutes</p>
+        <h2>Ortiz Design Studio, <span class="nb">13 files</span></h2>
+        <ol class="run">
+          <li><span>Open <b>Ortiz Design Studio</b> in the sidebar: 13 files in the inbox.</span></li>
+          <li><span>Press <b>Sort 13 files</b>.</span></li>
+          <li><span><code>Staples receipt.pdf</code> goes to <b>Expenses</b> by the firm rule, though the AI says Receipts.</span></li>
+          <li><span>The W-2 and both 1099s go to <b>Tax Forms</b> by the filename rule.</span></li>
+          <li><span>Open <b>To check</b>. Keep or move the phone-photo coffee receipt, <code>IMG_4471.jpg</code>.</span></li>
+          <li><span>Move <code>adobe-invoice-nov.pdf</code> to <b>Expenses</b> and accept <b>“Always file Adobe in Expenses?”</b></span></li>
+          <li><span>Open <b>Rules</b>: the new rule with its live preview.</span></li>
+          <li><span>Search <b>“Adobe”</b>: the same rule finds what is filed.</span></li>
+        </ol>
+      </div>
+      <figure class="shot">
+        <img src="screenshots/app-inbox.png" alt="Clerkbox inbox for Ortiz Design Studio with 13 unsorted files" onerror="this.parentNode.classList.add('missing')">
+        <div class="fallback card stack" style="gap:8px">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:10px">
+            <p><b>Ortiz Design Studio LLC</b> <span class="small">· Inbox · 13 files</span></p>
+            <span class="btn">Sort 13 files</span>
+          </div>
+          <div class="pile">
+            <p class="doc"><span class="kind">PDF</span><span class="mono">W2_2025_Maya_Ortiz.pdf</span></p>
+            <p class="doc"><span class="kind">PDF</span><span class="mono">1099-NEC Brightline Media.pdf</span></p>
+            <p class="doc"><span class="kind">PDF</span><span class="mono">bank_stmt_dec2025.pdf</span></p>
+            <p class="doc"><span class="kind">PDF</span><span class="mono">Staples receipt.pdf</span></p>
+            <p class="doc"><span class="kind photo">JPG</span><span class="mono">IMG_4471.jpg</span></p>
+            <p class="doc"><span class="kind">PDF</span><span class="mono">adobe-invoice-nov.pdf</span></p>
+            <p class="doc"><span class="kind">PDF</span><span class="mono">payroll_register_Q4.pdf</span></p>
+            <p class="small">and 6 more</p>
+          </div>
+        </div>
+        <figcaption class="fallback-note">Illustration of the demo inbox. Switch to the app for the real thing.</figcaption>
+      </figure>
+    </div>
+    <aside class="notes">
+      <p>Switch to the app (Fernhill Tax &amp; Bookkeeping, signed in as Dana). Walk the steps on the slide. Say out loud why each file went where it went; the reason is on screen.</p>
+      <p>Point out the Staples moment: the AI's answer was reasonable, but the firm decided long ago that Staples is Expenses, and the rule wins. Then the Adobe moment: one manual move becomes a rule, and the rule is also a search.</p>
+      <p>The demo files are written for the demo, so the result says nothing about accuracy on real client documents. If the network is down, stay on this slide and narrate.</p>
+    </aside>
+  </section>
+
+  <!-- 12. What we don't do -->
+  <section class="slide" aria-label="What Clerkbox does not do">
+    <div class="wrap split even">
+      <div class="stack">
+        <p class="eyebrow">Scope</p>
+        <h2>What Clerkbox <span class="nb">does not do</span></h2>
+        <p class="lede">It does the hour before the other tools are useful, when the pile is still a pile. Then it gets out of the way.</p>
+      </div>
+      <div class="stack" style="gap:22px">
+        <ul class="nolist">
+          <li><p><b>No ledger publishing</b><span>It does not post transactions to Xero or QuickBooks.</span></p></li>
+          <li><p><b>No e-signatures</b><span>Engagement letters and returns are signed elsewhere.</span></p></li>
+          <li><p><b>No return preparation</b><span>It does not fill in or file a tax return.</span></p></li>
+          <li><p><b>No client portal</b><span>It does not chase clients for missing documents.</span></p></li>
+        </ul>
+        <ul class="nolist yeslist">
+          <li><p><b>It does one thing</b><span>Pile in, eight client-ready folders out, each file explained.</span></p></li>
+        </ul>
+      </div>
+    </div>
+    <aside class="notes">
+      <p>Saying no keeps the price low and the product small enough to trust. Every item on the left is a real product with a real price, and a practice may already own one.</p>
+    </aside>
+  </section>
+
+  <!-- 13. Next steps -->
+  <section class="slide dark" aria-label="Next steps">
+    <div class="wrap">
+      <p class="brandline"><img src="img/mark.svg" alt=""><b>clerk<span>box</span></b></p>
+      <h2>Next: a pilot <span class="nb">before the 2027 season</span></h2>
       <div class="offer">
-        <div><b>คุย 30 นาที</b><p class="soft">เอกสารแบบไหนมาถึงคุณ และใช้เวลาแยกเท่าไร</p></div>
-        <div><b>ลองกับกองจริง</b><p class="soft">ส่งเอกสารลูกค้าหนึ่งเดือน (ได้รับอนุญาตแล้ว) ดูว่าเข้าแฟ้มถูกแค่ไหน</p></div>
-        <div><b>ได้ใช้ก่อนใคร</b><p class="soft">สำนักงานที่ร่วมทดลอง ได้ใช้ Faem ก่อนเปิดให้บริการ</p></div>
+        <div><b>Pilot with a few practices</b><p>Small tax and bookkeeping practices in the US, UK, Canada and Australia sort real client piles, with their clients' permission.</p></div>
+        <div><b>Measure two numbers</b><p>Time from pile to folders, per client. Override rate: how often a preparer moves what Clerkbox filed.</p></div>
+        <div><b>Then open checkout</b><p>Season Pass and monthly plans, once the pilot numbers are in.</p></div>
       </div>
-      <a class="url" href="/landing/#signup">ทิ้งอีเมลไว้ที่หน้า Faem</a>
+      <a class="url" href="../landing/#signup">Join the early-access list</a>
     </div>
-    <aside class="notes"><p>ถามปิด: เดือนหน้า มีลูกค้ารายไหนที่คุณอยากลองให้ Faem แยกให้ดู</p></aside>
-  </section>
-
-  <section class="slide" aria-label="ภาคผนวก: วิธีเดโม">
-    <div class="wrap">
-      <p class="eyebrow">ภาคผนวก</p>
-      <h2>เดโม 2 นาที</h2>
-      <ol class="run">
-        <li><span>รัน <code>make up</code> บนเครื่องที่มี Docker จะพิมพ์ลิงก์แอป หน้า landing และสไลด์นี้</span></li>
-        <li><span>เปิด <b>ร้านกาแฟบ้านสวน</b> ในแถบซ้าย มี 9 ไฟล์รอในกล่องเข้า</span></li>
-        <li><span>กด <b>Sort 9 files</b> 7 ไฟล์เข้าแฟ้มเอง 2 ไฟล์รอตรวจ</span></li>
-        <li><span>กด <b>Check 2 files</b> ใบเสร็จ นมสด เปิดขึ้นมา กด <b>Move to Expenses</b> แล้วกด <b>Yes, for ร้านกาแฟบ้านสวน</b></span></li>
-        <li><span>เปิดไฟล์ถัดไป: โน้ตจากลูกค้า กด <b>Yes, keep it in Other</b></span></li>
-        <li><span>เปิดแฟ้ม Invoices ให้ดูใบกำกับภาษี ยอด ฿7,704.00 และเหตุผลที่อยู่แฟ้มนี้</span></li>
-      </ol>
-      <p class="small">กด Ctrl+C ที่เทอร์มินัล หยุดทุกอย่างและลบข้อมูลเดโม ครั้งหน้าเริ่มใหม่ ปุ่ม “Reset the demo pile” เดโมซ้ำได้โดยไม่ต้องรีสตาร์ท</p>
-    </div>
-  </section>
-
-  <section class="slide" aria-label="ภาคผนวก: แหล่งข้อมูล">
-    <div class="wrap">
-      <p class="eyebrow">ภาคผนวก</p>
-      <h2>แหล่งข้อมูล</h2>
-      <ol class="sources">
-        <li><a href="https://www.simplico.net/2026/04/28/the-accounting-software-your-firm-uses-is-built-for-your-clients-not-for-you/">Simplico: LINE ของสำนักงานบัญชีไทย (เม.ย. 2026)</a></li>
-        <li><a href="https://www.commercenewsagency.com/news/9674">สำนักข่าวพาณิชย์: จำนวนบริษัทและผู้ทำบัญชี (ส.ค. 2026)</a></li>
-        <li><a href="https://www.rd.go.th/fileadmin/user_upload/news/2569thai/news21_2569.pdf">กรมสรรพากร ข่าวที่ 21/2569: ผู้ใช้ e-Tax Invoice (ก.ย. 2026)</a></li>
-        <li><a href="https://www.rd.go.th/62348.html">กรมสรรพากร: ปฏิทินภาษี</a></li>
-        <li><a href="https://pantip.com/topic/40032949">Pantip: พนักงานสำนักงานบัญชีที่ดูแลลูกค้ากว่า 20 ราย</a></li>
-        <li><a href="https://github.com/0xRuangsak/financial-document-sorter/blob/main/docs/problem-solution-fit.md">บันทึกการค้นคว้าฉบับเต็ม พร้อมแหล่งที่มาทุกตัวเลข</a></li>
-      </ol>
-      <p class="small">ตรวจแหล่งข้อมูลเมื่อ 1 ธันวาคม 2026 ไฟล์ในเดโมทั้งหมดเป็นตัวอย่างที่เขียนขึ้น ลูกค้าและร้านค้าเป็นชื่อสมมติ</p>
-    </div>
+    <aside class="notes">
+      <p>Close with a question: which client's pile would you want to drop in first this January?</p>
+      <p>We will publish the pilot's time-to-folders and override rate, measured on real documents, before we put any accuracy number on a page.</p>
+    </aside>
   </section>
 
 </main>
 
-<div id="notes" role="region" aria-label="โน้ตผู้พูด" aria-live="polite"></div>
+<div id="notes" role="region" aria-label="Speaker notes" aria-live="polite"></div>
 
-<nav class="bar" aria-label="สไลด์">
-  <button type="button" id="prev">ย้อน</button>
+<nav class="bar" aria-label="Slides">
+  <button type="button" id="prev">Back</button>
   <div class="track" aria-hidden="true"><div class="fill" id="fill"></div></div>
   <span id="count" aria-live="polite"></span>
-  <button type="button" id="toggle-notes" aria-pressed="false">โน้ต</button>
-  <button type="button" id="next">ถัดไป</button>
+  <span class="hint">N notes · F full screen</span>
+  <button type="button" id="toggle-notes" aria-pressed="false">Notes</button>
+  <button type="button" id="next">Next</button>
 </nav>
 
 <script>
@@ -326,14 +623,19 @@
   const notesButton = document.getElementById('toggle-notes');
   let index = 0;
 
+  // A screenshot that is missing (or fails later) falls back to its illustration.
+  document.querySelectorAll('.shot img').forEach((img) => {
+    if (img.complete && img.naturalWidth === 0) img.parentNode.classList.add('missing');
+  });
+
   function show(next, push = true) {
     index = Math.max(0, Math.min(slides.length - 1, next));
     slides.forEach((slide, i) => slide.classList.toggle('on', i === index));
     count.textContent = (index + 1) + ' / ' + slides.length;
     fill.style.width = ((index + 1) / slides.length) * 100 + '%';
     const aside = slides[index].querySelector('.notes');
-    notes.innerHTML = aside ? aside.innerHTML : '<p>ไม่มีโน้ตสำหรับสไลด์นี้</p>';
-    document.title = 'Faem (' + (index + 1) + ' / ' + slides.length + ')';
+    notes.innerHTML = aside ? aside.innerHTML : '<p>No notes for this slide.</p>';
+    document.title = 'Clerkbox (' + (index + 1) + ' / ' + slides.length + ')';
     if (push) history.replaceState(null, '', '#' + (index + 1));
   }
 

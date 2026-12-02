@@ -44,7 +44,7 @@ body,
 
 body {
   margin: 0;
-  background: var(--color-background-surface);
+  background: var(--color-background-body);
   color: var(--color-text-primary);
   font-family: var(--font-family-body);
   line-height: 1.5;

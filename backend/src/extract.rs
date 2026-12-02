@@ -1,6 +1,10 @@
 //! Local field finding. Regex proposes candidate spans; code parses the span
 //! it keeps. Jev may later pick which span is the total, the vendor, or the
 //! document date, but it never invents a string that was not already here.
+//!
+//! Documents come from the US, the UK, Canada and Australia, so money may be
+//! written $, US$, C$, A$, £ or with a currency code, and a slashed date may be
+//! month first (US) or day first (UK, AU).
 
 use chrono::NaiveDate;
 use regex::Regex;
@@ -21,60 +25,53 @@ pub struct DocText {
     pub filename: String,
     pub text: String,
     pub fields: Fields,
+    /// Whether slashed dates in this document read day first (31/03/2025).
+    pub day_first: bool,
 }
 
-/// Thai with its tone marks dropped and ำ whole, for matching words only.
-/// PDF readers often lose a tone mark (ใบแจ้งหนี้ comes out ใบแจงหนี้) or split
-/// ำ into ํ and า, so labels and keywords are compared in this form.
-pub fn fold_thai(text: &str) -> String {
-    let bare: String = text
-        .chars()
-        .filter(|c| !matches!(c, '\u{0E47}'..='\u{0E4C}'))
-        .collect();
-    bare.replace("\u{0E4D}\u{0E32}", "\u{0E33}")
-}
-
-/// Thai digits (๐–๙) as Arabic ones, so "๑,๐๗๐.๐๐ บาท" reads like "1,070.00 บาท".
-pub fn arabic_digits(text: &str) -> std::borrow::Cow<'_, str> {
-    if !text.chars().any(|c| ('๐'..='๙').contains(&c)) {
-        return std::borrow::Cow::Borrowed(text);
-    }
-    text.chars()
-        .map(|c| match c {
-            '๐'..='๙' => char::from(b'0' + (c as u32 - '๐' as u32) as u8),
-            _ => c,
-        })
-        .collect::<String>()
-        .into()
-}
-
+/// Read a document with no client country known. Slashed dates are month
+/// first unless the text itself says otherwise (see [`analyze_in`]).
 pub fn analyze(filename: &str, text: &str) -> DocText {
-    let original = text;
-    let text = &*arabic_digits(text);
+    analyze_in(filename, text, None)
+}
+
+/// Read a document for a client in `country` ("US", "UK", "CA" or "AU").
+/// "UK" and "AU" read slashed dates day first. "US", "CA" and None read them
+/// month first, unless a date only makes sense day first (31/03/2025) or the
+/// text carries a UK or Australian mark (£, GBP, A$, AUD, HMRC, ATO, ABN,
+/// BSB, sort code, VAT).
+pub fn analyze_in(filename: &str, text: &str, country: Option<&str>) -> DocText {
+    let day_first = day_first_for(text, country);
     let vendor_candidates = vendor_candidates(text);
     let amount_candidates = amount_candidates(text);
-    let date_candidates = date_candidates(text);
+    let found = found_dates(text, day_first);
     let vendor = vendor_candidates.first().cloned();
     let amount_cents = pick_amount(text, &amount_candidates);
-    let doc_date = pick_date(text, &date_candidates);
+    let doc_date = pick_date(text, &found);
     DocText {
         filename: filename.to_string(),
-        text: original.to_string(),
+        text: text.to_string(),
         fields: Fields {
             vendor,
             amount_cents,
             doc_date,
             vendor_candidates,
             amount_candidates,
-            date_candidates,
+            date_candidates: unique(found.into_iter().map(|d| d.raw)),
         },
+        day_first,
     }
 }
 
 /// Rebuild a document from what we stored, so a later rule can see a vendor
 /// Jev picked off an image even when the file had no text layer.
 pub fn from_stored(filename: &str, text: &str, vendor: Option<&str>) -> DocText {
-    let mut doc = analyze(filename, text);
+    from_stored_in(filename, text, vendor, None)
+}
+
+/// [`from_stored`] for a client in a known country (see [`analyze_in`]).
+pub fn from_stored_in(filename: &str, text: &str, vendor: Option<&str>, country: Option<&str>) -> DocText {
+    let mut doc = analyze_in(filename, text, country);
     if doc.fields.vendor.is_none() {
         if let Some(vendor) = vendor.map(str::trim).filter(|s| !s.is_empty()) {
             doc.fields.vendor = Some(vendor.to_string());
@@ -91,23 +88,71 @@ pub fn from_stored(filename: &str, text: &str, vendor: Option<&str>) -> DocText 
     doc
 }
 
+/// The currency a document names outright: "GBP" for £ or GBP, "AUD" for A$,
+/// AU$ or AUD, "CAD" for C$, CA$ or CAD, "USD" for US$ or USD. A bare "$" is
+/// any of three currencies, so it gives None and the caller uses the
+/// client's own currency (see [`currency_for_country`]).
+pub fn currency_of(text: &str) -> Option<&'static str> {
+    static RE: OnceLock<Regex> = OnceLock::new();
+    let re = RE.get_or_init(|| {
+        Regex::new(r"£|\bGBP\b|\bAUD\b|\bAU\$|\bA\$|\bCAD\b|\bCA\$|\bC\$|\bUSD\b|\bUS\$").unwrap()
+    });
+    let mut counts = [0usize; 4];
+    for m in re.find_iter(text) {
+        let i = match m.as_str() {
+            "£" | "GBP" => 0,
+            "AUD" | "AU$" | "A$" => 1,
+            "CAD" | "CA$" | "C$" => 2,
+            _ => 3,
+        };
+        counts[i] += 1;
+    }
+    let best = (0..4).filter(|&i| counts[i] > 0).max_by_key(|&i| (counts[i], 3 - i))?;
+    Some(["GBP", "AUD", "CAD", "USD"][best])
+}
+
+/// The currency a client in `country` keeps its books in.
+pub fn currency_for_country(country: &str) -> Option<&'static str> {
+    Some(match country.trim().to_ascii_uppercase().as_str() {
+        "US" | "USA" => "USD",
+        "UK" | "GB" => "GBP",
+        "CA" => "CAD",
+        "AU" => "AUD",
+        _ => return None,
+    })
+}
+
+/// Whether a document's slashed dates read day first. See [`analyze_in`].
+pub fn day_first_for(text: &str, country: Option<&str>) -> bool {
+    let country = country.map(|c| c.trim().to_ascii_uppercase());
+    if matches!(country.as_deref(), Some("UK" | "GB" | "AU")) {
+        return true;
+    }
+    if slash_re()
+        .captures_iter(text)
+        .any(|cap| cap[1].parse::<u32>().is_ok_and(|n| n > 12) && cap[2].parse::<u32>().is_ok_and(|n| n <= 12))
+    {
+        return true;
+    }
+    day_first_marks().is_match(text)
+}
+
+fn day_first_marks() -> &'static Regex {
+    static RE: OnceLock<Regex> = OnceLock::new();
+    RE.get_or_init(|| {
+        Regex::new(r"£|\bGBP\b|\bA\$|\bAU\$|\bAUD\b|\bHMRC\b|\bATO\b|\bABN\b|\bBSB\b|(?i:\bsort code\b)|\bVAT\b").unwrap()
+    })
+}
+
+/// Parse one date span on its own. A slashed date reads month first unless
+/// it only makes sense day first, or the span carries a UK or AU mark.
 pub fn parse_known_date(raw: &str) -> Option<NaiveDate> {
-    let raw = raw.trim();
-    if let Ok(date) = NaiveDate::parse_from_str(raw, "%Y-%m-%d") {
-        return Some(date);
-    }
-    if let Ok(date) = NaiveDate::parse_from_str(raw, "%m/%d/%Y") {
-        return Some(date);
-    }
-    let re = Regex::new(
-        r"(?i)^(January|February|March|April|May|June|July|August|September|October|November|December)\s+(\d{1,2}),\s+(\d{4})$",
-    )
-    .unwrap();
-    let cap = re.captures(raw)?;
-    let month = month_number(&cap[1])?;
-    let day: u32 = cap[2].parse().ok()?;
-    let year: i32 = cap[3].parse().ok()?;
-    NaiveDate::from_ymd_opt(year, month, day)
+    parse_date_in(raw, day_first_marks().is_match(raw))
+}
+
+/// Parse one date span, reading a slashed date day first when `day_first`.
+pub fn parse_date_in(raw: &str, day_first: bool) -> Option<NaiveDate> {
+    found_dates(raw.trim(), day_first).into_iter().next().map(|d| d.date)
 }
 
 pub fn parse_money(raw: &str) -> Option<i64> {
@@ -134,86 +179,43 @@ pub fn parse_money(raw: &str) -> Option<i64> {
     Some(w.saturating_mul(100) + cents)
 }
 
+/// "Vendor: Staples", "From: Mill Lane Flour Co.", "Store: Staples #0417".
 fn vendor_re() -> &'static Regex {
     static RE: OnceLock<Regex> = OnceLock::new();
     RE.get_or_init(|| {
-        Regex::new(r"(?im)^(?:vendor|merchant|payee|supplier|billed by|paid to|ผู้?ขาย|ชื่อร้?าน|ร้?านค้?า|ผู้?ให้?บริการ|ชื่อผู้?ขาย)\s*[:\-]\s*(.+?)\s*$")
+        Regex::new(r"(?im)^[ \t]*(?:vendor|merchant|payee|supplier|seller|billed by|paid to|from|issued by|employer|payer|bank|store)[ \t]*[:\-][ \t]*(.+?)[ \t]*$")
             .unwrap()
     })
 }
 
+/// A form box label whose value sits on the line below it, as on a W-2
+/// ("c Employer's name, address, and ZIP code"), a 1099 ("PAYER'S name, ..."),
+/// a P60, a T4 or a PAYG payment summary.
+fn vendor_box_re() -> &'static Regex {
+    static RE: OnceLock<Regex> = OnceLock::new();
+    RE.get_or_init(|| {
+        Regex::new(r"(?i)^[ \t]*(?:[a-z][ \t]+)?(?:employer|payer)(?:['’]s)?[ \t]+name\b").unwrap()
+    })
+}
+
+/// Words that belong to a form label, not to a name written in the box.
+fn label_words() -> &'static Regex {
+    static RE: OnceLock<Regex> = OnceLock::new();
+    RE.get_or_init(|| Regex::new(r"(?i)\b(address|zip|postal code|telephone|city or town)\b").unwrap())
+}
+
 fn money_re() -> &'static Regex {
     static RE: OnceLock<Regex> = OnceLock::new();
-    // Dollars as before; baht as ฿1,234.00, 1,234.00 บาท or 1,234 THB.
     RE.get_or_init(|| {
-        Regex::new(concat!(
-            r"\$\s?\d{1,3}(?:,\d{3})*\.\d{2}",
-            r"|฿\s?(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d{2})?",
-            r"|(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d{2})?\s?(?:บาท|THB)",
+        let num = r"(?:\d{1,3}(?:,\d{3})+|\d+)";
+        Regex::new(&format!(
+            r"(?:\b(?:US|CA|AU|C|A))?\$[ \t]?{num}(?:\.\d{{2}})?|£[ \t]?{num}(?:\.\d{{2}})?|\b(?:USD|CAD|AUD|GBP)[ \t]?{num}\.\d{{2}}\b|\b{num}\.\d{{2}}[ \t]?(?:USD|CAD|AUD|GBP)\b"
         ))
         .unwrap()
     })
 }
 
-/// A figure with no currency mark, trusted only on a line labelled as a
-/// Thai total ("รวมเงิน 1,070.00"), which is how most Thai receipts print it.
-fn plain_money_re() -> &'static Regex {
-    static RE: OnceLock<Regex> = OnceLock::new();
-    RE.get_or_init(|| Regex::new(r"(?:\d{1,3}(?:,\d{3})+|\d+)\.\d{2}").unwrap())
-}
-
-fn thai_total_re() -> &'static Regex {
-    static RE: OnceLock<Regex> = OnceLock::new();
-    // Written as fold_thai leaves them: no tone marks.
-    RE.get_or_init(|| Regex::new(r"รวมทังสิน|ยอดรวม|รวมเงิน|ยอดชำระ|ยอดสุทธิ|จำนวนเงิน|เงินได").unwrap())
-}
-
-/// "THB" when the text prices things in baht, or is in Thai with no dollar
-/// sign; else "USD" (the English sample files).
-pub fn currency_of(text: &str) -> &'static str {
-    let baht = text.contains('฿') || text.contains("บาท") || text.contains("THB");
-    let thai = text.chars().any(|c| ('\u{0E01}'..='\u{0E5B}').contains(&c));
-    if baht || (thai && !text.contains('$')) {
-        "THB"
-    } else {
-        "USD"
-    }
-}
-
-/// Thai months, full and short ("ธันวาคม", "ธ.ค."), with a day and a year,
-/// the year usually Buddhist-era ("18 ธันวาคม 2568").
-fn thai_month_re() -> &'static Regex {
-    static RE: OnceLock<Regex> = OnceLock::new();
-    RE.get_or_init(|| {
-        Regex::new(r"(\d{1,2})\s*(มกราคม|กุมภาพันธ์?|มีนาคม|เมษายน|พฤษภาคม|มิถุนายน|กรกฎาคม|สิงหาคม|กันยายน|ตุลาคม|พฤศจิกายน|ธันวาคม|ม\.ค\.|ก\.พ\.|มี\.ค\.|เม\.ย\.|พ\.ค\.|มิ\.ย\.|ก\.ค\.|ส\.ค\.|ก\.ย\.|ต\.ค\.|พ\.ย\.|ธ\.ค\.)\s*(\d{4})").unwrap()
-    })
-}
-
-fn thai_month_number(name: &str) -> Option<u32> {
-    const MONTHS: [(&str, &str); 12] = [
-        ("มกราคม", "ม.ค."),
-        ("กุมภาพันธ์", "ก.พ."),
-        ("มีนาคม", "มี.ค."),
-        ("เมษายน", "เม.ย."),
-        ("พฤษภาคม", "พ.ค."),
-        ("มิถุนายน", "มิ.ย."),
-        ("กรกฎาคม", "ก.ค."),
-        ("สิงหาคม", "ส.ค."),
-        ("กันยายน", "ก.ย."),
-        ("ตุลาคม", "ต.ค."),
-        ("พฤศจิกายน", "พ.ย."),
-        ("ธันวาคม", "ธ.ค."),
-    ];
-    MONTHS
-        .iter()
-        .position(|(full, short)| fold_thai(name) == fold_thai(full) || name == *short)
-        .map(|i| i as u32 + 1)
-}
-
-/// A Buddhist-era year (2568) is the Gregorian year plus 543.
-fn gregorian(year: i32) -> i32 {
-    if year > 2400 { year - 543 } else { year }
-}
+const MONTHS: &str = r"(Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|June?|July?|Aug(?:ust)?|Sep(?:t(?:ember)?)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?)";
 
 fn iso_re() -> &'static Regex {
     static RE: OnceLock<Regex> = OnceLock::new();
@@ -225,25 +227,68 @@ fn slash_re() -> &'static Regex {
     RE.get_or_init(|| Regex::new(r"\b(\d{1,2})/(\d{1,2})/(\d{4})\b").unwrap())
 }
 
-fn month_re() -> &'static Regex {
+/// "November 2, 2025", "Nov 2, 2025", "Nov. 2 2025".
+fn month_day_re() -> &'static Regex {
     static RE: OnceLock<Regex> = OnceLock::new();
     RE.get_or_init(|| {
-        Regex::new(r"(?i)\b(January|February|March|April|May|June|July|August|September|October|November|December)\s+(\d{1,2}),\s+(\d{4})\b")
-            .unwrap()
+        Regex::new(&format!(r"(?i)\b{MONTHS}\.?[ \t]+(\d{{1,2}})(?:st|nd|rd|th)?,?[ \t]+(\d{{4}})\b")).unwrap()
     })
 }
 
+/// "2 November 2025", "02 Nov 2025", "5th April 2025".
+fn day_month_re() -> &'static Regex {
+    static RE: OnceLock<Regex> = OnceLock::new();
+    RE.get_or_init(|| {
+        Regex::new(&format!(r"(?i)\b(\d{{1,2}})(?:st|nd|rd|th)?[ \t]+{MONTHS}\.?,?[ \t]+(\d{{4}})\b")).unwrap()
+    })
+}
+
+/// Drop a store number or trailing punctuation: "Staples #0417" is Staples.
+fn clean_vendor(raw: &str) -> Option<String> {
+    static RE: OnceLock<Regex> = OnceLock::new();
+    let re = RE.get_or_init(|| Regex::new(r"(?i)[ \t]+(?:#|no\.?[ \t]*|store[ \t]+)\d[\w-]*$").unwrap());
+    let name = re.replace(raw.trim(), "");
+    let name = name.trim().trim_end_matches([',', ';', '.']).trim();
+    let first = name.chars().next()?;
+    if !first.is_alphabetic() || name.len() > 120 || name.contains(':') {
+        return None;
+    }
+    Some(name.to_string())
+}
+
 fn vendor_candidates(text: &str) -> Vec<String> {
-    let mut out = Vec::new();
+    let mut found: Vec<(usize, String)> = Vec::new();
     for cap in vendor_re().captures_iter(text) {
-        let name = cap.get(1).map(|m| m.as_str().trim()).unwrap_or("");
-        if name.is_empty() || name.len() > 120 {
+        let m = cap.get(1).unwrap();
+        if let Some(name) = clean_vendor(m.as_str()) {
+            found.push((m.start(), name));
+        }
+    }
+    let mut offset = 0;
+    let mut lines = text.split_inclusive('\n').peekable();
+    while let Some(line) = lines.next() {
+        let start = offset;
+        offset += line.len();
+        if !vendor_box_re().is_match(line) || line.contains(':') {
             continue;
         }
-        if out.iter().any(|e: &String| e.eq_ignore_ascii_case(name)) {
+        // A long label can wrap ("…, country,\nZIP or foreign postal code").
+        let next = lines.clone().take(3).find(|l| !l.trim().is_empty() && !label_words().is_match(l));
+        if let Some(next) = next {
+            if let Some(name) = clean_vendor(next) {
+                if name.chars().any(|c| c.is_alphabetic()) {
+                    found.push((start, name));
+                }
+            }
+        }
+    }
+    found.sort_by_key(|(at, _)| *at);
+    let mut out: Vec<String> = Vec::new();
+    for (_, name) in found {
+        if out.iter().any(|e| e.eq_ignore_ascii_case(&name)) {
             continue;
         }
-        out.push(name.to_string());
+        out.push(name);
         if out.len() == 8 {
             break;
         }
@@ -268,65 +313,63 @@ fn amount_candidates(text: &str) -> Vec<String> {
 
 #[derive(Clone)]
 struct FoundDate {
+    at: usize,
     raw: String,
     date: NaiveDate,
 }
 
-fn date_candidates(text: &str) -> Vec<String> {
-    found_dates(text).into_iter().map(|d| d.raw).collect()
-}
-
-fn found_dates(text: &str) -> Vec<FoundDate> {
-    let mut out = Vec::new();
-    let mut push = |raw: String, date: NaiveDate| {
-        if out.iter().any(|d: &FoundDate| d.raw == raw) {
-            return;
+fn found_dates(text: &str, day_first: bool) -> Vec<FoundDate> {
+    let mut all: Vec<FoundDate> = Vec::new();
+    let mut push = |at: usize, raw: &str, date: Option<NaiveDate>| {
+        if let Some(date) = date {
+            all.push(FoundDate { at, raw: raw.to_string(), date });
         }
-        if out.len() == 8 {
-            return;
-        }
-        out.push(FoundDate { raw, date });
     };
     for cap in iso_re().captures_iter(text) {
-        let raw = cap.get(0).unwrap().as_str().to_string();
-        if let Some(date) = ymd(
-            cap[1].parse().ok(),
-            cap[2].parse().ok(),
-            cap[3].parse().ok(),
-        ) {
-            push(raw, date);
-        }
+        let m = cap.get(0).unwrap();
+        push(m.start(), m.as_str(), ymd(cap[1].parse().ok(), cap[2].parse().ok(), cap[3].parse().ok()));
     }
-    for cap in month_re().captures_iter(text) {
-        let raw = cap.get(0).unwrap().as_str().to_string();
-        let month = month_number(&cap[1]);
-        let day: Option<u32> = cap[2].parse().ok();
-        let year: Option<i32> = cap[3].parse().ok();
-        if let Some(date) = ymd(year, month, day) {
-            push(raw, date);
-        }
+    for cap in month_day_re().captures_iter(text) {
+        let m = cap.get(0).unwrap();
+        push(m.start(), m.as_str(), ymd(cap[3].parse().ok(), month_number(&cap[1]), cap[2].parse().ok()));
     }
-    for cap in thai_month_re().captures_iter(text) {
-        let raw = cap.get(0).unwrap().as_str().to_string();
-        let day: Option<u32> = cap[1].parse().ok();
-        let month = thai_month_number(&cap[2]);
-        let year: Option<i32> = cap[3].parse().ok().map(gregorian);
-        if let Some(date) = ymd(year, month, day) {
-            push(raw, date);
-        }
+    for cap in day_month_re().captures_iter(text) {
+        let m = cap.get(0).unwrap();
+        push(m.start(), m.as_str(), ymd(cap[3].parse().ok(), month_number(&cap[2]), cap[1].parse().ok()));
     }
     for cap in slash_re().captures_iter(text) {
-        let raw = cap.get(0).unwrap().as_str().to_string();
+        let m = cap.get(0).unwrap();
         let first: Option<u32> = cap[1].parse().ok();
         let second: Option<u32> = cap[2].parse().ok();
-        let year: i32 = match cap[3].parse() {
-            Ok(year) => year,
-            Err(_) => continue,
-        };
-        // A Buddhist-era year means a Thai date: day first (18/12/2568).
-        let (month, day, year) = if year > 2400 { (second, first, gregorian(year)) } else { (first, second, year) };
-        if let Some(date) = ymd(Some(year), month, day) {
-            push(raw, date);
+        let year: Option<i32> = cap[3].parse().ok();
+        // Read the document's way first; fall back to the only reading that
+        // makes a date (13/02/2025 can only be day first).
+        let (month, day) = if day_first { (second, first) } else { (first, second) };
+        let date = ymd(year, month, day).or_else(|| ymd(year, day, month));
+        push(m.start(), m.as_str(), date);
+    }
+    all.sort_by_key(|d| d.at);
+    let mut out: Vec<FoundDate> = Vec::new();
+    for d in all {
+        // Two patterns can find overlapping spans; keep the first. The same
+        // date written twice stays twice, so each line keeps its own date.
+        if out.iter().any(|e| d.at >= e.at && d.at < e.at + e.raw.len()) {
+            continue;
+        }
+        out.push(d);
+    }
+    out
+}
+
+/// The first eight distinct spans, in order.
+fn unique(spans: impl Iterator<Item = String>) -> Vec<String> {
+    let mut out: Vec<String> = Vec::new();
+    for span in spans {
+        if !out.contains(&span) {
+            out.push(span);
+        }
+        if out.len() == 8 {
+            break;
         }
     }
     out
@@ -337,40 +380,65 @@ fn ymd(year: Option<i32>, month: Option<u32>, day: Option<u32>) -> Option<NaiveD
 }
 
 fn month_number(name: &str) -> Option<u32> {
-    Some(match name.to_ascii_lowercase().as_str() {
-        "january" => 1,
-        "february" => 2,
-        "march" => 3,
-        "april" => 4,
+    let lower = name.to_ascii_lowercase();
+    let key = lower.get(..3)?;
+    Some(match key {
+        "jan" => 1,
+        "feb" => 2,
+        "mar" => 3,
+        "apr" => 4,
         "may" => 5,
-        "june" => 6,
-        "july" => 7,
-        "august" => 8,
-        "september" => 9,
-        "october" => 10,
-        "november" => 11,
-        "december" => 12,
+        "jun" => 6,
+        "jul" => 7,
+        "aug" => 8,
+        "sep" => 9,
+        "oct" => 10,
+        "nov" => 11,
+        "dec" => 12,
         _ => return None,
     })
 }
 
+/// Labels for the figure a document is about, strongest first. Within a
+/// tier the last labelled line wins, as a total sits below its lines.
+fn amount_labels() -> &'static [Regex] {
+    static RES: OnceLock<Vec<Regex>> = OnceLock::new();
+    RES.get_or_init(|| {
+        [
+            r"(?i)\b(total due|amount due|balance due|grand total|amount payable|total payable|ending balance|closing balance|new balance|total payouts|net payouts)\b",
+            r"(?i)\btotals?\b",
+            r"(?i)\b(wages|gross pay|gross payments|nonemployee compensation|rents|employment income|pay in this employment|amount received|amount paid|deposit amount)\b",
+            r"(?i)\bamount\b",
+        ]
+        .iter()
+        .map(|re| Regex::new(re).unwrap())
+        .collect()
+    })
+}
+
 fn pick_amount(text: &str, candidates: &[String]) -> Option<i64> {
-    let labeled = Regex::new(r"(?i)\b(total due|amount due|grand total|total|gross pay|wages)\b").unwrap();
-    for line in text.lines().rev() {
-        let folded = fold_thai(line);
-        if Regex::new(r"(?i)subtotal|กอนภาษี").unwrap().is_match(&folded) {
-            continue;
-        }
-        let thai = thai_total_re().is_match(&folded);
-        if labeled.is_match(line) || thai {
-            if let Some(raw) = money_re().find(line) {
-                if let Some(cents) = parse_money(raw.as_str()) {
-                    return Some(cents);
-                }
+    static SKIP: OnceLock<Regex> = OnceLock::new();
+    let skip = SKIP.get_or_init(|| Regex::new(r"(?i)sub-?total|total tax|tax total|before tax").unwrap());
+    let lines: Vec<&str> = text.lines().collect();
+    for label in amount_labels() {
+        for (i, line) in lines.iter().enumerate().rev() {
+            if skip.is_match(line) {
+                continue;
             }
-            if thai {
-                if let Some(cents) = plain_money_re().find(line).and_then(|raw| parse_money(raw.as_str())) {
-                    return Some(cents);
+            let Some(hit) = label.find(line) else { continue };
+            // The figure after the label on the same line…
+            if let Some(cents) = money_re().find(&line[hit.end()..]).and_then(|m| parse_money(m.as_str())) {
+                return Some(cents);
+            }
+            // …or, on a form, alone on the line below the box label.
+            if let Some(next) = lines[i + 1..].iter().find(|l| !l.trim().is_empty()) {
+                let trimmed = next.trim_start();
+                if let Some(m) = money_re().find(trimmed) {
+                    if m.start() == 0 {
+                        if let Some(cents) = parse_money(m.as_str()) {
+                            return Some(cents);
+                        }
+                    }
                 }
             }
         }
@@ -378,18 +446,36 @@ fn pick_amount(text: &str, candidates: &[String]) -> Option<i64> {
     parse_money(candidates.last()?)
 }
 
-fn pick_date(text: &str, _candidates: &[String]) -> Option<NaiveDate> {
-    let found = found_dates(text);
+fn pick_date(text: &str, found: &[FoundDate]) -> Option<NaiveDate> {
+    static DATE_WORD: OnceLock<Regex> = OnceLock::new();
+    static NOT_DOC_DATE: OnceLock<Regex> = OnceLock::new();
+    let date_word = DATE_WORD.get_or_init(|| Regex::new(r"(?i)\b(date|dated)\b").unwrap());
+    let not_doc_date = NOT_DOC_DATE.get_or_init(|| Regex::new(r"(?i)\b(due|birth)\b").unwrap());
     if found.is_empty() {
         return None;
     }
-    let date_word = Regex::new(r"(?i)\bdate\b|วันที").unwrap();
-    for line in text.lines() {
-        if !date_word.is_match(line) {
+    let lines: Vec<(usize, &str)> = text
+        .split_inclusive('\n')
+        .scan(0, |offset, line| {
+            let start = *offset;
+            *offset += line.len();
+            Some((start, line))
+        })
+        .collect();
+    let in_line = |start: usize, line: &str| found.iter().find(|d| d.at >= start && d.at < start + line.len());
+    for (i, &(start, line)) in lines.iter().enumerate() {
+        if !date_word.is_match(line) || not_doc_date.is_match(line) {
             continue;
         }
-        if let Some(hit) = found.iter().find(|d| line.contains(d.raw.as_str())) {
+        if let Some(hit) = in_line(start, line) {
             return Some(hit.date);
+        }
+        // On a form the date sits alone in the box under its label.
+        if let Some(&(next_start, next)) = lines[i + 1..].iter().find(|(_, l)| !l.trim().is_empty()) {
+            let lead = next.len() - next.trim_start().len();
+            if let Some(hit) = in_line(next_start, next).filter(|d| d.at == next_start + lead) {
+                return Some(hit.date);
+            }
         }
     }
     Some(found[0].date)
@@ -398,6 +484,10 @@ fn pick_date(text: &str, _candidates: &[String]) -> Option<NaiveDate> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn d(y: i32, m: u32, day: u32) -> Option<NaiveDate> {
+        NaiveDate::from_ymd_opt(y, m, day)
+    }
 
     const STAPLES: &str = "\
 STAPLES
@@ -419,14 +509,52 @@ Paid by Visa ending 4242
     }
 
     #[test]
+    fn money_in_every_currency_we_serve() {
+        for (text, cents) in [
+            ("Total: $86.40", 8_640),
+            ("Total US$1,200.00", 120_000),
+            ("Total C$212.40", 21_240),
+            ("Amount due CA$3,412.50", 341_250),
+            ("Total A$189.00", 18_900),
+            ("Total AU$ 45.00", 4_500),
+            ("Amount due £1,284.60", 128_460),
+            ("Amount due 1,284.60 GBP", 128_460),
+            ("Amount due GBP 1,284.60", 128_460),
+            ("Total 980.00 CAD", 98_000),
+            ("Total AUD 72.10", 7_210),
+            ("Total USD 59.99", 5_999),
+        ] {
+            assert_eq!(analyze("x.pdf", text).fields.amount_cents, Some(cents), "{text}");
+        }
+        // A bare figure with no currency is not money.
+        assert_eq!(analyze("x.pdf", "Invoice 1044.00").fields.amount_cents, None);
+        assert_eq!(analyze("x.pdf", "Tax year 2025").fields.amount_cents, None);
+    }
+
+    #[test]
+    fn currency_is_named_only_by_an_explicit_mark() {
+        assert_eq!(currency_of("Total £46.80"), Some("GBP"));
+        assert_eq!(currency_of("Amount due 1,284.60 GBP"), Some("GBP"));
+        assert_eq!(currency_of("Total A$189.00"), Some("AUD"));
+        assert_eq!(currency_of("All amounts in AUD"), Some("AUD"));
+        assert_eq!(currency_of("Total C$212.40"), Some("CAD"));
+        assert_eq!(currency_of("Amount due CA$3,412.50"), Some("CAD"));
+        assert_eq!(currency_of("Total US$59.99"), Some("USD"));
+        assert_eq!(currency_of("Total 59.99 USD"), Some("USD"));
+        assert_eq!(currency_of(STAPLES), None, "a bare $ is ambiguous");
+        assert_eq!(currency_of("no money here"), None);
+        assert_eq!(currency_for_country("UK"), Some("GBP"));
+        assert_eq!(currency_for_country("ca"), Some("CAD"));
+        assert_eq!(currency_for_country("AU"), Some("AUD"));
+        assert_eq!(currency_for_country("US"), Some("USD"));
+    }
+
+    #[test]
     fn staples_fields_prefer_total_and_labeled_vendor() {
         let doc = analyze("staples-store-slip.pdf", STAPLES);
         assert_eq!(doc.fields.vendor.as_deref(), Some("Staples"));
         assert_eq!(doc.fields.amount_cents, Some(8_640));
-        assert_eq!(
-            doc.fields.doc_date,
-            Some(NaiveDate::from_ymd_opt(2025, 11, 2).unwrap())
-        );
+        assert_eq!(doc.fields.doc_date, d(2025, 11, 2));
         assert!(doc.fields.amount_candidates.iter().any(|a| a.contains("80.00")));
         assert!(doc.fields.amount_candidates.iter().any(|a| a.contains("86.40")));
     }
@@ -436,76 +564,98 @@ Paid by Visa ending 4242
         let text = "Invoice 1044\nAmount due: $1,800.00\nIssued 2025-01-02\nDate: 2025-10-14\n";
         let doc = analyze("issued-invoice-1044.pdf", text);
         assert_eq!(doc.fields.amount_cents, Some(180_000));
-        let w2 = analyze(
-            "form-w2-2025.pdf",
-            "Wages: $57,600.00\nFederal income tax withheld: $6,200.00\n",
-        );
+        assert_eq!(doc.fields.doc_date, d(2025, 10, 14));
+        let w2 = analyze("form-w2-2025.pdf", "Wages: $57,600.00\nFederal income tax withheld: $6,200.00\n");
         assert_eq!(w2.fields.amount_cents, Some(5_760_000));
-        assert_eq!(
-            doc.fields.doc_date,
-            Some(NaiveDate::from_ymd_opt(2025, 10, 14).unwrap())
-        );
-    }
-
-    const THAI_RECEIPT: &str = "\
-ร้านกาแฟบ้านสวน
-ใบเสร็จรับเงิน/ใบกำกับภาษีอย่างย่อ
-ผู้ขาย: ร้านกาแฟบ้านสวน
-วันที่ 18 ธันวาคม 2568
-ลาเต้เย็น 2 แก้ว
-รวมเงิน 1,000.00
-ภาษีมูลค่าเพิ่ม 7% 70.00
-รวมทั้งสิ้น 1,070.00 บาท
-";
-
-    #[test]
-    fn thai_receipt_reads_vendor_baht_total_and_buddhist_year() {
-        let doc = analyze("slip.jpg", THAI_RECEIPT);
-        assert_eq!(doc.fields.vendor.as_deref(), Some("ร้านกาแฟบ้านสวน"));
-        assert_eq!(doc.fields.amount_cents, Some(107_000));
-        assert_eq!(
-            doc.fields.doc_date,
-            Some(NaiveDate::from_ymd_opt(2025, 12, 18).unwrap())
-        );
-        assert_eq!(currency_of(THAI_RECEIPT), "THB");
-        assert_eq!(currency_of(STAPLES), "USD");
     }
 
     #[test]
-    fn baht_written_every_common_way() {
-        for (text, cents) in [
-            ("ยอดชำระ ฿2,500", 250_000),
-            ("รวม 12,345.50 บาท", 1_234_550),
-            ("Total 980 THB", 98_000),
-            ("รวมทั้งสิ้น ๑,๐๗๐.๐๐ บาท", 107_000),
-            ("ยอดสุทธิ 4,280.00", 428_000),
+    fn us_dates_in_every_common_spelling() {
+        for (text, want) in [
+            ("Date: November 2, 2025", d(2025, 11, 2)),
+            ("Date: Nov 2, 2025", d(2025, 11, 2)),
+            ("Date: Nov. 2 2025", d(2025, 11, 2)),
+            ("Date: 2 November 2025", d(2025, 11, 2)),
+            ("Date: 02 Nov 2025", d(2025, 11, 2)),
+            ("Date: 12/18/2025", d(2025, 12, 18)),
+            ("Date: 11/02/2025", d(2025, 11, 2)),
+            ("Date: 2025-11-02", d(2025, 11, 2)),
         ] {
-            assert_eq!(analyze("x.pdf", text).fields.amount_cents, Some(cents), "{text}");
+            assert_eq!(analyze("x.pdf", text).fields.doc_date, want, "{text}");
+            assert_eq!(analyze_in("x.pdf", text, Some("US")).fields.doc_date, want, "{text}");
         }
-        // A bare figure is not money unless a Thai total labels it.
-        assert_eq!(analyze("x.pdf", "เลขที่ 1044.00").fields.amount_cents, None);
     }
 
     #[test]
-    fn thai_dates_short_months_and_slashes() {
-        for (text, ymd) in [
-            ("วันที่ 5 ม.ค. 2569", (2026, 1, 5)),
-            ("วันที่: 18/12/2568", (2025, 12, 18)),
-            ("Date: 12/18/2025", (2025, 12, 18)),
-            ("วันที่ 30 กันยายน 2025", (2025, 9, 30)),
-        ] {
-            let (y, m, d) = ymd;
-            assert_eq!(
-                analyze("x.pdf", text).fields.doc_date,
-                Some(NaiveDate::from_ymd_opt(y, m, d).unwrap()),
-                "{text}"
-            );
+    fn uk_and_au_dates_read_day_first() {
+        let text = "Receipt\nDate: 05/03/2025\nTotal 46.80\n";
+        assert_eq!(analyze_in("r.pdf", text, Some("UK")).fields.doc_date, d(2025, 3, 5));
+        assert_eq!(analyze_in("r.pdf", text, Some("AU")).fields.doc_date, d(2025, 3, 5));
+        assert_eq!(analyze_in("r.pdf", text, Some("US")).fields.doc_date, d(2025, 5, 3));
+        assert_eq!(analyze_in("r.pdf", text, Some("CA")).fields.doc_date, d(2025, 5, 3));
+        assert_eq!(analyze("r.pdf", text).fields.doc_date, d(2025, 5, 3));
+        // With no country, the text's own marks decide.
+        for marked in ["Total £46.80", "Total A$46.80", "ABN 51 824 113 902", "Sort code 60-14-22", "VAT reg no. GB 318", "HMRC", "BSB 064-218"] {
+            let doc = analyze("r.pdf", &format!("Date: 05/03/2025\n{marked}\n"));
+            assert_eq!(doc.fields.doc_date, d(2025, 3, 5), "{marked}");
+            assert!(doc.day_first);
         }
+        // A date that only works day first makes the whole document day first.
+        let doc = analyze("s.pdf", "Date: 04/03/2025\nCard payment 18/03/2025\n");
+        assert_eq!(doc.fields.doc_date, d(2025, 3, 4));
+        // A US date that only works month first still reads in a UK file.
+        assert_eq!(analyze_in("x.pdf", "Date: 12/25/2025", Some("UK")).fields.doc_date, d(2025, 12, 25));
+        assert_eq!(parse_known_date("31/03/2025"), d(2025, 3, 31));
+        assert_eq!(parse_date_in("05/03/2025", true), d(2025, 3, 5));
+        assert_eq!(parse_known_date("5 April 2025"), d(2025, 4, 5));
+    }
+
+    #[test]
+    fn a_form_date_sits_under_its_label() {
+        let text = "Period of payment\n01/07/2024 to 30/06/2025\nSignature of authorised person\nDate\n14/07/2025\n";
+        assert_eq!(analyze_in("payg.pdf", text, Some("AU")).fields.doc_date, d(2025, 7, 14));
+    }
+
+    #[test]
+    fn a_due_date_is_not_the_document_date() {
+        let text = "VAT invoice\nDue date: 13/04/2025\nInvoice date: 14/03/2025\n";
+        assert_eq!(analyze_in("i.pdf", text, Some("UK")).fields.doc_date, d(2025, 3, 14));
+    }
+
+    #[test]
+    fn vendor_labels_and_form_boxes() {
+        let from = analyze("i.pdf", "VAT invoice\nFrom: Mill Lane Flour Co.\nBill to: Bramble & Rye Bakery Ltd\n");
+        assert_eq!(from.fields.vendor.as_deref(), Some("Mill Lane Flour Co"));
+        let store = analyze("r.pdf", "STAPLES\nStore: Staples #0417\nTotal $86.40\n");
+        assert_eq!(store.fields.vendor.as_deref(), Some("Staples"));
+        let w2 = analyze(
+            "w2.pdf",
+            "b Employer identification number (EIN)\n74-3318206\nc Employer's name, address, and ZIP code\nLakeview Creative Agency\n1180 Lakeview Dr\n",
+        );
+        assert_eq!(w2.fields.vendor.as_deref(), Some("Lakeview Creative Agency"));
+        let payer = analyze("1099.pdf", "PAYER'S name, street address, city or town\nBrightline Media Inc.\n");
+        assert_eq!(payer.fields.vendor.as_deref(), Some("Brightline Media Inc"));
+        let billed = analyze("a.pdf", "Billed by: Adobe Inc.\nBank: ignored later\n");
+        assert_eq!(billed.fields.vendor.as_deref(), Some("Adobe Inc"));
+        // A label followed by a date is not a vendor.
+        assert_eq!(analyze("s.pdf", "From: 01/07/2024\nTo: 30/06/2025\n").fields.vendor, None);
+    }
+
+    #[test]
+    fn form_box_values_sit_under_their_labels() {
+        let w2 = "1 Wages, tips, other compensation\n$18,400.00\n2 Federal income tax withheld\n$1,104.00\n";
+        assert_eq!(analyze("w2.pdf", w2).fields.amount_cents, Some(1_840_000));
+        let payg = "TOTAL TAX WITHHELD $18,912.00\nGross payments\n$86,400.00\n";
+        assert_eq!(analyze("payg.pdf", payg).fields.amount_cents, Some(8_640_000));
+        let stmt = "Total deposits $9,100.00\nEnding balance $8,214.37\nTotal withdrawals $10,765.75\n";
+        assert_eq!(analyze("s.pdf", stmt).fields.amount_cents, Some(821_437));
     }
 
     #[test]
     fn stored_vendor_fills_a_gap_left_by_the_text() {
-        let doc = from_stored("scan-photo-12.png", "", Some("Bluebottle Coffee"));
-        assert_eq!(doc.fields.vendor.as_deref(), Some("Bluebottle Coffee"));
+        let doc = from_stored("IMG_4471.jpg", "", Some("Cedar Street Coffee"));
+        assert_eq!(doc.fields.vendor.as_deref(), Some("Cedar Street Coffee"));
+        let uk = from_stored_in("r.jpg", "Date: 05/03/2025", None, Some("UK"));
+        assert_eq!(uk.fields.doc_date, d(2025, 3, 5));
     }
 }

@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<style>
+  * { box-sizing: border-box; margin: 0; }
+  html, body { width: 1200px; height: 630px; }
+  body { background: #F7F7F4; font-family: Inter, sans-serif; color: #0B1F33; display: grid; grid-template-columns: 600px 1fr; gap: 40px; padding: 64px 64px 56px 72px; position: relative; overflow: hidden; }
+  .bar { position: absolute; left: 0; top: 0; bottom: 0; width: 12px; background: #0F766E; }
+  .left { display: flex; flex-direction: column; }
+  .logo { height: 60px; width: auto; align-self: flex-start; }
+  h1 { margin-top: 56px; font-size: 66px; line-height: 1.04; font-weight: 700; letter-spacing: -0.03em; }
+  p.sub { margin-top: 26px; font-size: 25px; line-height: 1.4; color: #4B5B6B; }
+  .foot { margin-top: auto; font-size: 19px; font-weight: 600; color: #0F766E; }
+  .card { align-self: center; background: #fff; border: 1px solid #E2E5E9; border-radius: 18px; box-shadow: 0 24px 50px -20px rgba(11,31,51,.3); overflow: hidden; }
+  .head { padding: 18px 22px; border-bottom: 1px solid #E2E5E9; display: flex; justify-content: space-between; align-items: center; }
+  .head b { font-size: 18px; } .head span { font-size: 14px; color: #4B5B6B; display: block; margin-top: 2px; }
+  .row { padding: 15px 22px; border-bottom: 1px solid #E2E5E9; }
+  .row:last-child { border-bottom: 0; background: rgba(185,28,28,.04); }
+  .top { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+  .fn { font-family: "JetBrains Mono", monospace; font-size: 15px; font-weight: 600; }
+  .why { margin-top: 6px; font-size: 14px; color: #4B5B6B; display: flex; align-items: center; gap: 8px; }
+  .folder { display: inline-flex; align-items: center; gap: 5px; padding: 2px 9px; border-radius: 99px; background: #FCF3DF; border: 1px solid #F2B544; color: #0B1F33; font-weight: 600; font-size: 13px; }
+  .badge { font-size: 13px; font-weight: 700; padding: 3px 10px; border-radius: 99px; font-variant-numeric: tabular-nums; }
+  .sure { color: #15803D; background: rgba(21,128,61,.1); } .check { color: #B91C1C; background: rgba(185,28,28,.1); }
+</style>
+</head>
+<body>
+  <div class="bar"></div>
+  <div class="left">
+    <img class="logo" src="../img/wordmark.svg" alt="">
+    <h1>Drop the pile. Get client-ready folders.</h1>
+    <p class="sub">Your rules and AI file every document into standard folders, and you see why each one went where.</p>
+    <p class="foot">For tax preparers · US · UK · Canada · Australia</p>
+  </div>
+  <div class="card">
+    <div class="head"><div><b>Ortiz Design Studio LLC</b><span>Tax year 2025 · 13 files sorted</span></div><span class="badge check">4 to check</span></div>
+    <div class="row"><div class="top"><span class="fn">W2_2025_Maya_Ortiz.pdf</span><span class="badge sure">Sure 100%</span></div><div class="why"><span class="folder">Tax Forms</span>Your rule “Tax forms by filename”</div></div>
+    <div class="row"><div class="top"><span class="fn">Staples receipt.pdf</span><span class="badge sure">Sure 100%</span></div><div class="why"><span class="folder">Expenses</span>Your rule beat the AI</div></div>
+    <div class="row"><div class="top"><span class="fn">bank_stmt_dec2025.pdf</span><span class="badge sure">Sure 94%</span></div><div class="why"><span class="folder">Bank Statements</span>Statement, Dec 1–31</div></div>
+    <div class="row"><div class="top"><span class="fn">IMG_4471.jpg</span><span class="badge check">Check 58%</span></div><div class="why"><span class="folder">Receipts</span>Photo, faint total</div></div>
+  </div>
+</body>
+</html>

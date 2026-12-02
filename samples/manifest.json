@@ -1,62 +1,86 @@
 {
   "clients": [
     {
-      "code": "studio",
-      "name": "Paypers Studio",
-      "preparer": "Ploy",
-      "taxYear": 2025
+      "code": "ortiz",
+      "name": "Ortiz Design Studio LLC",
+      "preparer": "Dana",
+      "taxYear": 2025,
+      "country": "US"
     },
     {
-      "code": "harbor",
-      "name": "Harbor Bakehouse",
-      "preparer": "Nok",
-      "taxYear": 2025
+      "code": "bramble",
+      "name": "Bramble & Rye Bakery Ltd",
+      "preparer": "Priya",
+      "taxYear": 2025,
+      "country": "UK"
     },
     {
-      "code": "lumen",
-      "name": "Lumen Clinic",
-      "preparer": "Ploy",
-      "taxYear": 2025
+      "code": "northpine",
+      "name": "North Pine Plumbing Inc.",
+      "preparer": "Tom",
+      "taxYear": 2025,
+      "country": "CA"
     },
     {
-      "code": "baansuan",
-      "name": "ร้านกาแฟบ้านสวน",
-      "preparer": "Nok",
-      "taxYear": 2025
+      "code": "saltwater",
+      "name": "Saltwater Physio Pty Ltd",
+      "preparer": "Priya",
+      "taxYear": 2025,
+      "country": "AU"
     }
   ],
   "library": [
     {
-      "client": "harbor",
-      "file": "library/harbor/harbor-sales-summary.pdf"
+      "client": "bramble",
+      "file": "library/bramble/P60_2024-25_Eleanor_Hughes.pdf"
     },
     {
-      "client": "harbor",
-      "file": "library/harbor/harbor-sysco-invoice.pdf"
+      "client": "bramble",
+      "file": "library/bramble/avon_mutual_statement_mar2025.pdf"
     },
     {
-      "client": "harbor",
-      "file": "library/harbor/harbor-pay-stub.pdf"
+      "client": "bramble",
+      "file": "library/bramble/mill_lane_flour_invoice_MLF-20871.pdf"
     },
     {
-      "client": "harbor",
-      "file": "library/harbor/harbor-bank-nov.pdf"
+      "client": "bramble",
+      "file": "library/bramble/payroll_summary_mar2025.pdf"
     },
     {
-      "client": "lumen",
-      "file": "library/lumen/lumen-1099-nec.pdf"
+      "client": "bramble",
+      "file": "library/bramble/harbourside_packaging_receipt.pdf"
     },
     {
-      "client": "lumen",
-      "file": "library/lumen/lumen-supplies-receipt.pdf"
+      "client": "northpine",
+      "file": "library/northpine/T4_2025_Jordan_Reid.pdf"
     },
     {
-      "client": "lumen",
-      "file": "library/lumen/lumen-expense-report.pdf"
+      "client": "northpine",
+      "file": "library/northpine/prairie_cu_statement_dec2025.pdf"
     },
     {
-      "client": "lumen",
-      "file": "library/lumen/lumen-card-statement.pdf"
+      "client": "northpine",
+      "file": "library/northpine/invoice_NP-2291_Glenmore.pdf"
+    },
+    {
+      "client": "northpine",
+      "file": "library/northpine/bow_river_supply_receipt.pdf"
+    },
+    {
+      "client": "saltwater",
+      "file": "library/saltwater/PAYG_summary_2024-25_Lena_Marsh.pdf"
+    },
+    {
+      "client": "saltwater",
+      "file": "library/saltwater/coral_coast_statement_jun2025.pdf"
+    },
+    {
+      "client": "saltwater",
+      "file": "library/saltwater/invoice_SP-0412_Bayside_Health.pdf"
+    },
+    {
+      "client": "saltwater",
+      "file": "library/saltwater/reef_medical_receipt.pdf"
     }
   ],
   "rules": [
@@ -70,16 +94,16 @@
       "savedSearch": true
     },
     {
-      "name": "Tax form filenames",
+      "name": "Tax forms by filename",
       "field": "filename",
       "operator": "matches",
-      "pattern": "(?i)(^|[^a-z0-9])(w-?2|1099|1040)([^a-z0-9]|$)",
+      "pattern": "(?i)(^|[^a-z0-9])(w-?2|1099(-nec|-misc)?|1040|p60|p45|p11d|t4a?|t5|payg)([^a-z0-9]|$)",
       "folder": "tax_forms",
       "priority": 250,
       "savedSearch": true
     },
     {
-      "name": "Payroll register text",
+      "name": "Payroll registers",
       "field": "text",
       "operator": "contains",
       "pattern": "payroll register",
@@ -90,12 +114,8 @@
   ],
   "piles": [
     {
-      "client": "studio",
+      "client": "ortiz",
       "dir": "inbox"
-    },
-    {
-      "client": "baansuan",
-      "dir": "piles/baansuan"
     }
   ]
 }

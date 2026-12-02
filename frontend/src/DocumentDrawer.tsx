@@ -5,10 +5,12 @@ import { Heading } from '@astryxdesign/core/Heading';
 import { HStack, VStack } from '@astryxdesign/core/Layout';
 import { Selector } from '@astryxdesign/core/Selector';
 import { Text } from '@astryxdesign/core/Text';
+import { Kbd } from '@astryxdesign/core/Kbd';
 import { Token } from '@astryxdesign/core/Token';
 import { useEffect, useState, type ReactNode } from 'react';
-import { INBOX, fileUrl, formatMoney, textUrl, type DocumentRow, type Folder } from './api';
-import { formatDate, howChosen, isWaiting, percent, reason, sureness } from './labels';
+import { INBOX, fileUrl, formatMoney, textUrl, type Country, type DocumentRow, type Folder } from './api';
+import { Confidence } from './Confidence';
+import { formatDate, howChosen, isWaiting, percent, reason, sortedBy } from './labels';
 
 /** "Always file this vendor here?" offered after a hand move. */
 export interface RuleOffer {
@@ -35,9 +37,10 @@ interface Props {
   /** Take back the rule just made from this offer. */
   onUndoRule: () => void;
   onDismissOffer: () => void;
-  /** Move a hand-moved file back to where Faem had filed it. */
+  /** Move a hand-moved file back to where Clerkbox had filed it. */
   onPutBack: (doc: DocumentRow) => void;
   clientName: string;
+  country: Country;
   aiOn: boolean | null;
   /** Go to the next flagged file; set while a walkthrough has more to show. */
   onNext: (() => void) | null;
@@ -74,7 +77,40 @@ function Body(props: Props & { doc: DocumentRow }) {
   /** Receipts or Expenses is the firm's habit, so both answers get equal weight. */
   const receipt = doc.needsReview && doc.folderSlug === 'receipts';
   const money = formatMoney(doc.amountCents, doc.currency);
-  const date = formatDate(doc.docDate);
+  const date = formatDate(doc.docDate, props.country);
+  const flagged = doc.needsReview && !waiting;
+
+  // Triage from the keyboard while a file is flagged: E or Enter keeps it,
+  // 1-8 moves it to that folder, S skips it, N goes to the next one.
+  useEffect(() => {
+    if (!flagged) return;
+    function onKey(event: KeyboardEvent) {
+      if (event.ctrlKey || event.metaKey || event.altKey || event.defaultPrevented) return;
+      const target = event.target as HTMLElement | null;
+      if (target?.closest('input, textarea, select, [contenteditable="true"], [role="listbox"], [role="menu"]')) return;
+      // Enter on a focused button or link presses that control instead.
+      if (event.key === 'Enter' && target?.closest('button, a')) return;
+      const key = event.key.toLowerCase();
+      if (key === 'e' || key === 'enter') {
+        event.preventDefault();
+        onConfirm(doc);
+      } else if (key === 's' && props.onSkip) {
+        event.preventDefault();
+        props.onSkip();
+      } else if (key === 'n' && onNext) {
+        event.preventDefault();
+        onNext();
+      } else if (/^[1-8]$/.test(key)) {
+        const target = folders[Number(key) - 1];
+        if (!target) return;
+        event.preventDefault();
+        if (target.slug === doc.folderSlug) onConfirm(doc);
+        else onMove(doc, target.slug);
+      }
+    }
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [flagged, doc, folders, onConfirm, onMove, onNext, props]);
   const guesses = Object.entries(doc.probabilities ?? {})
     .sort((a, b) => b[1] - a[1])
     .slice(0, 3);
@@ -132,6 +168,15 @@ function Body(props: Props & { doc: DocumentRow }) {
             )}
             {props.onSkip && <Button label="Skip for now" variant="ghost" onClick={props.onSkip} />}
           </HStack>
+          <Text type="supporting" color="secondary" display="block" className="hidden md:block">
+            Keyboard: <Kbd keys="E" /> keep · <Kbd keys="1" />–<Kbd keys="8" /> move to a folder (in list order)
+            {props.onSkip ? (
+              <>
+                {' '}
+                · <Kbd keys="S" /> skip
+              </>
+            ) : null}
+          </Text>
         </VStack>
       )}
 
@@ -157,7 +202,7 @@ function Body(props: Props & { doc: DocumentRow }) {
         {doc.previous && doc.previous.folderSlug !== doc.folderSlug && (
           <HStack gap={3} wrap="wrap" vAlign="center" className="justify-between rounded-lg border border-border px-3 py-2">
             <Text type="supporting" color="secondary">
-              Faem had filed it in {folderName(doc.previous.folderSlug)}, {howChosen(doc.previous.classifier)}.
+              Clerkbox had filed it in {folderName(doc.previous.folderSlug)}, {howChosen(doc.previous.classifier)}.
             </Text>
             <Button label={`Put it back in ${folderName(doc.previous.folderSlug)}`} size="sm" variant="ghost" onClick={() => props.onPutBack(doc)} />
           </HStack>
@@ -181,7 +226,7 @@ function Body(props: Props & { doc: DocumentRow }) {
                   Always file {offer.vendor} in {folderName(offer.folderSlug)}?
                 </Text>
                 <Text color="secondary" display="block">
-                  Faem will file new {offer.vendor} documents there by itself{aiOn ? ', before the AI looks' : ''}. Pick “every client” only if
+                  Clerkbox will file new {offer.vendor} documents there by itself{aiOn ? ', before the AI looks' : ''}. Pick “every client” only if
                   your firm files {offer.vendor} this way for everyone. You can change it later under Rules.
                 </Text>
               </VStack>
@@ -208,11 +253,11 @@ function Body(props: Props & { doc: DocumentRow }) {
         </Fact>
         <Fact term="Date">{date ?? 'Not found'}</Fact>
         <Fact term="Confidence">
-          {waiting
-            ? 'Not sorted yet'
-            : doc.classifier === 'manual'
-              ? 'Set by you'
-              : `${sureness(doc.confidence)}, ${percent(doc.confidence)}${doc.needsReview && doc.confidence >= 0.72 ? ' (asked anyway, see above)' : ''}`}
+          <Confidence doc={doc} />
+        </Fact>
+        <Fact term="Filed by">
+          {sortedBy(doc)}
+          {doc.ruleName ? `: ${doc.ruleName}` : ''}
         </Fact>
       </dl>
 
@@ -271,7 +316,7 @@ function Preview({ doc }: { doc: DocumentRow }) {
   return <ReadText doc={doc} frame={frame} />;
 }
 
-/** For a file the browser cannot show (a spreadsheet): the words Faem read from it. */
+/** For a file the browser cannot show (a spreadsheet): the words Clerkbox read from it. */
 function ReadText({ doc, frame }: { doc: DocumentRow; frame: string }) {
   const [text, setText] = useState<string | null>(null);
   useEffect(() => {
@@ -292,7 +337,7 @@ function ReadText({ doc, frame }: { doc: DocumentRow; frame: string }) {
     return (
       <VStack gap={1}>
         <Text type="supporting" color="secondary">
-          What Faem read from this file (the browser cannot show it):
+          What Clerkbox read from this file (the browser cannot show it):
         </Text>
         <Text as="p" display="block" className={`${frame} max-h-80 overflow-auto whitespace-pre-wrap p-4 font-mono text-sm`}>
           {text}
@@ -304,7 +349,7 @@ function ReadText({ doc, frame }: { doc: DocumentRow; frame: string }) {
     <Text as="p" color="secondary" display="block" className={`${frame} p-4`}>
       {text == null
         ? 'Loading…'
-        : 'The browser cannot show this kind of file and Faem found no words in it. Open the original to look before you decide.'}
+        : 'The browser cannot show this kind of file and Clerkbox found no words in it. Open the original to look before you decide.'}
     </Text>
   );
 }

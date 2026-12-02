@@ -1,14 +1,15 @@
 import { Button } from '@astryxdesign/core/Button';
 import { Icon } from '@astryxdesign/core/Icon';
-import { EmptyState } from '@astryxdesign/core/EmptyState';
 import { Heading } from '@astryxdesign/core/Heading';
 import { HStack, VStack } from '@astryxdesign/core/Layout';
 import { ProgressBar } from '@astryxdesign/core/ProgressBar';
 import { Text } from '@astryxdesign/core/Text';
+import type { ReactNode } from 'react';
 import type { DocumentRow, Folder } from './api';
 import { formatMoney } from './api';
 import { FolderGrid } from './FolderGrid';
-import { fileKind, plural } from './labels';
+import { Confidence } from './Confidence';
+import { fileKind, plural, sortedBy } from './labels';
 
 export interface SortRun {
   total: number;
@@ -62,7 +63,7 @@ export function Inbox(props: Props) {
           <Heading level={2}>Inbox</Heading>
           <Text color="secondary" display="block">
             {sorting
-              ? `Sorting ${props.clientName}'s files. Your rules go first, then ${aiOn ? 'the AI reads each file' : 'Faem reads the words in each file'}.`
+              ? `Sorting ${props.clientName}'s files. Your rules go first, then ${aiOn ? 'the AI reads each file' : 'Clerkbox reads the words in each file'}.`
               : waiting.length > 0
                 ? `${plural(waiting.length, 'file')} waiting. Nothing is filed until you sort.`
                 : 'New files wait here until you sort them.'}
@@ -83,19 +84,44 @@ export function Inbox(props: Props) {
       </HStack>
 
       {run && sorting && (
-        <ProgressBar
-          label={`Filed ${run.filed.length} of ${run.total}`}
-          value={run.filed.length}
-          max={Math.max(run.total, 1)}
-          hasValueLabel
-          formatValueLabel={(value, max) => `${value} of ${max}`}
-        />
+        <VStack gap={2} className="rounded-xl border border-border bg-surface p-4">
+          <ProgressBar
+            label={`Filed ${run.filed.length} of ${run.total}`}
+            value={run.filed.length}
+            max={Math.max(run.total, 1)}
+            hasValueLabel
+            formatValueLabel={(value, max) => `${value} of ${max}`}
+          />
+          <VStack as="ol" gap={1} aria-live="polite" aria-label="Just filed">
+            {run.filed.slice(0, 3).map((doc, index) => (
+              <HStack
+                as="li"
+                key={doc.id}
+                gap={2}
+                wrap="wrap"
+                vAlign="center"
+                className={index === 0 ? 'motion-safe:animate-row-in' : 'opacity-70'}
+              >
+                <Text weight="medium" maxLines={1} className="min-w-0 max-w-64">
+                  {doc.filename}
+                </Text>
+                <Text color="secondary" aria-hidden="true">→</Text>
+                <Text weight="semibold">{props.folderName(doc.folderSlug)}</Text>
+                <Text type="supporting" color="secondary">
+                  {doc.classifier === 'rule' ? `rule: ${doc.ruleName ?? ''}` : `by ${sortedBy(doc).toLowerCase()}`}
+                </Text>
+                <Confidence doc={doc} />
+              </HStack>
+            ))}
+          </VStack>
+        </VStack>
       )}
 
       {waiting.length > 0 && <Pile docs={waiting} leaving={run?.leaving ?? []} onOpen={props.onOpen} />}
 
       {waiting.length === 0 && finished && (
         <SortSummary
+          byRule={run.filed.filter((doc) => doc.classifier === 'rule').length}
           count={run.filed.length}
           review={review}
           onReview={props.onReview}
@@ -105,18 +131,11 @@ export function Inbox(props: Props) {
       )}
 
       {waiting.length === 0 && !run && props.filedCount === 0 && (
-        <EmptyState
-          title="The inbox is empty"
-          description="Drop PDFs, photos, or spreadsheets anywhere on this page, or add them from your computer. They wait here until you sort them."
-          actions={
-            <HStack gap={2} wrap="wrap" className="justify-center">
-              <Button label="Add files" icon={<Icon icon="upload" />} variant="primary" onClick={props.onAdd} />
-              {props.hasSamplePile && (
-                <Button label="Reset the demo pile" variant="ghost" onClick={props.onRestorePile} isDisabled={props.busy} />
-              )}
-            </HStack>
-          }
-        />
+        <DropZone onAdd={props.onAdd} busy={props.busy} clientName={props.clientName}>
+          {props.hasSamplePile && (
+            <Button label="Load the demo pile" variant="ghost" onClick={props.onRestorePile} isDisabled={props.busy} />
+          )}
+        </DropZone>
       )}
 
       {waiting.length === 0 && !run && props.filedCount > 0 && (
@@ -202,13 +221,41 @@ function Lines() {
   );
 }
 
+/**
+ * The first screen for a client with nothing yet: one big target for the
+ * pile, which is also a button for people who do not drag.
+ */
+function DropZone({ onAdd, busy, clientName, children }: { onAdd: () => void; busy: boolean; clientName: string; children?: ReactNode }) {
+  return (
+    <VStack gap={4} hAlign="center" className="rounded-2xl border-2 border-dashed border-border bg-surface px-6 py-12 text-center">
+      <img src="/mark.svg" alt="" width={56} height={56} className="size-14" />
+      <VStack gap={1} hAlign="center" className="max-w-prose">
+        <Heading level={2}>Drop {clientName}'s pile here</Heading>
+        <Text color="secondary" display="block">
+          PDFs, phone photos of receipts, spreadsheets and text files. Up to 25 at a time, 12 MB each. Nothing is filed until
+          you press Sort, and every file is searchable the moment it lands.
+        </Text>
+      </VStack>
+      <HStack gap={2} wrap="wrap" className="justify-center">
+        <Button label="Choose files" icon={<Icon icon="upload" />} variant="primary" size="lg" onClick={onAdd} isDisabled={busy} />
+        {children}
+      </HStack>
+      <Text type="supporting" color="secondary" display="block">
+        Your rules run first. The AI files what no rule covers. Anything it is unsure about waits for you in To check.
+      </Text>
+    </VStack>
+  );
+}
+
 function SortSummary({
+  byRule,
   count,
   review,
   onReview,
   onAll,
   onAdd,
 }: {
+  byRule: number;
   count: number;
   review: number;
   onReview: () => void;
@@ -227,6 +274,12 @@ function SortSummary({
         <Text weight="semibold" size="lg" display="block">
           {count === 0 ? 'Nothing was waiting.' : `Sorted ${plural(count, 'file')}.`}
         </Text>
+        {count > 0 && (
+          <Text color="secondary" display="block">
+            {byRule === 0 ? 'No rule matched; ' : `${byRule} by your rules, `}
+            {count - byRule} by {byRule === 0 ? 'reading each file' : 'reading the rest'}.
+          </Text>
+        )}
         <Text color="secondary" display="block">
           {review === 0
             ? 'All caught up: every file is in a folder and checked.'

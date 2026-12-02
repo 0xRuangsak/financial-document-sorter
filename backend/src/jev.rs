@@ -6,11 +6,10 @@
 //! model picks, code copies the span and parses it. Nothing is generated.
 
 use crate::decide::AiAnswer;
-use crate::extract::{parse_known_date, parse_money, DocText};
+use crate::extract::{parse_date_in, parse_money, DocText};
 use crate::taxonomy::{self, FOLDERS};
 use base64::Engine;
 use image::GenericImageView;
-use chrono::NaiveDate;
 use serde_json::{json, Map, Value};
 use std::collections::BTreeMap;
 use std::time::Duration;
@@ -91,7 +90,7 @@ fn build_request(model: &str, doc: &DocText, image_png: Option<&[u8]>) -> BuiltR
         "folder".into(),
         json!({
             "type": "choice",
-            "instructions": "Which work folder should this client document be filed in for year-end tax preparation? Use the filename, the text, and the page image when one is attached.",
+            "instructions": "Which work folder should this client document be filed in for year-end tax preparation? The client is a small business in the United States, the United Kingdom, Canada or Australia, and the document is in English. Use the filename, the text, and the page image when one is attached.",
             "criteria": criteria,
         }),
     );
@@ -120,7 +119,7 @@ fn build_request(model: &str, doc: &DocText, image_png: Option<&[u8]>) -> BuiltR
             "amount".into(),
             json!({
                 "type": "choice",
-                "instructions": "Which candidate is the document total the firm should record (total due, amount due, or the receipt total), not a subtotal, tax line, or balance that is not the total?",
+                "instructions": "Which candidate is the document total the firm should record (total due, amount due, the receipt total, or the main figure on a tax form or statement), not a subtotal, a sales tax, VAT or GST line, or a balance that is not the total?",
                 "criteria": choice_criteria(&amounts, "None of these is the total to record."),
             }),
         );
@@ -131,7 +130,7 @@ fn build_request(model: &str, doc: &DocText, image_png: Option<&[u8]>) -> BuiltR
             "docdate".into(),
             json!({
                 "type": "choice",
-                "instructions": "Which candidate is the document date (invoice date, receipt date, statement date, or form date), not a due date or an unrelated date?",
+                "instructions": "Which candidate is the document date (invoice date, receipt date, statement date, or form date), not a due date or an unrelated date? Dates may be written month first (US) or day first (UK, Australia).",
                 "criteria": choice_criteria(&dates, "None of these is the document date."),
             }),
         );
@@ -250,8 +249,9 @@ fn interpret(
 
     let picked_vendor = pick_span(answers, "vendor", &built.vendors);
     let picked_amount = pick_span(answers, "amount", &built.amounts).and_then(|raw| parse_money(&raw));
-    let picked_date = pick_span(answers, "docdate", &built.dates).as_deref().and_then(parse_date_span);
-    let _ = doc;
+    // A slashed date reads the document's way: 05/03/2025 is 5 March on a
+    // UK or Australian document and May 3 on a US one.
+    let picked_date = pick_span(answers, "docdate", &built.dates).and_then(|raw| parse_date_in(&raw, doc.day_first));
 
     Ok(AiAnswer {
         folder,
@@ -272,10 +272,6 @@ fn pick_span(answers: &Value, question: &str, options: &BTreeMap<String, String>
         return None;
     }
     options.get(choice).cloned()
-}
-
-fn parse_date_span(raw: &str) -> Option<NaiveDate> {
-    parse_known_date(raw)
 }
 
 /// Scale or pad a PNG/JPEG so Jev's image limits accept it.
@@ -382,5 +378,22 @@ mod tests {
             "answers": {"folder": {"choice": "mystery", "confidence": 0.2}}
         });
         assert!(interpret(&doc, &body, &built, false).is_err());
+    }
+
+    #[test]
+    fn a_picked_date_reads_the_documents_way() {
+        let doc = crate::extract::analyze_in("r.pdf", "Receipt\nDate: 05/03/2025\nTotal £46.80\n", Some("UK"));
+        let built = build_request("jev-latest", &doc, None);
+        let body = json!({
+            "model": "jev-1.14.0",
+            "answers": {
+                "folder": {"choice": "receipts", "confidence": 0.9},
+                "docdate": {"choice": "d0", "confidence": 0.9}
+            }
+        });
+        let ai = interpret(&doc, &body, &built, false).unwrap();
+        assert_eq!(ai.doc_date, NaiveDate::from_ymd_opt(2025, 3, 5));
+        let prompt = built.body["questions"]["folder"]["instructions"].as_str().unwrap();
+        assert!(prompt.contains("United Kingdom") && prompt.contains("Australia"), "{prompt}");
     }
 }

@@ -4,7 +4,7 @@ import type { ComponentProps } from 'react';
 type AstryxTheme = ComponentProps<typeof Theme>['theme'];
 
 declare module './astryx-themes.js' {
-  export const themes: { paypers: AstryxTheme };
-  export const defaultThemeSlug: 'paypers';
-  export const themeModes: Record<'paypers', ComponentProps<typeof Theme>['mode']>;
+  export const themes: { clerkbox: AstryxTheme };
+  export const defaultThemeSlug: 'clerkbox';
+  export const themeModes: Record<'clerkbox', ComponentProps<typeof Theme>['mode']>;
 }

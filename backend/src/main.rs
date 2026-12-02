@@ -1,4 +1,4 @@
-//! Vault HTTP server. Classification rules live in the library crate and are
+//! Clerkbox HTTP server. Classification rules live in the library crate and are
 //! covered by `cargo test`. This file is the Postgres, file, and Jev wiring.
 
 use axum::extract::{DefaultBodyLimit, Multipart, Path, Query, State};
@@ -20,12 +20,12 @@ use tokio_stream::StreamExt;
 use tower_http::cors::CorsLayer;
 use tower_http::trace::TraceLayer;
 use uuid::Uuid;
-use vault_api::decide::{self, Decision};
-use vault_api::extract::{self, DocText};
-use vault_api::ingest::{self, is_image};
-use vault_api::jev::JevClient;
-use vault_api::rules::{self, Rule, RuleField, RuleOp};
-use vault_api::taxonomy::{self, FOLDERS};
+use clerkbox_api::decide::{self, Decision};
+use clerkbox_api::extract::{self, DocText};
+use clerkbox_api::ingest::{self, is_image};
+use clerkbox_api::jev::JevClient;
+use clerkbox_api::rules::{self, Rule, RuleField, RuleOp};
+use clerkbox_api::taxonomy::{self, FOLDERS};
 
 const MAX_FILE_BYTES: usize = 12 * 1024 * 1024;
 const MAX_FILES: usize = 25;
@@ -50,7 +50,7 @@ struct PileConfig {
 impl Default for PileConfig {
     fn default() -> Self {
         Self {
-            client: "studio".into(),
+            client: "ortiz".into(),
             dir: "inbox".into(),
         }
     }
@@ -98,6 +98,7 @@ struct ClientSummaryRow {
     name: String,
     preparer: String,
     tax_year: i32,
+    country: String,
     inbox_count: i64,
     filed_count: i64,
     review_count: i64,
@@ -131,6 +132,7 @@ struct DocumentRow {
     created_at: DateTime<Utc>,
     sorted_at: Option<DateTime<Utc>>,
     previous: Option<Value>,
+    currency: Option<String>,
 }
 
 #[derive(Debug, sqlx::FromRow)]
@@ -154,6 +156,7 @@ struct ClientDto {
     name: String,
     preparer: String,
     tax_year: i32,
+    country: String,
     inbox_count: i64,
     filed_count: i64,
     review_count: i64,
@@ -175,8 +178,8 @@ struct DocumentDto {
     byte_size: i64,
     vendor: Option<String>,
     amount_cents: Option<i64>,
-    /// "THB" when the document prices in baht, else "USD".
-    currency: &'static str,
+    /// USD, GBP, CAD or AUD: a marker in the text, else the client's currency.
+    currency: String,
     doc_date: Option<NaiveDate>,
     confidence: f32,
     classifier: String,
@@ -191,7 +194,7 @@ struct DocumentDto {
     excerpt: String,
     created_at: DateTime<Utc>,
     sorted_at: Option<DateTime<Utc>>,
-    /// What Vault decided before a preparer moved it, if they did.
+    /// What Clerkbox decided before a preparer moved it, if they did.
     previous: Option<Value>,
 }
 
@@ -283,6 +286,26 @@ struct ManifestClient {
     name: String,
     preparer: String,
     tax_year: i32,
+    #[serde(default = "default_country")]
+    country: String,
+}
+
+fn default_country() -> String {
+    "US".into()
+}
+
+/// The currency a client's documents are in when their text only says "$".
+fn home_currency(country: &str) -> &'static str {
+    match country {
+        "UK" => "GBP",
+        "CA" => "CAD",
+        "AU" => "AUD",
+        _ => "USD",
+    }
+}
+
+fn currency_for(text: &str, country: &str) -> &'static str {
+    extract::currency_of(text).unwrap_or_else(|| home_currency(country))
 }
 
 #[derive(Deserialize)]
@@ -310,12 +333,12 @@ async fn main() {
     tracing_subscriber::fmt()
         .with_env_filter(
             tracing_subscriber::EnvFilter::try_from_default_env()
-                .unwrap_or_else(|_| "vault_api=info,tower_http=info".into()),
+                .unwrap_or_else(|_| "clerkbox_api=info,tower_http=info".into()),
         )
         .init();
 
     let database_url = std::env::var("DATABASE_URL").unwrap_or_else(|_| {
-        "postgres://vault:vault@127.0.0.1:5432/vault?sslmode=disable".into()
+        "postgres://clerkbox:clerkbox@127.0.0.1:5432/clerkbox?sslmode=disable".into()
     });
     let jev_key = std::env::var("JEV_API_KEY")
         .ok()
@@ -364,6 +387,7 @@ async fn main() {
         .route("/api/taxonomy", get(taxonomy))
         .route("/api/clients", get(list_clients))
         .route("/api/rules", get(list_rules).post(create_rule))
+        .route("/api/rules/preview", post(preview_rule))
         .route("/api/rules/:id", axum::routing::delete(delete_rule).put(update_rule))
         .route("/api/search", get(search_firm))
         .route("/api/signups", post(sign_up))
@@ -389,7 +413,7 @@ async fn main() {
     let listener = tokio::net::TcpListener::bind(&bind)
         .await
         .expect("bind");
-    tracing::info!(%bind, "vault api listening");
+    tracing::info!(%bind, "clerkbox api listening");
     axum::serve(listener, app).await.expect("serve");
 }
 
@@ -415,6 +439,8 @@ async fn connect_with_retry(url: &str) -> PgPool {
 struct SignUpBody {
     email: String,
     source: Option<String>,
+    /// The plan picked on the landing page: season-pass, solo, practice or firm.
+    plan: Option<String>,
 }
 
 /// An email left on the landing page. Saying the same address twice is not
@@ -422,7 +448,7 @@ struct SignUpBody {
 async fn sign_up(State(state): State<AppState>, Json(body): Json<SignUpBody>) -> Result<(StatusCode, Json<Value>), AppError> {
     let email = body.email.trim().to_lowercase();
     if !valid_email(&email) {
-        return Err(AppError::BadRequest("Enter an email address such as name@office.co.th".into()));
+        return Err(AppError::BadRequest("Enter an email address such as name@yourpractice.com".into()));
     }
     let source = body
         .source
@@ -431,10 +457,17 @@ async fn sign_up(State(state): State<AppState>, Json(body): Json<SignUpBody>) ->
         .filter(|s| !s.is_empty() && s.len() <= 40)
         .unwrap_or("landing")
         .to_string();
-    let added = sqlx::query("INSERT INTO signups (id, email, source) VALUES ($1, $2, $3) ON CONFLICT (lower(email)) DO NOTHING")
+    let plan = body
+        .plan
+        .as_deref()
+        .map(str::trim)
+        .filter(|p| !p.is_empty() && p.len() <= 40 && p.chars().all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_'))
+        .map(str::to_lowercase);
+    let added = sqlx::query("INSERT INTO signups (id, email, source, plan) VALUES ($1, $2, $3, $4) ON CONFLICT (lower(email)) DO NOTHING")
         .bind(Uuid::new_v4())
         .bind(&email)
         .bind(&source)
+        .bind(&plan)
         .execute(&state.db)
         .await?
         .rows_affected()
@@ -463,7 +496,7 @@ async fn health(State(state): State<AppState>) -> Result<Json<Value>, AppError> 
         "ok": true,
         "database": "up",
         "jevConfigured": state.jev.is_some(),
-        "service": "vault",
+        "service": "clerkbox",
     })))
 }
 
@@ -482,7 +515,7 @@ async fn taxonomy() -> Json<Value> {
 async fn list_clients(State(state): State<AppState>) -> Result<Json<Vec<ClientDto>>, AppError> {
     let rows = sqlx::query_as::<_, ClientSummaryRow>(
         r#"
-        SELECT c.id, c.code, c.name, c.preparer, c.tax_year,
+        SELECT c.id, c.code, c.name, c.preparer, c.tax_year, c.country,
                COUNT(d.id) FILTER (WHERE d.folder_slug = 'inbox') AS inbox_count,
                COUNT(d.id) FILTER (WHERE d.folder_slug <> 'inbox') AS filed_count,
                COUNT(d.id) FILTER (WHERE d.folder_slug <> 'inbox' AND d.needs_review) AS review_count,
@@ -547,6 +580,90 @@ async fn create_rule(
     .fetch_one(&state.db)
     .await?;
     Ok((StatusCode::CREATED, Json(rule_dto(row))))
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct PreviewRuleBody {
+    client_id: Option<Uuid>,
+    field: String,
+    operator: String,
+    pattern: String,
+    folder_slug: String,
+}
+
+/// What a rule would do before it is saved: every file it matches (inbox
+/// included, since the same rule is also a search), how many filed ones it
+/// would move, and how many it would leave alone because a person moved them.
+async fn preview_rule(
+    State(state): State<AppState>,
+    Json(body): Json<PreviewRuleBody>,
+) -> Result<Json<Value>, AppError> {
+    let field = RuleField::parse(&body.field)
+        .ok_or_else(|| AppError::BadRequest("Field must be vendor, filename, or text".into()))?;
+    let op = RuleOp::parse(&body.operator)
+        .ok_or_else(|| AppError::BadRequest("Operator must be contains or matches".into()))?;
+    let pattern = body.pattern.trim();
+    if pattern.is_empty() {
+        return Ok(Json(json!({ "matched": 0, "wouldMove": 0, "keptByHand": 0, "waiting": 0, "documents": [] })));
+    }
+    if let Err(message) = rules::validate_pattern(op, pattern) {
+        return Ok(Json(json!({ "error": message, "matched": 0, "wouldMove": 0, "keptByHand": 0, "waiting": 0, "documents": [] })));
+    }
+    if !taxonomy::is_folder(&body.folder_slug) {
+        return Err(AppError::BadRequest("Unknown folder".into()));
+    }
+    let rule = Rule {
+        id: Uuid::nil(),
+        client_id: body.client_id,
+        name: "preview".into(),
+        field,
+        op,
+        pattern: pattern.to_string(),
+        folder_slug: body.folder_slug.clone(),
+        priority: 0,
+        saved_search: false,
+    };
+    let rows = sqlx::query_as::<_, DocumentRow>(
+        "SELECT * FROM documents WHERE ($1::uuid IS NULL OR client_id = $1) ORDER BY client_id, filename",
+    )
+    .bind(body.client_id)
+    .fetch_all(&state.db)
+    .await?;
+    let (mut matched, mut would_move, mut kept, mut waiting) = (0usize, 0usize, 0usize, 0usize);
+    let mut documents = Vec::new();
+    for row in &rows {
+        if !rules::rule_matches(&rule, &doc_from_row(row)) {
+            continue;
+        }
+        matched += 1;
+        let effect = if row.folder_slug == taxonomy::INBOX {
+            waiting += 1;
+            "waiting"
+        } else if row.folder_slug == rule.folder_slug {
+            "already"
+        } else if row.classifier == "manual" && row.detail.as_deref() != Some("Confirmed by a preparer") {
+            kept += 1;
+            "kept"
+        } else {
+            would_move += 1;
+            "move"
+        };
+        if documents.len() < 12 {
+            let mut dto = serde_json::to_value(document_dto(row)).unwrap_or(Value::Null);
+            if let Value::Object(map) = &mut dto {
+                map.insert("effect".into(), json!(effect));
+            }
+            documents.push(dto);
+        }
+    }
+    Ok(Json(json!({
+        "matched": matched,
+        "wouldMove": would_move,
+        "keptByHand": kept,
+        "waiting": waiting,
+        "documents": documents,
+    })))
 }
 
 /// Change a rule in place. Same checks as a new rule.
@@ -1039,7 +1156,8 @@ async fn classify_waiting(
     row: &DocumentRow,
     rules: &[Rule],
 ) -> Result<Option<DocumentRow>, AppError> {
-    let doc = extract::analyze(&row.filename, &row.text_content);
+    let country = client_country(&state.db, client_id).await?;
+    let doc = extract::analyze_in(&row.filename, &row.text_content, Some(&country));
     let ruled = rules::first_match(rules, client_id, &doc).is_some();
     let (ai, note) = if ruled {
         (None, None)
@@ -1103,7 +1221,7 @@ async fn load_pile(state: &AppState, client_id: Uuid, pile: &PileConfig) -> Resu
     Ok(names.len())
 }
 
-/// The words Vault read from a file, for the file panel when the browser
+/// The words Clerkbox read from a file, for the file panel when the browser
 /// cannot show the file itself (a spreadsheet, say).
 async fn document_text(State(state): State<AppState>, Path(id): Path<Uuid>) -> Result<Response, AppError> {
     let text = sqlx::query_scalar::<_, String>("SELECT text_content FROM documents WHERE id = $1")
@@ -1210,7 +1328,7 @@ async fn move_document(
             rule_id = NULL,
             rule_name = NULL,
             -- SET reads the row as it was, so this tells a move from a confirm,
-            -- and keeps Vault's own decision from before the first hand move.
+            -- and keeps Clerkbox's own decision from before the first hand move.
             detail = CASE WHEN folder_slug = $1 THEN 'Confirmed by a preparer' ELSE 'Moved by a preparer' END,
             previous = CASE
                 WHEN folder_slug = $1 OR classifier = 'manual' THEN previous
@@ -1264,7 +1382,7 @@ async fn restore_decision(
             model = $9,
             belongs_noul = $10,
             probabilities = $11,
-            -- Back to a hand move: that move's own "Vault had filed it in" still holds.
+            -- Back to a hand move: that move's own "Clerkbox had filed it in" still holds.
             previous = CASE WHEN $3 = 'manual' THEN previous ELSE NULL END,
             sorted_at = CASE WHEN $2 = 'inbox' THEN NULL ELSE COALESCE(sorted_at, now()) END
         WHERE id = $1 AND classifier <> 'sorting'
@@ -1346,7 +1464,8 @@ async fn store_classified(
     allow_jev: bool,
 ) -> Result<DocumentDto, AppError> {
     let text = read_text(filename, bytes).await;
-    let doc = extract::analyze(filename, &text);
+    let country = client_country(&state.db, client_id).await?;
+    let doc = extract::analyze_in(filename, &text, Some(&country));
     let ruled = rules::first_match(rules, client_id, &doc).is_some();
     let (ai, note) = if allow_jev && !ruled {
         ask_jev(state, filename, bytes, &doc).await
@@ -1379,6 +1498,7 @@ async fn store_classified(
         origin,
         &decision,
         &ingest::content_hash(bytes),
+        currency_for(&text, &country),
     )
     .await?;
     Ok(document_dto(&row))
@@ -1394,7 +1514,8 @@ async fn store_pending(
     origin: &str,
 ) -> Result<DocumentDto, AppError> {
     let text = read_text(filename, bytes).await;
-    let doc = extract::analyze(filename, &text);
+    let country = client_country(&state.db, client_id).await?;
+    let doc = extract::analyze_in(filename, &text, Some(&country));
     let decision = decide::pending(&doc);
     let id = Uuid::new_v4();
     let path = state.data_dir.join(id.to_string());
@@ -1414,6 +1535,7 @@ async fn store_pending(
         origin,
         &decision,
         &ingest::content_hash(bytes),
+        currency_for(&text, &country),
     )
     .await?;
     Ok(document_dto(&row))
@@ -1424,9 +1546,9 @@ async fn ask_jev(
     filename: &str,
     bytes: &[u8],
     doc: &DocText,
-) -> (Option<vault_api::decide::AiAnswer>, Option<String>) {
+) -> (Option<clerkbox_api::decide::AiAnswer>, Option<String>) {
     let Some(jev) = &state.jev else {
-        // AI off is how the firm set Vault up, not something to explain on every file.
+        // AI off is how the firm set Clerkbox up, not something to explain on every file.
         return (None, None);
     };
     let image = if is_image(filename, bytes) {
@@ -1438,7 +1560,7 @@ async fn ask_jev(
         Ok(answer) => (Some(answer), None),
         Err(err) => {
             tracing::warn!(%filename, error = %err, "jev unavailable, using keywords");
-            (None, Some("The AI could not be reached, so Faem went by the words in the file.".into()))
+            (None, Some("The AI could not be reached, so Clerkbox went by the words in the file.".into()))
         }
     }
 }
@@ -1455,20 +1577,21 @@ async fn insert_document(
     origin: &str,
     decision: &Decision,
     content_sha256: &str,
+    currency: &str,
 ) -> Result<DocumentRow, AppError> {
     let row = sqlx::query_as::<_, DocumentRow>(
         r#"
         INSERT INTO documents (
             id, client_id, folder_slug, filename, mime, byte_size, storage_path, text_content,
             vendor, amount_cents, doc_date, confidence, classifier, rule_id, rule_name, detail,
-            needs_review, belongs_noul, model, probabilities, origin, sorted_at, content_sha256
+            needs_review, belongs_noul, model, probabilities, origin, sorted_at, content_sha256, currency
         )
         VALUES (
             $1, $2, $3, $4, $5, $6, $7, $8,
             $9, $10, $11, $12, $13, $14, $15, $16,
             $17, $18, $19, $20, $21,
             CASE WHEN $3 = 'inbox' THEN NULL ELSE now() END,
-            $22
+            $22, $23
         )
         RETURNING *
         "#,
@@ -1495,6 +1618,7 @@ async fn insert_document(
     .bind(&decision.probabilities)
     .bind(origin)
     .bind(content_sha256)
+    .bind(currency)
     .fetch_one(db)
     .await?;
     Ok(row)
@@ -1590,12 +1714,13 @@ async fn seed_if_empty(state: &AppState) -> Result<(), AppError> {
     let mut ids = std::collections::HashMap::new();
     for client in &manifest.clients {
         let id = sqlx::query_scalar::<_, Uuid>(
-            "INSERT INTO clients (code, name, preparer, tax_year) VALUES ($1, $2, $3, $4) RETURNING id",
+            "INSERT INTO clients (code, name, preparer, tax_year, country) VALUES ($1, $2, $3, $4, $5) RETURNING id",
         )
         .bind(&client.code)
         .bind(&client.name)
         .bind(&client.preparer)
         .bind(client.tax_year)
+        .bind(&client.country)
         .fetch_one(&state.db)
         .await?;
         ids.insert(client.code.clone(), id);
@@ -1701,6 +1826,14 @@ async fn recover_and_bootstrap(state: &AppState) -> Result<(), AppError> {
     Ok(())
 }
 
+async fn client_country(db: &PgPool, client_id: Uuid) -> Result<String, AppError> {
+    Ok(sqlx::query_scalar::<_, String>("SELECT country FROM clients WHERE id = $1")
+        .bind(client_id)
+        .fetch_optional(db)
+        .await?
+        .unwrap_or_else(default_country))
+}
+
 async fn ensure_client(db: &PgPool, id: Uuid) -> Result<ClientRow, AppError> {
     sqlx::query_as::<_, ClientRow>(
         "SELECT code, name FROM clients WHERE id = $1",
@@ -1783,7 +1916,10 @@ fn document_dto(row: &DocumentRow) -> DocumentDto {
         byte_size: row.byte_size,
         vendor: row.vendor.clone(),
         amount_cents: row.amount_cents,
-        currency: extract::currency_of(&row.text_content),
+        currency: row
+            .currency
+            .clone()
+            .unwrap_or_else(|| currency_for(&row.text_content, "US").to_string()),
         doc_date: row.doc_date,
         confidence: row.confidence,
         classifier: row.classifier.clone(),
@@ -1810,6 +1946,7 @@ fn client_dto(row: ClientSummaryRow, piles: &[PileConfig]) -> ClientDto {
         name: row.name,
         preparer: row.preparer,
         tax_year: row.tax_year,
+        country: row.country,
         inbox_count: row.inbox_count,
         filed_count: row.filed_count,
         review_count: row.review_count,
@@ -1878,7 +2015,10 @@ mod tests {
         let raw = std::fs::read_to_string(samples.join("manifest.json")).expect("manifest");
         let manifest: Manifest = serde_json::from_str(&raw).expect("manifest parses");
         let piles = manifest.all_piles();
-        assert!(piles.len() >= 2, "Paypers Studio and the Thai café each have a pile");
+        assert!(!piles.is_empty(), "the demo client has a pile");
+        for client in &manifest.clients {
+            assert!(["US", "UK", "CA", "AU"].contains(&client.country.as_str()), "{} has a known country", client.code);
+        }
         for pile in &piles {
             assert!(manifest.clients.iter().any(|c| c.code == pile.client));
             let files = std::fs::read_dir(samples.join(&pile.dir)).expect("pile dir").count();
@@ -1891,20 +2031,28 @@ mod tests {
 
     #[test]
     fn landing_emails_are_checked_loosely() {
-        assert!(valid_email("ploy@northline.co.th"));
+        assert!(valid_email("dana@fernhill-tax.com"));
         assert!(valid_email("a.b+pilot@example.com"));
         assert!(!valid_email("ploy"));
         assert!(!valid_email("ploy@office"));
         assert!(!valid_email("ploy @office.com"));
         assert!(!valid_email("@office.com"));
         assert!(!valid_email("ploy@@office.com"));
+    }
+
+    #[test]
+    fn a_bare_dollar_takes_the_clients_currency() {
+        assert_eq!(currency_for("Total: $212.40", "CA"), "CAD");
+        assert_eq!(currency_for("Total: $86.40", "US"), "USD");
+        assert_eq!(currency_for("Total: £1,284.60", "US"), "GBP");
+        assert_eq!(home_currency("AU"), "AUD");
         assert!(!valid_email("ploy@office.com."));
     }
 
     #[test]
-    fn pile_defaults_to_studio_inbox() {
+    fn pile_defaults_to_ortiz_inbox() {
         let pile = PileConfig::default();
-        assert_eq!(pile.client, "studio");
+        assert_eq!(pile.client, "ortiz");
         assert_eq!(pile.dir, "inbox");
     }
 }

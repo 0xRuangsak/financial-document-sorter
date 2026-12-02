@@ -1,0 +1,41 @@
+{
+  "name": "clerkbox",
+  "like": "neutral",
+  "mode": "light-only",
+  "settings": [
+    {
+      "thing": "accent",
+      "value": "#0F766E",
+      "source": "dial"
+    },
+    {
+      "thing": "font",
+      "value": "inter",
+      "source": "dial"
+    },
+    {
+      "thing": "success",
+      "value": "#15803D",
+      "source": "dial"
+    },
+    {
+      "thing": "corners",
+      "value": "8px",
+      "source": "dial"
+    },
+    {
+      "thing": "--color-text-primary",
+      "value": "#0b1f33",
+      "source": "token",
+      "mode": "light"
+    },
+    {
+      "thing": "--color-background-body",
+      "value": "#f7f7f4",
+      "source": "token",
+      "mode": "light"
+    }
+  ],
+  "lifted": [],
+  "palette": "3ca4769eeac89d347d9dadd2fdffc9adae2f1a4ae6bc38010ff1f6a33709a150"
+}

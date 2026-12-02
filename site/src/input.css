@@ -1,0 +1,67 @@
+@import "tailwindcss" source(none);
+@source "../*.html";
+@source "./*.js";
+
+@theme {
+  --font-sans: "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  --color-ink: #0B1F33;
+  --color-slate: #4B5B6B;
+  --color-teal: #0F766E;
+  --color-teal-700: #115E59;
+  --color-teal-50: #E7F5F2;
+  --color-teal-300: #5EEAD4;
+  --color-manila: #F2B544;
+  --color-manila-50: #FCF3DF;
+  --color-paper: #F7F7F4;
+  --color-line: #E2E5E9;
+  --color-sure: #15803D;
+  --color-likely: #B45309;
+  --color-check: #B91C1C;
+}
+
+@layer base {
+  html { scroll-behavior: smooth; -webkit-text-size-adjust: 100%; }
+  body { @apply bg-paper text-ink font-sans antialiased; }
+  h1, h2, h3 { letter-spacing: -0.02em; }
+  :focus-visible { outline: 3px solid var(--color-teal); outline-offset: 2px; border-radius: 6px; }
+  [hidden] { display: none !important; }
+  @media (prefers-reduced-motion: reduce) {
+    html { scroll-behavior: auto; }
+    *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; }
+  }
+}
+
+@utility btn { @apply inline-flex items-center justify-center gap-2 rounded-lg px-4 py-2.5 text-sm font-semibold transition-colors cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed; }
+@utility btn-primary { @apply btn bg-teal text-white hover:bg-teal-700 disabled:hover:bg-teal; }
+@utility btn-secondary { @apply btn bg-white text-ink border border-line hover:border-teal hover:text-teal-700 disabled:hover:border-line disabled:hover:text-ink; }
+@utility btn-quiet { @apply btn px-3 py-1.5 text-teal-700 hover:bg-teal-50; }
+@utility card { @apply rounded-xl border border-line bg-white; }
+@utility eyebrow { @apply text-xs font-semibold uppercase tracking-wider text-teal; }
+@utility field { @apply w-full min-w-0 rounded-lg border border-line bg-white px-3 py-2.5 text-sm text-ink placeholder:text-slate/70 focus:border-teal focus:outline-none focus:ring-2 focus:ring-teal/30; &[aria-invalid="true"] { @apply border-check; } }
+@utility chip { @apply inline-flex items-center gap-1.5 rounded-full border border-line bg-white px-3 py-1 text-xs font-medium text-slate hover:border-teal hover:text-teal-700 cursor-pointer; &[aria-pressed="true"] { @apply border-teal bg-teal-50 text-teal-700; } }
+@utility tnum { font-variant-numeric: tabular-nums; }
+@utility badge { @apply inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-semibold tnum whitespace-nowrap; }
+@utility badge-sure { @apply badge bg-sure/10 text-sure; }
+@utility badge-likely { @apply badge bg-likely/10 text-likely; }
+@utility badge-check { @apply badge bg-check/10 text-check; }
+@utility badge-you { @apply badge bg-ink text-white; }
+
+/* Native <dialog> modal */
+dialog.modal { @apply m-auto w-[calc(100%-2rem)] max-w-md rounded-2xl border border-line bg-white p-0 text-ink shadow-2xl; }
+dialog.modal::backdrop { background: rgb(11 31 51 / 0.55); }
+dialog.modal[open] { animation: modal-in 160ms ease-out; }
+@keyframes modal-in { from { opacity: 0; transform: translateY(8px) scale(0.98); } to { opacity: 1; transform: none; } }
+
+/* Demo: pile, flying cards, highlights */
+.pile-card { transition: transform 300ms ease, opacity 300ms ease, box-shadow 200ms ease; }
+.pile-card.is-leaving { opacity: 0; transform: translateY(-10px) scale(0.9) !important; }
+.folder-tile.is-bumped { animation: bump 380ms ease-out; }
+@keyframes bump { 0% { transform: scale(1); } 40% { transform: scale(1.06); } 100% { transform: scale(1); } }
+.flyer { position: fixed; z-index: 60; pointer-events: none; transition: transform 520ms cubic-bezier(.3,.7,.2,1), opacity 520ms ease; will-change: transform; }
+.row-flash { animation: row-flash 1.6s ease-out; }
+@keyframes row-flash { 0%, 30% { background-color: var(--color-manila-50); box-shadow: inset 3px 0 0 var(--color-manila); } 100% { background-color: transparent; box-shadow: inset 3px 0 0 transparent; } }
+.row-in { animation: row-in 280ms ease-out; }
+@keyframes row-in { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: none; } }
+.photo-thumb { background: linear-gradient(135deg, #8a7a66 0%, #5d5244 55%, #3e372f 100%); }
+.photo-thumb .paper { background: linear-gradient(170deg, #fbfaf6 0%, #ebe7dc 70%, #d9d3c4 100%); transform: rotate(-8deg); clip-path: polygon(0 3%, 12% 0, 30% 4%, 50% 0, 70% 3%, 88% 0, 100% 4%, 100% 100%, 0 100%); box-shadow: 2px 3px 6px rgb(0 0 0 / .35); }
