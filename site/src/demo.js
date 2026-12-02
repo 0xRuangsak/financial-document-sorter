@@ -132,6 +132,7 @@ function renderList() {
     return matchesQuery(doc, r);
   });
   $('#filed-list').hidden = state.view !== 'list';
+  $('#records-cue').hidden = !state.sorted || state.view === 'records';
   $('#records').hidden = state.view !== 'records';
   document.querySelectorAll('[data-view]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.view === state.view)));
   renderRecords(shown);
@@ -340,7 +341,7 @@ function renderShare() {
 
 function renderClientView() {
   const c = data.client;
-  const head = `<div class="flex items-start gap-3 border-b border-line px-4 py-4 sm:px-6">
+  const head = `<div class="flex items-start gap-3 border-b border-line px-4 py-3 sm:px-6">
       <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-ink text-sm font-bold text-white" aria-hidden="true">FT</span>
       <div class="min-w-0">
         <p class="font-bold leading-snug">${esc(c.name)} — shared by ${esc(c.firm)}</p>
@@ -367,28 +368,28 @@ function renderClientView() {
       <button type="button" class="btn-secondary shrink-0 px-3 py-1.5 text-xs" data-download="${i}" aria-label="Download ${esc(f.filename)}">Download</button>
     </li>`).join('');
   $('#client-view').innerHTML = `${head}
-    <div class="grid gap-6 px-4 py-5 sm:px-6 md:grid-cols-2">
+    <div class="grid gap-6 px-4 py-4 sm:px-6 md:grid-cols-2">
       <div class="min-w-0">
         <h4 class="font-bold">What we still need</h4>
         <p class="tnum mt-0.5 text-sm text-slate">${sum.received} received · ${sum.review} being checked · ${sum.missing} missing</p>
         <ul class="mt-3 space-y-2" aria-label="Checklist">${items.map((i) => checklistRow(i, true)).join('')}</ul>
       </div>
-      <div class="min-w-0 space-y-6">
+      <div class="min-w-0 space-y-5">
+        <div>
+          <h4 class="font-bold">Ready for you</h4>
+          <ul class="mt-2 space-y-2">${ready}</ul>
+          <p class="mt-2 text-xs text-slate">Demo download: a one-page sample PDF made in your browser, not a real letter.</p>
+        </div>
         <div>
           <h4 class="font-bold">Upload files</h4>
-          <label for="client-upload" class="dropzone mt-2 flex cursor-pointer flex-col items-center rounded-xl border-2 border-dashed border-line px-4 py-6 text-center transition-colors hover:border-teal focus-within:border-teal focus-within:ring-2 focus-within:ring-teal/30">
-            <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="text-teal" aria-hidden="true"><path d="M12 16V4"/><path d="M7 9l5-5 5 5"/><path d="M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/></svg>
-            <span class="mt-2 text-sm font-semibold">Drop files here or <span class="text-teal underline">choose files</span></span>
+          <label for="client-upload" class="dropzone mt-2 flex cursor-pointer flex-col items-center rounded-xl border-2 border-dashed border-line px-4 py-3 text-center transition-colors hover:border-teal focus-within:border-teal focus-within:ring-2 focus-within:ring-teal/30">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="text-teal" aria-hidden="true"><path d="M12 16V4"/><path d="M7 9l5-5 5 5"/><path d="M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/></svg>
+            <span class="mt-1.5 text-sm font-semibold">Drop files here or <span class="text-teal underline">choose files</span></span>
             <span class="mt-0.5 text-xs text-slate">PDFs, phone photos, spreadsheets</span>
             <input id="client-upload" type="file" multiple class="sr-only" aria-describedby="upload-note">
           </label>
           <p id="upload-note" class="mt-2 text-xs text-slate">In the real app this goes to your inbox; nothing leaves your browser here.</p>
           ${uploads}
-        </div>
-        <div>
-          <h4 class="font-bold">Ready for you</h4>
-          <ul class="mt-2 space-y-2">${ready}</ul>
-          <p class="mt-2 text-xs text-slate">Demo download: a one-page sample PDF made in your browser, not a real letter.</p>
         </div>
       </div>
     </div>`;
@@ -690,6 +691,13 @@ async function sortPile() {
   }
   checklistSeen();
   $('#jump-queue').hidden = !state.filed.some((id) => resultOf(id).needsReview);
+  $('#jumps').hidden = false;
+  {
+    // Point first-time visitors (on a phone especially) at the records.
+    const example = data.docs.find((d) => d.record?.docType === 'W-2')?.record?.autoName || data.docs[0]?.record?.autoName;
+    $('#records-cue-text').textContent = `${state.filed.length} records with auto-names, like ${example}.`;
+    renderList();
+  }
 }
 
 function reset() {
@@ -708,6 +716,7 @@ function reset() {
   $('#sort-btn').textContent = 'Sort the pile';
   $('#reset-btn').disabled = true;
   $('#jump-queue').hidden = true;
+  $('#jumps').hidden = true;
   renderPile();
   renderAll();
   status('Reset. The pile is back, with only the three firm rules.');
@@ -738,6 +747,12 @@ function wire() {
     state.view = v.dataset.view;
     if (state.view === 'records') step('record_open', { via: 'records_view' });
     renderList();
+  });
+  $('#records-cue-btn').addEventListener('click', () => {
+    state.view = 'records';
+    step('record_open', { via: 'records_cue' });
+    renderList();
+    document.querySelector('[data-view="records"]')?.focus();
   });
   $('#search').addEventListener('input', (e) => { state.query = e.target.value; renderList(); });
   $('#clear-filters').addEventListener('click', () => {

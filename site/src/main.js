@@ -170,3 +170,16 @@ document.addEventListener('click', (e) => {
   e.preventDefault();
   openCheckout(btn.dataset.checkout, btn);
 });
+
+// A link to an FAQ answer (e.g. the footer's "How we handle data") opens it.
+function openLinkedAnswer() {
+  try {
+    const target = location.hash && document.getElementById(location.hash.slice(1));
+    const details = target?.closest?.('details');
+    if (details) details.open = true;
+  } catch {
+    /* ignore */
+  }
+}
+window.addEventListener('hashchange', openLinkedAnswer);
+openLinkedAnswer();
