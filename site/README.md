@@ -1,0 +1,54 @@
+# Clerkbox website
+
+The public site for Clerkbox: landing page with pricing and FAQ (`index.html`), an in-browser demo (`demo.html`) and an unlinked owner dashboard (`stats.html`). Static files only, no backend and no secrets. Live at https://0xruangsak.github.io/financial-document-sorter/.
+
+## Run it locally
+
+```sh
+cd site
+npm ci
+npm run build                          # writes dist/
+python3 -m http.server 8080 -d dist    # open http://localhost:8080/
+```
+
+`npm run serve` does both steps. Every URL in the site is relative, so it also works under the `/financial-document-sorter/` path on GitHub Pages. Counters are not hit from `localhost` unless you add `?count` to the URL.
+
+## Files
+
+| Path | What |
+|---|---|
+| `index.html`, `demo.html`, `stats.html` | The pages |
+| `src/config.js` | **The one file to edit:** waitlist endpoint, counter namespace and keys |
+| `src/main.js` | Mobile menu, checkout modal, waitlist forms |
+| `src/demo.js`, `src/engine.js`, `src/thumbs.js` | Demo UI, filing logic (manual move > rules > AI), document thumbnails |
+| `src/counter.js`, `src/stats.js` | Counter calls; stats page |
+| `src/input.css` | Tailwind v4 source (brand tokens); compiled to `dist/css/site.css` |
+| `data/demo.json` | Demo data: the Ortiz Design Studio LLC pile, the 3 firm rules, each document's AI suggestion and precomputed result |
+| `img/` | Logo files copied from `brand/`, and `og-image.png` |
+| `tools/og.html`, `tools/render-og.cjs` | Source and renderer for `og-image.png` (`node tools/render-og.cjs`, needs Playwright) |
+| `tools/sync-demo.mjs` | Recomputes the precomputed fields in `data/demo.json` after you edit it |
+| `build.mjs` | Build: Tailwind + copies only pages, `src/*.js`, `data/` and `img/` into `dist/` |
+
+Deploys run from `.github/workflows/pages.yml` on every push to `main` that touches `site/`. In the repo's **Settings → Pages**, the source must be **GitHub Actions** (the workflow tries to switch it on itself).
+
+## Reading the counts
+
+Open https://0xruangsak.github.io/financial-document-sorter/stats.html (not linked, `noindex`). Or ask the counter directly; reading never increments:
+
+```sh
+for k in checkout-season-pass checkout-solo checkout-practice checkout-firm demo-start demo-rule-added waitlist-signup; do
+  printf '%-22s ' "$k"; curl -s "https://abacus.jasoncameron.dev/get/clerkbox-site/$k"; echo
+done
+```
+
+A key that was never hit answers `{"error":"Key not found"}` (that's 0). Counters use the free [Abacus](https://abacus.jasoncameron.dev) API (no account, CORS open). Keys expire after 6 months without a hit, and anyone could hit them, so treat the numbers as a rough signal.
+
+What is counted: each "Get started" click per plan, the first "Sort the pile" press per demo page load, each rule added in the demo, and each valid waitlist submit.
+
+## Switching on email capture
+
+1. Create a free form at https://formspree.io and copy its endpoint (`https://formspree.io/f/xxxxxxx`).
+2. Paste it into `WAITLIST_ENDPOINT` in `src/config.js`.
+3. Push to `main`.
+
+Forms then POST `{ email, tier, source }` as JSON and show a real success or error message. While the endpoint is empty, a signup is only counted and the page says plainly that the address was not stored.

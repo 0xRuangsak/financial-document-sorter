@@ -124,6 +124,14 @@ pub fn decide(
             let amount = ai.amount_cents.or(doc.fields.amount_cents);
             let date = ai.doc_date.or(doc.fields.doc_date);
             let image = if ai.used_image { " · image" } else { "" };
+            // The model can be sure of a folder the words still cast doubt
+            // on: an invoice marked paid, or a client's own mileage log.
+            let hit = keywords::classify(&doc.filename, &doc.text);
+            let doubt = hit.doubt.filter(|_| hit.folder == ai.folder);
+            let detail = match &doubt {
+                Some(doubt) => format!("{}{image}. But {doubt}.", ai.model),
+                None => format!("{}{image}", ai.model),
+            };
             return Decision {
                 folder: ai.folder.clone(),
                 confidence: ai.confidence.clamp(0.0, 1.0),
@@ -133,50 +141,84 @@ pub fn decide(
                 vendor,
                 amount_cents: amount,
                 doc_date: date,
-                needs_review: taxonomy::needs_review(ai.confidence, ai.belongs_noul),
+                needs_review: doubt.is_some() || taxonomy::needs_review(ai.confidence, ai.belongs_noul),
                 belongs_noul: ai.belongs_noul,
                 model: Some(ai.model.clone()),
                 probabilities: Some(ai.probabilities.clone()),
-                detail: format!("{}{image}", ai.model),
+                detail,
             };
         }
     }
 
     let hit = keywords::classify(&doc.filename, &doc.text);
     let unreadable = doc.text.trim().is_empty();
-    let mut detail = match &hit.term {
-        Some(term) if term == "filename tax form" => "The file name looks like a tax form.".into(),
-        Some(_) if unreadable => "Faem could not read any words in this file; its name points to this folder.".into(),
-        None if unreadable => "Faem could not read any words in this file, and its name does not point to a folder.".into(),
-        Some(term) => format!("The file mentions “{term}”."),
-        None => "Nothing in the file clearly points to a folder.".into(),
-    };
+    let photo = is_photo(&doc.filename);
+    let mut confidence = hit.confidence;
     // A shop receipt is proof of payment and a business cost at once. Which
     // folder it goes in is the firm's habit, not something the words decide,
-    // so Faem asks until a rule settles it for that vendor.
+    // so Clerkbox asks until a rule settles it for that vendor.
     let convention = hit.folder == "receipts";
-    if convention {
-        detail = format!(
-            "{detail} A receipt can belong in Receipts or Expenses, depending on how your firm books it, so Faem asks until a rule decides."
-        );
-    }
+    let doubt = if photo && !unreadable && hit.folder != "other" {
+        confidence = confidence.min(0.6);
+        Some("it is a phone photo and the total may be faint, so check it against the picture".to_string())
+    } else if convention {
+        Some("your firm may book it in Receipts or Expenses, so Clerkbox asks until a rule decides".to_string())
+    } else {
+        hit.doubt.clone()
+    };
+    let mut detail = match &hit.term {
+        Some(term) if term == "filename tax form" => "The file name looks like a tax form.".to_string(),
+        Some(_) if unreadable => "Clerkbox could not read any words in this file; its name points to this folder.".into(),
+        None if unreadable => "Clerkbox could not read any words in this file, and its name does not point to a folder.".into(),
+        Some(term) => {
+            let looks = format!("Looks like {} (“{term}”)", kind_of(&hit.folder));
+            match &doubt {
+                Some(doubt) => format!("{looks}, but {doubt}."),
+                None => format!("{looks}."),
+            }
+        }
+        None if doc.fields.amount_cents.is_none() && doc.fields.doc_date.is_none() => {
+            "Nothing in it points to a folder and it has no amount or date; it reads like a note, so check it.".into()
+        }
+        None => "Nothing in the file clearly points to a folder, so check it.".into(),
+    };
     if let Some(note) = model_note {
         detail = format!("{detail} {note}");
     }
     Decision {
         folder: hit.folder,
-        confidence: hit.confidence,
+        confidence,
         source: Source::Keyword,
         rule_id: None,
         rule_name: None,
         vendor: doc.fields.vendor.clone(),
         amount_cents: doc.fields.amount_cents,
         doc_date: doc.fields.doc_date,
-        needs_review: convention || taxonomy::needs_review(hit.confidence, None),
+        needs_review: doubt.is_some() || taxonomy::needs_review(confidence, None),
         belongs_noul: None,
         model: None,
         probabilities: None,
         detail,
+    }
+}
+
+/// A phone photo or scan saved as an image, rather than a PDF with text.
+pub fn is_photo(filename: &str) -> bool {
+    let lower = filename.to_ascii_lowercase();
+    [".jpg", ".jpeg", ".png", ".heic", ".webp"].iter().any(|ext| lower.ends_with(ext))
+}
+
+/// "a receipt", "an invoice": how a reason names a folder's kind of document.
+fn kind_of(folder: &str) -> &'static str {
+    match folder {
+        "income" => "income",
+        "expenses" => "an expense record",
+        "payroll" => "a payroll record",
+        "bank_statements" => "a bank statement",
+        "tax_forms" => "a tax form",
+        "invoices" => "an invoice",
+        "receipts" => "a receipt",
+        _ => "a document",
     }
 }
 
@@ -236,15 +278,15 @@ mod tests {
 
     #[test]
     fn jev_is_used_when_no_rule_matches() {
-        let doc = analyze("scan-photo-12.png", "Store receipt\nVendor: Bluebottle Coffee\nTotal: $14.25\n");
+        let doc = analyze("IMG_4471.jpg", "Cedar Street Coffee\nReceipt\nTotal $14.25\n");
         let mut ai = ai_receipts();
-        ai.vendor = Some("Bluebottle Coffee".into());
+        ai.vendor = Some("Cedar Street Coffee".into());
         ai.amount_cents = Some(1425);
         ai.used_image = true;
         let decision = decide(&doc, Uuid::nil(), &[], Some(&ai), None);
         assert_eq!(decision.source, Source::Jev);
         assert_eq!(decision.folder, "receipts");
-        assert_eq!(decision.vendor.as_deref(), Some("Bluebottle Coffee"));
+        assert_eq!(decision.vendor.as_deref(), Some("Cedar Street Coffee"));
         assert!(decision.detail.contains("image"));
         assert!(!decision.needs_review);
     }
@@ -290,9 +332,54 @@ mod tests {
 
     #[test]
     fn a_file_without_words_says_so() {
-        let doc = analyze("studio-floorplan.xlsx", "");
+        let doc = analyze("floorplan.xlsx", "");
         let decision = decide(&doc, Uuid::nil(), &[], None, None);
         assert!(decision.detail.contains("could not read any words"), "{}", decision.detail);
         assert!(decision.detail.contains("does not point"), "{}", decision.detail);
+    }
+
+    #[test]
+    fn a_receipt_photo_is_checked_and_says_why() {
+        let doc = analyze("IMG_4471.jpg", "CEDAR STREET COFFEE\nReceipt\nTOTAL $14.25\n");
+        let decision = decide(&doc, Uuid::nil(), &[], None, None);
+        assert_eq!(decision.folder, "receipts");
+        assert!(decision.needs_review);
+        assert!(decision.confidence < taxonomy::REVIEW_CONFIDENCE);
+        assert_eq!(
+            decision.detail,
+            "Looks like a receipt (“receipt”), but it is a phone photo and the total may be faint, so check it against the picture."
+        );
+    }
+
+    #[test]
+    fn an_invoice_marked_paid_is_checked_with_or_without_the_ai() {
+        let doc = analyze("adobe-invoice-nov.pdf", "Adobe\nInvoice\nTotal $59.99\nPAID\nPaid by Visa ending 4242\n");
+        let decision = decide(&doc, Uuid::nil(), &[], None, None);
+        assert_eq!(decision.folder, "invoices");
+        assert!(decision.needs_review);
+        assert_eq!(
+            decision.detail,
+            "Looks like an invoice (“invoice”), but it is marked paid, so it may belong in Receipts or Expenses."
+        );
+        let mut ai = ai_receipts();
+        ai.folder = "invoices".into();
+        let decision = decide(&doc, Uuid::nil(), &[], Some(&ai), None);
+        assert_eq!(decision.source, Source::Jev);
+        assert!(decision.needs_review);
+        assert!(decision.detail.contains("marked paid"), "{}", decision.detail);
+    }
+
+    #[test]
+    fn a_mileage_log_and_a_note_are_checked() {
+        let log = analyze("mileage_log_2025.xlsx", "Mileage log 2025\nTotal business miles\t1842\n");
+        let decision = decide(&log, Uuid::nil(), &[], None, None);
+        assert_eq!(decision.folder, "expenses");
+        assert!(decision.needs_review);
+        assert!(decision.detail.starts_with("Looks like an expense record (“mileage log”), but"), "{}", decision.detail);
+        let note = analyze("note_from_maya.txt", "Hi! Here's everything I could find. The coffee one was a client meeting.\n");
+        let decision = decide(&note, Uuid::nil(), &[], None, None);
+        assert_eq!(decision.folder, "other");
+        assert!(decision.needs_review);
+        assert!(decision.detail.contains("reads like a note"), "{}", decision.detail);
     }
 }

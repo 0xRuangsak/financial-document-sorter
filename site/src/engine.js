@@ -2,6 +2,8 @@
 
 export const FIELD_LABELS = { vendor: 'vendor', filename: 'name', text: 'text' };
 
+const reCache = new Map();
+
 function compile(rule) {
   if (rule.op === 'matches') {
     let src = rule.value;
@@ -16,8 +18,8 @@ function compile(rule) {
 export function ruleMatch(rule, doc) {
   const hay = String(doc[rule.field] ?? '');
   if (rule.op === 'matches') {
-    rule._re ||= compile(rule);
-    const m = hay.match(rule._re);
+    if (!reCache.has(rule.value)) reCache.set(rule.value, compile(rule));
+    const m = hay.match(reCache.get(rule.value));
     return m ? (m[2] || m[0]) : null;
   }
   const needle = String(rule.value).trim().toLowerCase();

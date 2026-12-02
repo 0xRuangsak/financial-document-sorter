@@ -47,15 +47,16 @@ function recompute() {
 // ---------- formatting ----------
 const money = (n, cur) => n == null ? null : new Intl.NumberFormat('en-US', { style: 'currency', currency: cur }).format(n);
 const day = (iso) => new Date(iso + 'T12:00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+const fname = (name) => esc(name).replace(/([_\-.])/g, '$1<wbr>');
 const ext = (name) => (name.split('.').pop() || '').toUpperCase();
 
 function confBadge(r) {
-  if (r.method === 'You') return '<span class="badge-you">You</span>';
+  if (r.method === 'You') return '';
   const b = band(r.confidence);
   return `<span class="${b.cls}" title="Confidence">${b.word} ${b.pct}%</span>`;
 }
 function methodPill(r) {
-  if (r.method === 'You') return '<span class="badge border border-ink/20 bg-white text-ink">Moved by you</span>';
+  if (r.method === 'You') return '<span class="badge-you">You</span>';
   if (r.method === 'AI') return '<span class="badge border border-line bg-paper text-slate">AI</span>';
   return `<span class="badge bg-teal-50 text-teal-700">${esc(r.method)}</span>`;
 }
@@ -87,7 +88,7 @@ function renderPile() {
     return `<li class="pile-card flex min-w-0 items-center gap-2.5 rounded-lg border border-line bg-white p-2.5 shadow-sm" style="transform: rotate(${rot}deg)" data-id="${d.id}">
       <span class="shrink-0">${thumb(d.kind)}</span>
       <span class="min-w-0">
-        <span class="block break-all font-mono text-[11.5px] font-semibold leading-snug text-ink">${esc(d.filename)}</span>
+        <span class="block [overflow-wrap:anywhere] font-mono text-[11.5px] font-semibold leading-snug text-ink">${fname(d.filename)}</span>
         <span class="mt-0.5 block text-[11px] text-slate">${ext(d.filename)}${d.kind === 'photo' ? ' · phone photo' : ''}</span>
       </span>
     </li>`;
@@ -120,7 +121,7 @@ function renderList() {
     return `<li class="flex gap-3 p-4 ${cls}" data-id="${id}">
       <span class="mt-0.5 shrink-0">${thumb(d.kind)}</span>
       <div class="min-w-0 flex-1">
-        <p class="break-all font-mono text-[13px] font-semibold">${esc(d.filename)}</p>
+        <p class="[overflow-wrap:anywhere] font-mono text-[13px] font-semibold">${fname(d.filename)}</p>
         <p class="tnum mt-0.5 text-xs text-slate">${meta}</p>
         <div class="mt-2 flex flex-wrap items-center gap-1.5">
           ${folderPill(r.folder)} ${methodPill(r)} ${confBadge(r)}
@@ -321,6 +322,7 @@ async function sortPile() {
   $('#sort-btn').textContent = 'Sorted';
   renderAll();
   status(finishSummary());
+  $('#jump-queue').hidden = !state.filed.some((id) => resultOf(id).needsReview);
 }
 
 function reset() {
@@ -335,6 +337,7 @@ function reset() {
   $('#sort-btn').disabled = false;
   $('#sort-btn').textContent = 'Sort the pile';
   $('#reset-btn').disabled = true;
+  $('#jump-queue').hidden = true;
   renderPile();
   renderAll();
   status('Reset. The pile is back, with only the three firm rules.');

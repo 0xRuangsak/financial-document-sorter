@@ -1,7 +1,9 @@
 //! Pull searchable text out of an uploaded file.
-//! PDFs use their text layer. PNGs may carry a `vault-text` tEXt chunk written
-//! by the sample generator. Images of real scans often have neither; those are
-//! classified from the filename and, when Jev accepts the pixels, from the image.
+//! PDFs use their text layer. Sample images carry their words with them: a PNG
+//! in a `clerkbox-text` (or older `vault-text`) tEXt chunk, a JPEG in a comment
+//! (COM) segment that starts `clerkbox-text:`. Real phone photos have neither;
+//! those are classified from the filename and, when Jev accepts the pixels,
+//! from the image.
 
 pub fn text_from_bytes(filename: &str, bytes: &[u8]) -> String {
     let lower = filename.to_ascii_lowercase();
@@ -9,6 +11,8 @@ pub fn text_from_bytes(filename: &str, bytes: &[u8]) -> String {
         pdf_extract::extract_text_from_mem(bytes).unwrap_or_default()
     } else if lower.ends_with(".png") || bytes.starts_with(b"\x89PNG\r\n\x1a\n") {
         png_vault_text(bytes).unwrap_or_default()
+    } else if lower.ends_with(".jpg") || lower.ends_with(".jpeg") || bytes.starts_with(&[0xFF, 0xD8, 0xFF]) {
+        jpeg_comment_text(bytes).unwrap_or_default()
     } else if is_plain(&lower) {
         String::from_utf8_lossy(bytes).into_owned()
     } else if lower.ends_with(".xlsx") {
@@ -16,64 +20,7 @@ pub fn text_from_bytes(filename: &str, bytes: &[u8]) -> String {
     } else {
         String::new()
     };
-    let text: String = text.replace('\0', "").chars().take(20_000).collect();
-    plain_thai(&text)
-}
-
-/// Thai as Unicode spells it. Many Thai fonts draw a tone mark or vowel
-/// moved left or down as a separate glyph at a private-use code point
-/// (U+F700–U+F71A), and PDF text layers keep those, so "ใบแจ้งหนี้" reads
-/// back as "ใบแจ\u{F70B}งหนี้". Shaping also splits ำ into ํ and า.
-pub fn plain_thai(text: &str) -> String {
-    // U+F700 onward, in order: the shifted or tail-less letter, vowel or mark.
-    const VARIANTS: [char; 27] = [
-        '\u{0E10}', '\u{0E34}', '\u{0E35}', '\u{0E36}', '\u{0E37}', // ฐ, ิ ี ึ ื moved left
-        '\u{0E48}', '\u{0E49}', '\u{0E4A}', '\u{0E4B}', '\u{0E4C}', // ่ ้ ๊ ๋ ์ down and left
-        '\u{0E48}', '\u{0E49}', '\u{0E4A}', '\u{0E4B}', '\u{0E4C}', // ่ ้ ๊ ๋ ์ down
-        '\u{0E0D}', '\u{0E31}', '\u{0E4D}', '\u{0E47}', // ญ, ั ํ ็ moved left
-        '\u{0E48}', '\u{0E49}', '\u{0E4A}', '\u{0E4B}', '\u{0E4C}', // ่ ้ ๊ ๋ ์ left
-        '\u{0E38}', '\u{0E39}', '\u{0E3A}', // ุ ู ฺ down
-    ];
-    if !text.chars().any(|c| matches!(c, '\u{0E01}'..='\u{0E5B}' | '\u{F700}'..='\u{F71A}')) {
-        return text.to_string();
-    }
-    let mut mapped: Vec<char> = text
-        .chars()
-        .map(|c| match c {
-            '\u{F700}'..='\u{F71A}' => VARIANTS[(c as u32 - 0xF700) as usize],
-            _ => c,
-        })
-        .collect();
-    // A tone mark comes after the vowel above or below its letter (ผู้, not
-    // ผ ้ ู), and some PDFs store them the other way round.
-    for i in 1..mapped.len() {
-        let tone = matches!(mapped[i - 1], '\u{0E48}'..='\u{0E4B}');
-        let vowel = matches!(mapped[i], '\u{0E31}' | '\u{0E34}'..='\u{0E3A}' | '\u{0E47}');
-        if tone && vowel {
-            mapped.swap(i - 1, i);
-        }
-    }
-    // ํ then า (a tone mark may sit between) is ำ.
-    let mut out = String::with_capacity(text.len());
-    let mut i = 0;
-    while i < mapped.len() {
-        let c = mapped[i];
-        if c == '\u{0E4D}' {
-            let tone = mapped.get(i + 1).filter(|t| matches!(t, '\u{0E48}'..='\u{0E4B}'));
-            let next = i + 1 + usize::from(tone.is_some());
-            if mapped.get(next) == Some(&'\u{0E32}') {
-                if let Some(t) = tone {
-                    out.push(*t);
-                }
-                out.push('\u{0E33}');
-                i = next + 1;
-                continue;
-            }
-        }
-        out.push(c);
-        i += 1;
-    }
-    out
+    text.replace('\0', "").chars().take(20_000).collect()
 }
 
 /// The words in a spreadsheet: every cell's text, sheet by sheet, so a
@@ -226,7 +173,7 @@ fn is_plain(lower: &str) -> bool {
         || lower.ends_with(".json")
 }
 
-/// Read a PNG tEXt chunk whose keyword is `vault-text`.
+/// Read a PNG tEXt chunk whose keyword is `clerkbox-text` or `vault-text`.
 pub fn png_vault_text(bytes: &[u8]) -> Option<String> {
     const SIG: &[u8] = b"\x89PNG\r\n\x1a\n";
     if bytes.len() < SIG.len() + 12 || &bytes[..SIG.len()] != SIG {
@@ -243,7 +190,10 @@ pub fn png_vault_text(bytes: &[u8]) -> Option<String> {
         }
         if kind == b"tEXt" {
             let data = &bytes[start..end];
-            if let Some(text) = data.strip_prefix(b"vault-text\0") {
+            let text = data
+                .strip_prefix(b"clerkbox-text\0")
+                .or_else(|| data.strip_prefix(b"vault-text\0"));
+            if let Some(text) = text {
                 let owned = String::from_utf8_lossy(text).into_owned();
                 if !owned.trim().is_empty() {
                     return Some(owned);
@@ -254,6 +204,50 @@ pub fn png_vault_text(bytes: &[u8]) -> Option<String> {
             break;
         }
         offset = end + 4;
+    }
+    None
+}
+
+/// Read a JPEG comment (COM, 0xFFFE) segment that starts `clerkbox-text:`.
+/// Only the header segments before the image data are walked.
+pub fn jpeg_comment_text(bytes: &[u8]) -> Option<String> {
+    const PREFIX: &[u8] = b"clerkbox-text:";
+    if !bytes.starts_with(&[0xFF, 0xD8]) {
+        return None;
+    }
+    let mut at = 2;
+    while at + 4 <= bytes.len() {
+        if bytes[at] != 0xFF {
+            return None;
+        }
+        let marker = bytes[at + 1];
+        // Fill bytes, and markers that carry no length.
+        if marker == 0xFF {
+            at += 1;
+            continue;
+        }
+        if marker == 0x01 || (0xD0..=0xD7).contains(&marker) {
+            at += 2;
+            continue;
+        }
+        // Start of scan or end of image: no more header segments.
+        if marker == 0xDA || marker == 0xD9 {
+            return None;
+        }
+        let len = u16::from_be_bytes([bytes[at + 2], bytes[at + 3]]) as usize;
+        if len < 2 {
+            return None;
+        }
+        let data = bytes.get(at + 4..at + 2 + len)?;
+        if marker == 0xFE {
+            if let Some(text) = data.strip_prefix(PREFIX) {
+                let owned = String::from_utf8_lossy(text).trim_start().to_string();
+                if !owned.trim().is_empty() {
+                    return Some(owned);
+                }
+            }
+        }
+        at += 2 + len;
     }
     None
 }
@@ -292,7 +286,7 @@ fn is_windows_program(bytes: &[u8]) -> bool {
     bytes.get(at..at + 4) == Some(b"PE\0\0".as_slice())
 }
 
-/// An archive holds other files; Vault files documents one by one, so the
+/// An archive holds other files; Clerkbox files documents one by one, so the
 /// person adding it is asked to unpack it first.
 pub fn is_archive(filename: &str, bytes: &[u8]) -> bool {
     let lower = filename.to_ascii_lowercase();
@@ -406,39 +400,56 @@ mod tests {
 
     #[test]
     fn a_spreadsheet_is_read_cell_by_cell() {
-        let bytes = std::fs::read(concat!(env!("CARGO_MANIFEST_DIR"), "/../samples/inbox/studio-floorplan.xlsx")).unwrap();
+        let bytes = std::fs::read(concat!(env!("CARGO_MANIFEST_DIR"), "/../samples/inbox/mileage_log_2025.xlsx")).unwrap();
         let text = xlsx_text(&bytes).expect("a real workbook");
-        assert!(text.contains("Floor plan, Paypers Studio"), "{text}");
-        assert!(text.contains("Studio A\t42"), "{text}");
+        assert!(text.contains("Mileage log 2025"), "{text}");
+        assert!(text.contains("Total business miles\t1842"), "{text}");
         assert_eq!(xlsx_text(b"PK not really a workbook"), None);
     }
 
-    #[test]
-    fn thai_pdfs_are_read_and_filed() {
-        let read = |name: &str| {
-            let path = format!("{}/../samples/inbox/{name}", env!("CARGO_MANIFEST_DIR"));
-            let text = text_from_bytes(name, &std::fs::read(path).unwrap());
-            (crate::keywords::classify(name, &text).folder, crate::extract::analyze(name, &text).fields, text)
-        };
-        let (folder, fields, text) = read("inv-2568-031.pdf");
-        assert!(text.contains("ใบแจ้งหนี้") && text.contains("ยอดชำระทั้งสิ้น"), "{text}");
-        assert_eq!(folder, "invoices", "{text}");
-        assert_eq!(fields.amount_cents, Some(1_926_000), "{text}");
-        assert_eq!(fields.doc_date, chrono::NaiveDate::from_ymd_opt(2025, 12, 5), "{text}");
-        assert_eq!(crate::extract::currency_of(&text), "THB");
-        let (folder, fields, text) = read("wht-northwind-nov.pdf");
-        assert_eq!(folder, "tax_forms", "{text}");
-        assert_eq!(fields.amount_cents, Some(4_000_000), "{text}");
-        assert_eq!(fields.doc_date, chrono::NaiveDate::from_ymd_opt(2025, 11, 28), "{text}");
+    /// A JPEG header with one COM segment, then the start of scan.
+    fn jpeg_with_comment(comment: &[u8]) -> Vec<u8> {
+        let mut out = vec![0xFF, 0xD8, 0xFF, 0xE0, 0x00, 0x10];
+        out.extend_from_slice(b"JFIF\0\x01\x01\0\0\x01\0\x01\0\0");
+        out.extend_from_slice(&[0xFF, 0xFE]);
+        out.extend_from_slice(&((comment.len() + 2) as u16).to_be_bytes());
+        out.extend_from_slice(comment);
+        out.extend_from_slice(&[0xFF, 0xDA, 0x00, 0x02, 0x12, 0x34, 0xFF, 0xD9]);
+        out
     }
 
     #[test]
-    fn thai_glyph_variants_read_as_plain_thai() {
-        assert_eq!(plain_thai("ใบแจ\u{F70B}งหนี้"), "ใบแจ้งหนี้");
-        assert_eq!(plain_thai("จ\u{0E4D}\u{0E32}นวน"), "จำนวน");
-        assert_eq!(plain_thai("น\u{0E4D}\u{0E49}\u{0E32}"), "น\u{0E49}\u{0E33}");
-        assert_eq!(plain_thai("ผ\u{0E49}\u{0E39}ขาย"), "ผู้ขาย");
-        assert_eq!(plain_thai("Total: $86.40"), "Total: $86.40");
+    fn a_jpeg_comment_carries_the_photo_text() {
+        let bytes = jpeg_with_comment(b"clerkbox-text:CEDAR STREET COFFEE\nTOTAL $14.25\n");
+        assert_eq!(jpeg_comment_text(&bytes).as_deref(), Some("CEDAR STREET COFFEE\nTOTAL $14.25\n"));
+        assert_eq!(text_from_bytes("IMG_4471.jpg", &bytes), "CEDAR STREET COFFEE\nTOTAL $14.25\n");
+        // Another program's comment is not our text.
+        assert_eq!(jpeg_comment_text(&jpeg_with_comment(b"Created with GIMP")), None);
+        assert_eq!(jpeg_comment_text(b"\xFF\xD8\xFF"), None);
+        assert_eq!(jpeg_comment_text(b"not a jpeg"), None);
+        // The shipped phone photo reads the same way.
+        let path = concat!(env!("CARGO_MANIFEST_DIR"), "/../samples/inbox/IMG_4471.jpg");
+        let text = text_from_bytes("IMG_4471.jpg", &std::fs::read(path).unwrap());
+        assert!(text.contains("CEDAR STREET COFFEE"), "{text}");
+    }
+
+    #[test]
+    fn png_text_chunks_under_either_name() {
+        fn png_with(keyword: &[u8], text: &[u8]) -> Vec<u8> {
+            let mut out = b"\x89PNG\r\n\x1a\n".to_vec();
+            let data = [keyword, b"\0", text].concat();
+            out.extend_from_slice(&(data.len() as u32).to_be_bytes());
+            out.extend_from_slice(b"tEXt");
+            out.extend_from_slice(&data);
+            out.extend_from_slice(&[0, 0, 0, 0]);
+            out.extend_from_slice(&[0, 0, 0, 0]);
+            out.extend_from_slice(b"IEND");
+            out.extend_from_slice(&[0, 0, 0, 0]);
+            out
+        }
+        assert_eq!(png_vault_text(&png_with(b"clerkbox-text", b"Receipt")).as_deref(), Some("Receipt"));
+        assert_eq!(png_vault_text(&png_with(b"vault-text", b"Receipt")).as_deref(), Some("Receipt"));
+        assert_eq!(png_vault_text(&png_with(b"Comment", b"Receipt")), None);
     }
 
     #[test]
