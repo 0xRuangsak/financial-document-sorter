@@ -1,6 +1,8 @@
-# Vault
+# Faem
 
-Vault sorts a client's year-end documents into the folders a preparer actually works from, then lets that preparer search the same pile. It is a Paypers pitch slice for an accounting firm, not a second ledger and not a practice-management suite.
+Faem sorts a client's pile of documents into the folders a preparer actually works from, then lets that preparer search the same pile. It is a product of its own for accounting offices, not a second ledger and not a practice-management suite. Its name comes from แฟ้ม ("folder"), and its mascot is Muek the octopus: see [brand/](brand/README.md).
+
+The code still says `vault` in a few places nobody sees: the Rust crate, the Compose project, the database, and `VAULT_PORT`.
 
 The demo firm is **Northline Ledger**. The three clients are fictional: **Paypers Studio** (Ploy), **Harbor Bakehouse**, and **Lumen Clinic**. Nothing in the sample files is a real person or a real business.
 
@@ -15,7 +17,7 @@ make up
 The first run copies `.env.example` to `.env`, builds the images (a few minutes, for the Rust API), starts Postgres, the API, and the web app, and waits until they answer. Then it prints where to go:
 
 ```
-  Vault is running.
+  Faem is running.
 
   App             http://localhost:8080/
   Demo start      http://localhost:8080/#/studio/inbox   Paypers Studio's unsorted pile
@@ -43,8 +45,8 @@ Put the Jev key in `.env` for live classification. The demo still files every sa
 
 1. Open the **Demo start** link. Paypers Studio's nine files sit in the inbox as a loose pile. They are already searchable; nothing is filed yet.
 2. Press **Sort 9 files**. Each paper leaves the pile as it is filed and the folder counts tick up. Staples goes to Expenses because a rule says so, even though the page is a store receipt. The W-2 and the payroll register go by rule too. The coffee photo goes to Jev when the key works.
-3. The run ends with **Check 3 files**. It opens the first unsure file and asks one question: does it belong here? Press **Yes, keep it** or pick another folder, and Vault moves on to the next one by itself. After the last one it says so, and the inbox reads **All caught up**.
-4. One of the three is the coffee photo. A shop receipt can belong in Receipts or Expenses depending on the firm's habit, so Vault asks (**Keep in Receipts** or **Move to Expenses**, side by side) until a rule decides. Move it to Expenses and Vault offers **Always file Bluebottle Coffee in Expenses?** One click makes it a rule for this client (or for every client), and the rule can be undone right there; you never had to open the Rules page.
+3. The run ends with **Check 3 files**. It opens the first unsure file and asks one question: does it belong here? Press **Yes, keep it** or pick another folder, and Faem moves on to the next one by itself. After the last one it says so, and the inbox reads **All caught up**.
+4. One of the three is the coffee photo. A shop receipt can belong in Receipts or Expenses depending on the firm's habit, so Faem asks (**Keep in Receipts** or **Move to Expenses**, side by side) until a rule decides. Move it to Expenses and Faem offers **Always file Bluebottle Coffee in Expenses?** One click makes it a rule for this client (or for every client), and the rule can be undone right there; you never had to open the Rules page.
 5. Open **Rules** to see it written as a sentence beside the firm's other rules. **Re-run rules** moves files already filed.
 6. **Reset the demo pile** (under the folders) runs the demo again without a restart.
 
@@ -66,7 +68,7 @@ cd frontend && npm ci && npm run dev
 
 ## What you can do
 
-- Drop files anywhere on a client's page, or press **Add files**. Up to 25 at a time, 12 MB each. They land in that client's **inbox** and wait. Text is read on arrival (PDF text, text files, and the cells of `.xlsx` spreadsheets), so the inbox is searchable and the file panel can show what Vault read from a spreadsheet. Other types are stored and filed from the filename. Programs (`.exe` and the like) and compressed folders (`.zip`, which should be unzipped first) are refused with a reason, and so is a file that is not what its name says (a "PDF" that is not a readable PDF), with a note to ask the client for a new copy. A file the client already sent is reported instead of added twice, with **Open it**, and a file that is already in another client is added but flagged, with **Delete it here** in the message.
+- Drop files anywhere on a client's page, or press **Add files**. Up to 25 at a time, 12 MB each. They land in that client's **inbox** and wait. Text is read on arrival (PDF text, text files, and the cells of `.xlsx` spreadsheets), so the inbox is searchable and the file panel can show what Faem read from a spreadsheet. Other types are stored and filed from the filename. Programs (`.exe` and the like) and compressed folders (`.zip`, which should be unzipped first) are refused with a reason, and so is a file that is not what its name says (a "PDF" that is not a readable PDF), with a note to ask the client for a new copy. A file the client already sent is reported instead of added twice, with **Open it**, and a file that is already in another client is added but flagged, with **Delete it here** in the message.
 - **Sort** files everything in the inbox, one at a time, and shows each one as it lands.
 - **All folders** shows the result as folders: each one with its count, its first few files, and how many need review. Open one to see its files.
 - Folders, per client: Income, Expenses, Payroll, Bank Statements, Tax Forms, Invoices, Receipts, Other. Plus **To check** for anything filed without confidence.
@@ -74,7 +76,7 @@ cd frontend && npm ci && npm run dev
 - Search one client's files, inbox included. Every word has to appear somewhere: file name, vendor, folder name, or the text. When nothing matches exactly, a typo falls back to close matches, and the page says so. Numbers stay exact. Matches in other clients are listed with their amount and open in that client.
 - Open a file to see why it is where it is, in one sentence. Change its folder and it moves at once. Undo (or Ctrl+Z) puts it back exactly as it was, review flag included. **History** lists every file moved or checked by hand, newest first, with where it came from and **Put back**. While the file panel is open, what a keep or move did is said inside the panel, with Undo, so nothing covers its buttons; the browser's Back button closes the panel. Send it back to the inbox, or delete it after a confirmation.
 - **Check** walks through the unsure files one at a time, in list order: keep each one with one click, move it, or skip it for now, and the next one opens by itself. Each row in **To check** also has its own Keep button.
-- Move a file whose vendor is known and Vault offers to make it a rule, so the same vendor goes to the same folder next time.
+- Move a file whose vendor is known and Faem offers to make it a rule, so the same vendor goes to the same folder next time.
 - Every screen shows one next step when there is one: sort what is waiting, then review what is unsure.
 - Folder tiles show each file's vendor and amount, and mark files a rule filed.
 - Opening the app without a link returns to the page used last on that device. On a new device it opens a client with files waiting, else the client worked on most recently.
@@ -107,14 +109,14 @@ Text comes from the PDF text layer, from plain text and CSV, and from a `vault-t
 ## Decisions
 
 - **Inbox first.** The pile exists on screen before anything is filed, and nothing is filed until someone presses Sort. That is the moment the pitch is about, so the app shows it instead of hiding it in a folder on disk. See [docs/ux-review.md](docs/ux-review.md) for the audit behind the redesign.
-- **English only.** The sample documents and the UI are English. Paypers itself is Thai; this pitch is not.
+- **English only.** The sample documents and the app are English; the landing page is Thai. Reading Thai documents is the first thing the pilot has to prove.
 - **No accounts.** The laptop is the trust boundary. Do not put this on an open network.
 - **Eight folders**, split so an invoice (asks to be paid) is not a receipt (already paid), and Expenses is where a firm rule can send a receipt it does not want left in Receipts. Staples is that example.
 - **Rules beat the model on purpose.** Skipping the API call is the feature, not a shortcut. Every file says which rule moved it.
 - **Plain words on screen.** The API's classifier names (`rule`, `jev`, `keyword`, `manual`, `pending`) become "Rule", "AI", "Keywords", "You", and "Not sorted yet". Labels live in `frontend/src/labels.ts`.
-- **Astryx for the controls, Paypers for the look.** Components are Astryx (`@astryxdesign/core` 0.7.17). The Paypers look is an Astryx theme made with the theme editor (`frontend/themes/paypers`): indigo `#444fbf` accent, IBM Plex Sans Thai, pill buttons, the blue-tinted shadow, light only, success green from the income green. It follows `DESIGN.md` in [paypers-ai/paypers-landing](https://github.com/paypers-ai/paypers-landing). The app uses theme tokens, not hex values. Change the theme with `npx astryx experimental theme editor set paypers …`.
+- **Astryx for the controls, Faem for the look.** Components are Astryx (`@astryxdesign/core` 0.7.17). The Faem look is an Astryx theme made with the theme editor (`frontend/themes/faem`): coral ink `#B83A29` accent, Anuphan, rounded corners, light only. The app uses theme tokens, not hex values. Change the theme with `npx astryx experimental theme editor set faem …`. The brand itself (name, Muek, colours, type) is in [brand/](brand/README.md).
 - **One piece of motion.** A paper leaving the pile as it is filed. It respects reduced motion.
-- **Demo names** stay inside the Paypers fiction where it exists (Paypers Studio, Ploy) and use Harbor Bakehouse, Lumen Clinic, and Mira Chen elsewhere. No Acme, no John Doe.
+- **Demo names** are fictional: Paypers Studio (Ploy), Harbor Bakehouse, Lumen Clinic, and Mira Chen. No Acme, no John Doe.
 - **Jev key** lives in gitignored `.env`. `.env.example` has a placeholder. Compose reads `.env`. A placeholder or a blank key turns Jev off.
 - **Postgres** is the only database. Schema is `backend/migrations`, applied by the API on boot.
 
@@ -124,18 +126,19 @@ Text comes from the PDF text layer, from plain text and CSV, and from a `vault-t
 |---|---|
 | `backend/` | Rust API, classifier, rules, tests |
 | `frontend/` | Vite, React 19, Tailwind v4, Astryx |
-| `frontend/themes/paypers/` | The Paypers Astryx theme, owned by the theme editor |
+| `frontend/themes/faem/` | The Faem Astryx theme, owned by the theme editor |
+| `brand/` | Faem's name, Muek the octopus (`muek.svg`, `mark.svg`), colours and type |
 | `samples/` | Generated PDFs and one receipt image. `manifest.json` names the clients, the sorted library, the rules, and which client's inbox gets the pile. Regenerate with `python3 scripts/generate_samples.py` |
 | `scripts/up.sh` | What `make up` runs |
 | `docs/problem-solution-fit.md` | Is the pain real, what firms do today, what already exists, and the fit verdict, with sources and an interview script |
 | `docs/market-research.md` | Earlier competitor and price notes (see the correction at its top) |
 | `docs/ux-review.md` | The usability audit and what changed |
-| `landing/` | The sales landing page for Thai accounting offices, built with the Paypers landing-page kit: `index.html` is the page (a fragment, as the claude.ai Artifact tool publishes it), `standalone.html` the same page as a whole document, served at `/landing/`. Regenerate `standalone.html` after an edit with the kit's `check-page.mjs <folder> --standalone`. `fonts/` includes Satoshi, whose licence allows Paypers' own pages and private repos but not a public repo or anyone outside Paypers: remove it before this repo goes public. |
-| `pitch/index.html` | The slide deck, also served at `/pitch/`: the evidence, the fit verdict, and a four-week test as the ask. Arrow keys move, N shows notes, F is full screen, print for a PDF. |
+| `landing/` | The Faem landing page for Thai accounting offices, served at `/landing/`: one page, Muek, and an email box on the first screen and at the end. Emails go to `POST /api/signups` and into the `signups` table. Read them with `docker compose exec db psql -U vault -c "select email, source, created_at from signups"` while `make up` runs; Ctrl+C deletes the database, so copy them out first. |
+| `pitch/index.html` | The internal pitch deck, written when the product was going to be part of Paypers (it still says Vault and argues for reaching offices through Paypers), also served at `/pitch/`: the evidence, the fit verdict, and a four-week test as the ask. Arrow keys move, N shows notes, F is full screen, print for a PDF. |
 
 ## Tests
 
-`make test` runs 32 tests: rule priority, a rule outranking a confident Jev answer, keyword folders, money and date parsing, filename patterns, client-scoped rules, a broken regular expression, reading a PDF text layer, the inbox state, which file types may open in the browser, which files are programs, archives or damaged, reading a spreadsheet's cells, why a shop receipt asks, what a file without words says, and that the shipped sample manifest parses and names a real pile. It does not call Jev and does not need Postgres.
+`make test` runs 33 tests: rule priority, a rule outranking a confident Jev answer, keyword folders, money and date parsing, filename patterns, client-scoped rules, a broken regular expression, reading a PDF text layer, the inbox state, which file types may open in the browser, which files are programs, archives or damaged, which emails the landing page accepts, reading a spreadsheet's cells, why a shop receipt asks, what a file without words says, and that the shipped sample manifest parses and names a real pile. It does not call Jev and does not need Postgres.
 
 ## Open issues
 

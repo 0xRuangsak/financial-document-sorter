@@ -22,7 +22,7 @@ export interface Folder {
   criteria: string;
 }
 
-/** What Vault decided before a preparer moved the file. */
+/** What Faem decided before a preparer moved the file. */
 export interface PreviousDecision {
   folderSlug: string;
   classifier: string;
@@ -178,7 +178,7 @@ export function restoreDocument(doc: DocumentRow) {
   });
 }
 
-/** Put a document back to a recorded decision, such as Vault's own before a hand move. */
+/** Put a document back to a recorded decision, such as Faem's own before a hand move. */
 export function restoreDecision(id: string, decision: PreviousDecision) {
   return api<DocumentRow>(`/api/documents/${id}/decision`, {
     method: 'PUT',
@@ -259,7 +259,7 @@ export function fileUrl(id: string) {
   return `/api/documents/${id}/file`;
 }
 
-/** The words Vault read from a file, as plain text. */
+/** The words Faem read from a file, as plain text. */
 export function textUrl(id: string) {
   return `/api/documents/${id}/text`;
 }

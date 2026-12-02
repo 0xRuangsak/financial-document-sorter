@@ -60,7 +60,7 @@ export function RulesPage(props: Props) {
       <VStack gap={2}>
         <Heading level={1}>Rules</Heading>
         <Text color="secondary" display="block" className="max-w-prose">
-          A rule tells Vault where a kind of document always goes, so the firm's habits win
+          A rule tells Faem where a kind of document always goes, so the firm's habits win
           {props.aiOn ? ' over the AI' : ''}. A rule can also sit in the sidebar under “Files by rule”, as a list of every file
           it matches.
         </Text>
@@ -73,7 +73,7 @@ export function RulesPage(props: Props) {
           </Heading>
         </HStack>
         {rules.length === 0 ? (
-          <Text color="secondary">No rules yet. Vault sorts every file on its own until you add one.</Text>
+          <Text color="secondary">No rules yet. Faem sorts every file on its own until you add one.</Text>
         ) : (
           <VStack as="ul" gap={0} className="divide-y divide-border rounded-lg border border-border">
             {rules.map((rule) => (

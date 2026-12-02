@@ -19,7 +19,7 @@ export function sortedBy(doc: DocumentRow): string {
   }
 }
 
-/** "going by the words in the file": how Vault made a choice, for a sentence. */
+/** "going by the words in the file": how Faem made a choice, for a sentence. */
 export function howChosen(classifier: string): string {
   switch (classifier) {
     case 'rule':

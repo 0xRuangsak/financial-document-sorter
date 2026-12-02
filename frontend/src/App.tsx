@@ -243,7 +243,7 @@ export function App() {
         {loadError && (
           <Banner
             status="error"
-            title="Vault cannot reach its API"
+            title="Faem cannot reach its API"
             description={`${loadError} Check that the api container is running, then try again.`}
             endContent={<Button label="Try again" size="sm" onClick={() => void load()} />}
             collapsible={false}
@@ -301,7 +301,7 @@ export function App() {
               confirmDelete={(doc, run, note) =>
                 confirm.show({
                   title: `Delete ${client.name}'s copy of ${doc.filename}?`,
-                  description: note ?? 'The file is removed from Vault for good. The client still has their own copy.',
+                  description: note ?? 'The file is removed from Faem for good. The client still has their own copy.',
                   actionLabel: 'Delete file',
                   onAction: async () => {
                     await run();
@@ -329,14 +329,17 @@ function Header({
   return (
     <header className="border-b border-border bg-surface">
       <HStack gap={6} vAlign="center" wrap="wrap" className="mx-auto max-w-screen-2xl px-4 py-3 md:px-8">
-        <VStack gap={0}>
-          <Text weight="bold" size="lg" display="block">
-            Vault
-          </Text>
-          <Text type="supporting" color="secondary" display="block">
-            Sorts your clients' documents into folders
-          </Text>
-        </VStack>
+        <HStack gap={3} vAlign="center">
+          <img src="/mark.svg" alt="" width={40} height={40} className="size-10 shrink-0" />
+          <VStack gap={0}>
+            <Text weight="bold" size="lg" display="block">
+              Faem
+            </Text>
+            <Text type="supporting" color="secondary" display="block">
+              Sorts your clients' documents into folders
+            </Text>
+          </VStack>
+        </HStack>
         <TabList value={tab} onChange={(value) => onTab(value as 'documents' | 'rules')}>
           <Tab value="documents" label="Documents" />
           <Tab value="rules" label="Rules" />
@@ -647,7 +650,7 @@ function DocumentsPage(props: PageProps) {
 
   /**
    * Offer to remember a hand correction as a rule: the preparer moved this file
-   * away from Vault's choice, its vendor is known, and no rule covers it yet.
+   * away from Faem's choice, its vendor is known, and no rule covers it yet.
    */
   function offerFor(doc: DocumentRow | null): RuleOffer | null {
     if (!doc || doc.classifier !== 'manual' || doc.folderSlug === INBOX) return null;
@@ -977,7 +980,7 @@ function DocumentsPage(props: PageProps) {
     }
   }
 
-  /** Put a hand-moved file back where Vault had filed it. */
+  /** Put a hand-moved file back where Faem had filed it. */
   async function onPutBack(doc: DocumentRow) {
     if (!doc.previous) return;
     try {
@@ -1069,7 +1072,7 @@ function DocumentsPage(props: PageProps) {
   const descriptions: Record<View['kind'], string | undefined> = {
     inbox: undefined,
     all: 'Every sorted file, by folder. Open a folder, or scan the full list below.',
-    review: 'Vault was not sure where these go. Keep each one where it is, or open it to move it.',
+    review: 'Faem was not sure where these go. Keep each one where it is, or open it to move it.',
     changed: 'Every file you moved or checked, newest first. Open one to move it back.',
     folder: view.kind === 'folder' ? folders.find((item) => item.slug === view.slug)?.description : undefined,
     saved: 'Every file this rule matches, wherever it is filed.',
@@ -1104,7 +1107,7 @@ function DocumentsPage(props: PageProps) {
         <Banner
           status="warning"
           title={`Next: ${plural(reviewCount, 'file')} to check`}
-          description="Vault was not sure where these go. Keep each one, or move it. One click each."
+          description="Faem was not sure where these go. Keep each one, or move it. One click each."
           collapsible={false}
           endContent={<Button label={`Check ${plural(reviewCount, 'file')}`} size="sm" variant="primary" onClick={startReview} />}
         />

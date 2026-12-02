@@ -35,7 +35,7 @@ interface Props {
   /** Take back the rule just made from this offer. */
   onUndoRule: () => void;
   onDismissOffer: () => void;
-  /** Move a hand-moved file back to where Vault had filed it. */
+  /** Move a hand-moved file back to where Faem had filed it. */
   onPutBack: (doc: DocumentRow) => void;
   clientName: string;
   aiOn: boolean | null;
@@ -157,7 +157,7 @@ function Body(props: Props & { doc: DocumentRow }) {
         {doc.previous && doc.previous.folderSlug !== doc.folderSlug && (
           <HStack gap={3} wrap="wrap" vAlign="center" className="justify-between rounded-lg border border-border px-3 py-2">
             <Text type="supporting" color="secondary">
-              Vault had filed it in {folderName(doc.previous.folderSlug)}, {howChosen(doc.previous.classifier)}.
+              Faem had filed it in {folderName(doc.previous.folderSlug)}, {howChosen(doc.previous.classifier)}.
             </Text>
             <Button label={`Put it back in ${folderName(doc.previous.folderSlug)}`} size="sm" variant="ghost" onClick={() => props.onPutBack(doc)} />
           </HStack>
@@ -181,7 +181,7 @@ function Body(props: Props & { doc: DocumentRow }) {
                   Always file {offer.vendor} in {folderName(offer.folderSlug)}?
                 </Text>
                 <Text color="secondary" display="block">
-                  Vault will file new {offer.vendor} documents there by itself{aiOn ? ', before the AI looks' : ''}. Pick “every client” only if
+                  Faem will file new {offer.vendor} documents there by itself{aiOn ? ', before the AI looks' : ''}. Pick “every client” only if
                   your firm files {offer.vendor} this way for everyone. You can change it later under Rules.
                 </Text>
               </VStack>
@@ -271,7 +271,7 @@ function Preview({ doc }: { doc: DocumentRow }) {
   return <ReadText doc={doc} frame={frame} />;
 }
 
-/** For a file the browser cannot show (a spreadsheet): the words Vault read from it. */
+/** For a file the browser cannot show (a spreadsheet): the words Faem read from it. */
 function ReadText({ doc, frame }: { doc: DocumentRow; frame: string }) {
   const [text, setText] = useState<string | null>(null);
   useEffect(() => {
@@ -292,7 +292,7 @@ function ReadText({ doc, frame }: { doc: DocumentRow; frame: string }) {
     return (
       <VStack gap={1}>
         <Text type="supporting" color="secondary">
-          What Vault read from this file (the browser cannot show it):
+          What Faem read from this file (the browser cannot show it):
         </Text>
         <Text as="p" display="block" className={`${frame} max-h-80 overflow-auto whitespace-pre-wrap p-4 font-mono text-sm`}>
           {text}
@@ -304,7 +304,7 @@ function ReadText({ doc, frame }: { doc: DocumentRow; frame: string }) {
     <Text as="p" color="secondary" display="block" className={`${frame} p-4`}>
       {text == null
         ? 'Loading…'
-        : 'The browser cannot show this kind of file and Vault found no words in it. Open the original to look before you decide.'}
+        : 'The browser cannot show this kind of file and Faem found no words in it. Open the original to look before you decide.'}
     </Text>
   );
 }
