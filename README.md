@@ -31,6 +31,7 @@ The first run copies `.env.example` to `.env`, builds the images (a few minutes,
 ```
   Clerkbox is running.
 
+  Sign in         dana@fernhill-tax.example / clerkbox-demo   from .env; change it before anyone else can reach this
   App             http://localhost:8080/
   Demo pile       http://localhost:8080/#/ortiz/inbox   Ortiz Design Studio's 13 unsorted files (US)
   To check        http://localhost:8080/#/ortiz/review   the review queue, after a sort
@@ -48,8 +49,10 @@ The first run copies `.env.example` to `.env`, builds the images (a few minutes,
 | `make up` | Build, start, print the links, follow the API log. Ctrl+C cleans up. |
 | `make down` | Remove a stack started some other way (for example `docker compose up -d`), volumes included. |
 | `make clean` | Everything `make down` removes, plus the images this project built. |
-| `make test` | Backend tests (no database, no network), a frontend type-check and build, and a build of the public site. |
+| `make test` | Backend tests, a frontend type-check and build, and a build of the public site. The few database tests run when `CLERKBOX_TEST_DATABASE_URL` points at a Postgres (CI sets it) and skip otherwise. |
 | `CLERKBOX_PORT=8090 make up` | Use another port when 8080 is taken. |
+
+**Sign in** with the demo owner account from `.env`: **dana@fernhill-tax.example** / **clerkbox-demo** (`CLERKBOX_ADMIN_EMAIL` / `CLERKBOX_ADMIN_PASSWORD`; `make up` adds them to an older `.env` that lacks them). Change both before anyone else can reach the server; on the next boot the account takes the new password and every existing session is signed out.
 
 Put a Jev key in `.env` (`JEV_API_KEY=…`) for live AI filing. Without it, rules and keyword reading file every sample, so the demo always completes.
 
@@ -102,7 +105,7 @@ The demo practice is **Fernhill Tax & Bookkeeping** (fictional). Its clients:
 - **Search.** Every word must appear in the file name, vendor, folder or text; a typo falls back to close matches and says so. Filter results by folder, method or to-check. Matches in other clients are listed with their amounts.
 - **Records and names.** Every document gets a record (`backend/src/records.rs`): type (W-2, 1099-NEC/MISC/INT, P60, P45, T4, T4A, PAYG summary, bank statement, payroll register, receipt, invoice, mileage log, engagement letter, photo ID…), period (2025, 2024-25, 2025-12, 2025-11-02), payer or issuer, account last-4, and a suggested name. The firm can keep the suggestion or type its own; the stored file and the client's name are untouched.
 - **Checklist.** Each client has a request list (seeded from `samples/manifest.json`). An item is **Missing** until a document of its type arrives, **Needs review** while any match is in the inbox or flagged, and **Received** after that.
-- **Client share.** **Share with client** makes a link with a random 64-character token (244 random bits); only its SHA-256 is stored, so the link is shown once. Anyone with the link sees that client's checklist (labels and status only), files the firm marked ready, and an upload box; uploads land in the client's inbox marked as sent by the client. A wrong or turned-off link answers "not found". There are no accounts yet, so run the app only where you trust the network.
+- **Client share.** **Share with client** makes a link that works for 7, 30 (default) or 90 days, or until turned off. Its token is random (64 hex characters, 244 random bits) and stored only as a SHA-256, so the link is shown once. The client opens `#/share/<token>`; the fragment never reaches a server, and the page sends the token to the API in an `X-Share-Token` header, never in a path, so it is not in access logs. The client sees that client's checklist (labels and status only), files the firm marked ready, and an upload box; uploads land in the client's inbox marked as sent by the client. A wrong, expired or turned-off link answers "not found" and the page says "This link isn't open". Clients need no account.
 - **Global.** Each client has a country (US, UK, CA, AU). Amounts show in the document's currency ($, £, CA$, A$); a bare "$" takes the client's currency. Dates read day-first for UK and Australian clients (`05/04/2025` is 5 April) and display in that country's style. Tax years show as 2025 or 2024–25.
 - **Accessible.** Keyboard reachable throughout, visible focus, live regions for sort progress and rule previews, reduced-motion respected, and the layout works down to phone width.
 
@@ -154,7 +157,7 @@ GitHub Pages  ←  .github/workflows/pages.yml  ←  site/ (static, built with T
 
 A file is **waiting** (`folder_slug = 'inbox'`, classifier `pending`) after an upload or on first boot, and **filed** after a sort or a manual move. `POST /api/clients/:id/sort` streams each filed document. A sort claims each file before classifying it, so two sorts never file the same document twice, and a crash hands claimed files back to the inbox on the next boot. `POST /api/rules/preview` answers the rules builder's live preview without saving anything.
 
-The vault endpoints: `GET /api/clients/:id/checklist`, `GET|POST /api/clients/:id/shares`, `DELETE /api/shares/:id` (revoke), `PATCH /api/documents/:id/name` and `/ready`, and the client-facing `GET /api/share/:token`, `GET /api/share/:token/files/:id` (ready files only) and `POST /api/share/:token/upload`. Tables are in migration `007_vault.sql` (`checklist_items`, `client_shares`, and `display_name` and `ready_for_client` on documents); earlier migrations are never edited.
+The vault endpoints (firm, signed in): `GET /api/clients/:id/checklist`, `GET|POST /api/clients/:id/shares` (`{"days": 7|30|90|0}`, 0 = until turned off), `DELETE /api/shares/:id` (turn off), `PATCH /api/documents/:id/name` and `/ready`. Client-facing, with the token in `X-Share-Token`: `GET /api/share`, `GET /api/share/files/:id` (ready files only) and `POST /api/share/upload`. Sign-in: `POST /api/auth/login`, `POST /api/auth/logout`, `GET /api/auth/me`. Tables are in migrations `007_vault.sql` and `008_auth.sql` (`firm_users`, `firm_sessions`, share `expires_at`); earlier migrations are never edited.
 
 Classification, in order:
 
@@ -173,7 +176,7 @@ The seed path never calls Jev, so a cold start does not depend on the network.
 - **Plain words on screen.** Classifier names (`rule`, `jev`, `keyword`, `manual`) show as "Rule", "AI", "Words in the file" and "You". Labels live in `frontend/src/labels.ts`.
 - **Astryx for the controls, Clerkbox for the look.** Components are Astryx (`@astryxdesign/core`). The Clerkbox theme (`frontend/themes/clerkbox`) is made with the Astryx theme editor: teal `#0F766E` accent, Inter, ink text on a paper background, 8 px corners, light only. Change it with `npx astryx experimental theme editor set clerkbox …`.
 - **English only.** The app, samples, site and deck are English. Form names follow each country (W-2, P60, T4, PAYG).
-- **No accounts yet.** The machine running `make up` is the trust boundary. Do not expose it to an open network.
+- **One owner sign-in, no team accounts yet.** Every firm API route needs a session: one owner account seeded from `CLERKBOX_ADMIN_EMAIL` / `CLERKBOX_ADMIN_PASSWORD`, argon2id password hash, and an HttpOnly, SameSite=Lax session cookie (Secure when `CLERKBOX_PUBLIC_ORIGIN` is https) that lasts 7 days, stored server-side as a SHA-256. Public routes are only `/api/health`, sign-in and sign-out, the client share routes, and `/api/signups` (the `/landing/` early-access form; it stays public so the form works). Sign-in, share and sign-up routes are rate-limited per client address in memory (10, 60 and 10 a minute); nginx supplies the address in `X-Real-IP`. CORS answers only `CLERKBOX_PUBLIC_ORIGIN` (default `http://localhost:<CLERKBOX_PORT>`). Request logs name method and path only, never headers. Serve it over HTTPS before anyone outside your network can reach it.
 - **Demo content is fictional.** Fernhill Tax & Bookkeeping, its preparers and its four clients are invented. Staples and Adobe appear as everyday vendors only.
 - **Jev key** lives in the gitignored `.env`. A placeholder or blank key turns the AI off.
 
@@ -193,11 +196,22 @@ The seed path never calls Jev, so a cold start does not depend on the network.
 
 ## Tests
 
-`make test` runs the backend tests, type-checks and builds the frontend, and builds the public site (`site/`), so a change that would break the Pages deploy fails locally and in CI. The backend tests cover rule priority, a rule outranking a confident AI answer, keyword folders for US/UK/CA/AU documents, money in USD/GBP/CAD/AUD, US and day-first dates, currency fallback to the client's country, filename patterns, client-scoped rules, broken regular expressions, PDF text layers, spreadsheets, the sample photo's embedded text, file-type safety, review flags and their reasons, the landing page's email check, and an end-to-end check that every shipped sample lands in its intended folder with the seeded rules. They do not call Jev and do not need Postgres. CI (`.github/workflows/test.yml`) runs the same on every pull request.
+`make test` runs the backend tests, type-checks and builds the frontend, and builds the public site (`site/`), so a change that would break the Pages deploy fails locally and in CI. The backend tests cover rule priority, a rule outranking a confident AI answer, keyword folders for US/UK/CA/AU documents, money in USD/GBP/CAD/AUD, US and day-first dates, currency fallback to the client's country, filename patterns, client-scoped rules, broken regular expressions, PDF text layers, spreadsheets, the sample photo's embedded text, file-type safety, review flags and their reasons, the landing page's email check, an end-to-end check that every shipped sample lands in its intended folder with the seeded rules, records and checklist status, and the security layer: argon2 hashing, session cookies, share lifetimes and the rate limiter, plus HTTP tests through the real router that every firm route answers 401 without a session, share routes need the `X-Share-Token` header (a token in the path opens nothing), CORS answers only the configured origin, and share requests hit 429 after the limit. Two tests need Postgres: the owner signs in and out, and expired or turned-off links answer 404. They create their own database from `CLERKBOX_TEST_DATABASE_URL` and skip without it:
+
+```bash
+docker run -d --rm --name clerkbox-testdb -e POSTGRES_PASSWORD=test -p 55432:5432 postgres:16-alpine
+```
+
+```bash
+CLERKBOX_TEST_DATABASE_URL=postgres://postgres:test@127.0.0.1:55432/postgres make test
+```
+
+No test calls Jev. CI (`.github/workflows/test.yml`) runs everything, with a Postgres service for the database tests, on every pull request.
 
 ## Open issues
 
-- No login, no audit log beyond the classifier label, no multi-practice tenancy.
+- One owner account only: no team members, roles, password reset or two-factor sign-in yet. No audit log beyond the classifier label, no multi-practice tenancy.
+- Rate limits live in one API process's memory and reset when it restarts.
 - No publish to Xero, QuickBooks, Drive or a practice-management tool.
 - No true OCR for an arbitrary phone photo beyond what Jev can see; the sample photo carries its text.
 - Re-run rules does not re-ask the AI; it only re-runs rules and leaves hand-moved files alone.

@@ -6,21 +6,48 @@
 //! client sees the checklist, the files the firm marked ready, and an upload
 //! box that drops files into that client's inbox. It never sees other
 //! clients, the firm's folders, or anything not marked ready.
+//!
+//! The client's page keeps the token in its address fragment (`#/share/…`,
+//! never sent to a server) and sends it to the API in the `X-Share-Token`
+//! header, so it never appears in a request path or an access log. A link
+//! stops working when it is turned off or when it expires.
 
 use crate::{
     clean_filename, ensure_client, receive_files, record_of, serve_file, AppError, AppState, DocumentRow,
 };
-use axum::extract::{Multipart, Path, State};
+use axum::async_trait;
+use axum::extract::{FromRequestParts, Multipart, Path, State};
+use axum::http::request::Parts;
 use axum::http::StatusCode;
 use axum::response::Response;
 use axum::Json;
 use chrono::{DateTime, Utc};
 use clerkbox_api::records::{self, Arrival, ChecklistStatus};
+use clerkbox_api::security::{new_token, plausible_token, token_hash, ShareLifetime, SHARE_TOKEN_HEADER};
 use serde::Deserialize;
 use serde_json::{json, Value};
-use sha2::{Digest, Sha256};
 use sqlx::PgPool;
 use uuid::Uuid;
+
+/// The share token from the `X-Share-Token` header. A request without one
+/// is refused with 401 before anything is looked up.
+pub(crate) struct ShareToken(pub String);
+
+#[async_trait]
+impl<S: Send + Sync> FromRequestParts<S> for ShareToken {
+    type Rejection = AppError;
+
+    async fn from_request_parts(parts: &mut Parts, _state: &S) -> Result<Self, Self::Rejection> {
+        let token = parts
+            .headers
+            .get(SHARE_TOKEN_HEADER)
+            .and_then(|value| value.to_str().ok())
+            .map(str::trim)
+            .filter(|value| !value.is_empty())
+            .ok_or(AppError::Unauthorized)?;
+        Ok(ShareToken(token.to_string()))
+    }
+}
 
 /// The practice's name on the client's share page.
 pub fn firm_name() -> String {
@@ -29,20 +56,6 @@ pub fn firm_name() -> String {
         .map(|s| s.trim().to_string())
         .filter(|s| !s.is_empty())
         .unwrap_or_else(|| "Fernhill Tax & Bookkeeping".into())
-}
-
-pub fn token_hash(token: &str) -> String {
-    hex::encode(Sha256::digest(token.as_bytes()))
-}
-
-/// 64 hex characters from two random v4 UUIDs: 244 random bits.
-pub fn new_token() -> String {
-    format!("{}{}", Uuid::new_v4().simple(), Uuid::new_v4().simple())
-}
-
-/// A token is exactly what `new_token` makes; anything else is not looked up.
-pub fn plausible_token(token: &str) -> bool {
-    token.len() == 64 && token.chars().all(|c| c.is_ascii_hexdigit())
 }
 
 #[derive(sqlx::FromRow)]
@@ -177,7 +190,10 @@ struct ShareRow {
     created_at: DateTime<Utc>,
     revoked_at: Option<DateTime<Utc>>,
     last_opened_at: Option<DateTime<Utc>>,
+    expires_at: Option<DateTime<Utc>>,
 }
+
+const SHARE_COLUMNS: &str = "id, created_at, revoked_at, last_opened_at, expires_at";
 
 fn share_json(row: &ShareRow) -> Value {
     json!({
@@ -185,7 +201,9 @@ fn share_json(row: &ShareRow) -> Value {
         "createdAt": row.created_at,
         "revokedAt": row.revoked_at,
         "lastOpenedAt": row.last_opened_at,
-        "active": row.revoked_at.is_none(),
+        "expiresAt": row.expires_at,
+        "expired": row.revoked_at.is_none() && row.expires_at.is_some_and(|at| at <= Utc::now()),
+        "active": clerkbox_api::security::share_is_open(row.revoked_at, row.expires_at, Utc::now()),
     })
 }
 
@@ -197,7 +215,7 @@ pub async fn list_shares(
 ) -> Result<Json<Value>, AppError> {
     ensure_client(&state.db, client_id).await?;
     let rows = sqlx::query_as::<_, ShareRow>(
-        "SELECT id, created_at, revoked_at, last_opened_at FROM client_shares WHERE client_id = $1 ORDER BY created_at DESC",
+        &format!("SELECT {SHARE_COLUMNS} FROM client_shares WHERE client_id = $1 ORDER BY created_at DESC"),
     )
     .bind(client_id)
     .fetch_all(&state.db)
@@ -205,18 +223,27 @@ pub async fn list_shares(
     Ok(Json(json!({ "shares": rows.iter().map(share_json).collect::<Vec<_>>() })))
 }
 
+#[derive(Deserialize, Default)]
+pub struct CreateShareBody {
+    /// 7, 30 or 90 days; 0 for "until turned off"; absent for 30 days.
+    days: Option<u32>,
+}
+
 /// Make a new link. The token is in this answer only.
 pub async fn create_share(
     State(state): State<AppState>,
     Path(client_id): Path<Uuid>,
+    body: Option<Json<CreateShareBody>>,
 ) -> Result<(StatusCode, Json<Value>), AppError> {
     ensure_client(&state.db, client_id).await?;
+    let lifetime = ShareLifetime::from_days(body.map(|Json(b)| b).unwrap_or_default().days).map_err(AppError::BadRequest)?;
     let token = new_token();
-    let row = sqlx::query_as::<_, ShareRow>(
-        "INSERT INTO client_shares (client_id, token_hash) VALUES ($1, $2) RETURNING id, created_at, revoked_at, last_opened_at",
-    )
+    let row = sqlx::query_as::<_, ShareRow>(&format!(
+        "INSERT INTO client_shares (client_id, token_hash, expires_at) VALUES ($1, $2, $3) RETURNING {SHARE_COLUMNS}"
+    ))
     .bind(client_id)
     .bind(token_hash(&token))
+    .bind(lifetime.expires_at(Utc::now()))
     .fetch_one(&state.db)
     .await?;
     let mut share = share_json(&row);
@@ -227,8 +254,7 @@ pub async fn create_share(
 
 pub async fn revoke_share(State(state): State<AppState>, Path(id): Path<Uuid>) -> Result<Json<Value>, AppError> {
     let row = sqlx::query_as::<_, ShareRow>(
-        "UPDATE client_shares SET revoked_at = COALESCE(revoked_at, now()) WHERE id = $1
-         RETURNING id, created_at, revoked_at, last_opened_at",
+&format!("UPDATE client_shares SET revoked_at = COALESCE(revoked_at, now()) WHERE id = $1 RETURNING {SHARE_COLUMNS}"),
     )
     .bind(id)
     .fetch_optional(&state.db)
@@ -237,15 +263,15 @@ pub async fn revoke_share(State(state): State<AppState>, Path(id): Path<Uuid>) -
     Ok(Json(share_json(&row)))
 }
 
-/// The client a live token opens. A wrong, malformed or revoked token is the
-/// same "not found", so the page cannot be used to probe for links.
+/// The client a live token opens. A wrong, malformed, revoked or expired
+/// token is the same "not found", so the page cannot be used to probe for links.
 async fn shared_client(db: &PgPool, token: &str) -> Result<(Uuid, String, i32), AppError> {
     if !plausible_token(token) {
         return Err(AppError::NotFound);
     }
     let row = sqlx::query_as::<_, (Uuid, Uuid, String, i32)>(
         "SELECT s.id, c.id, c.name, c.tax_year FROM client_shares s JOIN clients c ON c.id = s.client_id
-         WHERE s.token_hash = $1 AND s.revoked_at IS NULL",
+         WHERE s.token_hash = $1 AND s.revoked_at IS NULL AND (s.expires_at IS NULL OR s.expires_at > now())",
     )
     .bind(token_hash(token))
     .fetch_optional(db)
@@ -261,7 +287,7 @@ async fn shared_client(db: &PgPool, token: &str) -> Result<(Uuid, String, i32), 
 /// What the client sees: who shared it, the checklist (labels and status
 /// only, no file names of the firm's), the files marked ready, and how many
 /// files they have sent so far.
-pub async fn share_view(State(state): State<AppState>, Path(token): Path<String>) -> Result<Json<Value>, AppError> {
+pub async fn share_view(State(state): State<AppState>, ShareToken(token): ShareToken) -> Result<Json<Value>, AppError> {
     let (client_id, client_name, tax_year) = shared_client(&state.db, &token).await?;
     let items = checklist(&state.db, client_id, tax_year).await?;
     let list: Vec<Value> = items
@@ -298,7 +324,8 @@ pub async fn share_view(State(state): State<AppState>, Path(token): Path<String>
 /// Download a file the firm marked ready, and only that.
 pub async fn share_download(
     State(state): State<AppState>,
-    Path((token, id)): Path<(String, Uuid)>,
+    ShareToken(token): ShareToken,
+    Path(id): Path<Uuid>,
 ) -> Result<Response, AppError> {
     let (client_id, _, _) = shared_client(&state.db, &token).await?;
     let row = sqlx::query_as::<_, DocumentRow>(
@@ -318,7 +345,7 @@ pub async fn share_download(
 /// any were refused, but never names another client.
 pub async fn share_upload(
     State(state): State<AppState>,
-    Path(token): Path<String>,
+    ShareToken(token): ShareToken,
     multipart: Multipart,
 ) -> Result<Json<Value>, AppError> {
     let (client_id, _, _) = shared_client(&state.db, &token).await?;
@@ -331,27 +358,3 @@ pub async fn share_upload(
     })))
 }
 
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn tokens_are_long_random_and_stored_hashed() {
-        let a = new_token();
-        let b = new_token();
-        assert_eq!(a.len(), 64);
-        assert_ne!(a, b);
-        assert!(plausible_token(&a));
-        assert_eq!(token_hash(&a).len(), 64);
-        assert_ne!(token_hash(&a), a);
-        assert_eq!(token_hash(&a), token_hash(&a));
-    }
-
-    #[test]
-    fn malformed_tokens_are_not_looked_up() {
-        assert!(!plausible_token(""));
-        assert!(!plausible_token("demo"));
-        assert!(!plausible_token(&"g".repeat(64)));
-        assert!(!plausible_token(&"a".repeat(63)));
-    }
-}

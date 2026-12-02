@@ -8,4 +8,5 @@ pub mod jev;
 pub mod records;
 pub mod keywords;
 pub mod rules;
+pub mod security;
 pub mod taxonomy;

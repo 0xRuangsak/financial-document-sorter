@@ -108,6 +108,9 @@ export interface Share {
   createdAt: string;
   revokedAt: string | null;
   lastOpenedAt: string | null;
+  /** Null: lasts until turned off. */
+  expiresAt: string | null;
+  expired: boolean;
   active: boolean;
   /** Only in the answer that made the link. */
   token?: string;
@@ -154,15 +157,35 @@ async function readError(response: Response): Promise<string> {
   return body?.error || `Request failed (${response.status})`;
 }
 
+/** Fired when the firm's session is gone, so the app shows the sign-in screen. */
+export const SIGNED_OUT_EVENT = 'clerkbox:signed-out';
+
+/** Thrown for any failed call; `status` lets callers tell 401 and 404 apart. */
+export class ApiError extends Error {
+  constructor(
+    message: string,
+    readonly status: number,
+  ) {
+    super(message);
+  }
+}
+
 async function api<T>(path: string, init?: RequestInit): Promise<T> {
   const response = await fetch(path, {
     ...init,
+    credentials: 'same-origin',
     headers: {
       ...(init?.body instanceof FormData ? {} : { 'content-type': 'application/json' }),
       ...init?.headers,
     },
   });
-  if (!response.ok) throw new Error(await readError(response));
+  if (!response.ok) {
+    // A firm call without a live session: back to the sign-in screen.
+    if (response.status === 401 && !path.startsWith('/api/share') && path !== '/api/auth/login') {
+      window.dispatchEvent(new Event(SIGNED_OUT_EVENT));
+    }
+    throw new ApiError(await readError(response), response.status);
+  }
   if (response.status === 204) return undefined as T;
   return response.json() as Promise<T>;
 }
@@ -372,30 +395,58 @@ export function listShares(clientId: string) {
   return api<{ shares: Share[] }>(`/api/clients/${clientId}/shares`);
 }
 
-export function createShare(clientId: string) {
-  return api<Share>(`/api/clients/${clientId}/shares`, { method: 'POST' });
+/** `days` is 7, 30 or 90, or 0 for "until turned off". */
+export function createShare(clientId: string, days: number) {
+  return api<Share>(`/api/clients/${clientId}/shares`, { method: 'POST', body: JSON.stringify({ days }) });
 }
 
 export function revokeShare(id: string) {
   return api<Share>(`/api/shares/${id}`, { method: 'DELETE' });
 }
 
-/** The client's view of a share. Throws for a wrong or revoked link. */
+/** The share token travels in this header, never in a request path. */
+const shareHeaders = (token: string) => ({ 'x-share-token': token });
+
+/** The client's view of a share. Throws for a wrong, expired or turned-off link. */
 export function getSharedVault(token: string) {
-  return api<SharedVault>(`/api/share/${encodeURIComponent(token)}`);
+  return api<SharedVault>('/api/share', { headers: shareHeaders(token) });
 }
 
-export function shareFileUrl(token: string, id: string) {
-  return `/api/share/${encodeURIComponent(token)}/files/${id}`;
+/** Download a ready file: fetched with the token header, then saved. */
+export async function downloadSharedFile(token: string, id: string, name: string): Promise<void> {
+  const response = await fetch(`/api/share/files/${id}`, { headers: shareHeaders(token), credentials: 'omit' });
+  if (!response.ok) throw new ApiError(await readError(response), response.status);
+  const url = URL.createObjectURL(await response.blob());
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = name;
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  window.setTimeout(() => URL.revokeObjectURL(url), 10_000);
 }
 
 export function uploadToShare(token: string, files: File[]) {
   const body = new FormData();
   for (const file of files) body.append('files', file);
-  return api<{ added: number; alreadySent: number; rejected: { filename: string; reason: string }[] }>(
-    `/api/share/${encodeURIComponent(token)}/upload`,
-    { method: 'POST', body },
-  );
+  return api<{ added: number; alreadySent: number; rejected: { filename: string; reason: string }[] }>('/api/share/upload', {
+    method: 'POST',
+    body,
+    headers: shareHeaders(token),
+  });
+}
+
+export function signIn(email: string, password: string) {
+  return api<{ email: string }>('/api/auth/login', { method: 'POST', body: JSON.stringify({ email, password }) });
+}
+
+export function signOut() {
+  return api<void>('/api/auth/logout', { method: 'POST' });
+}
+
+/** Who is signed in; throws ApiError 401 when nobody is. */
+export function whoAmI() {
+  return api<{ email: string }>('/api/auth/me');
 }
 
 /** The address a client opens: this app's origin plus the share's path. */

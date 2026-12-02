@@ -4,6 +4,7 @@ import { Dialog } from '@astryxdesign/core/Dialog';
 import { Heading } from '@astryxdesign/core/Heading';
 import { Icon } from '@astryxdesign/core/Icon';
 import { HStack, VStack } from '@astryxdesign/core/Layout';
+import { SegmentedControl, SegmentedControlItem } from '@astryxdesign/core/SegmentedControl';
 import { Text } from '@astryxdesign/core/Text';
 import { TextInput } from '@astryxdesign/core/TextInput';
 import { useEffect, useState } from 'react';
@@ -31,6 +32,8 @@ export function ShareDialog({
   const [busy, setBusy] = useState(false);
   const [copied, setCopied] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  /** 7, 30 or 90 days, or 0 for "until turned off". */
+  const [days, setDays] = useState('30');
 
   useEffect(() => {
     if (!isOpen) return;
@@ -46,7 +49,7 @@ export function ShareDialog({
     setBusy(true);
     setError(null);
     try {
-      const share = await createShare(client.id);
+      const share = await createShare(client.id, Number(days));
       setFresh(share);
       setCopied(false);
       setShares((current) => [share, ...(current ?? [])]);
@@ -105,9 +108,22 @@ export function ShareDialog({
             </Text>
           </VStack>
         ) : (
-          <HStack>
-            <Button label={active.length ? 'Make a new link' : 'Make a link'} variant="primary" isLoading={busy} onClick={() => void make()} />
-          </HStack>
+          <VStack gap={3}>
+            <VStack gap={1.5}>
+              <Text weight="medium" display="block">
+                Link works for
+              </Text>
+              <SegmentedControl label="Link works for" value={days} onChange={setDays}>
+                <SegmentedControlItem value="7" label="7 days" />
+                <SegmentedControlItem value="30" label="30 days" />
+                <SegmentedControlItem value="90" label="90 days" />
+                <SegmentedControlItem value="0" label="Until turned off" />
+              </SegmentedControl>
+            </VStack>
+            <HStack>
+              <Button label={active.length ? 'Make a new link' : 'Make a link'} variant="primary" isLoading={busy} onClick={() => void make()} />
+            </HStack>
+          </VStack>
         )}
 
         {error && <Banner status="error" title={error} collapsible={false} />}
@@ -123,7 +139,7 @@ export function ShareDialog({
                   <Text type="supporting" color={share.active ? undefined : 'secondary'}>
                     Made {timeAgo(share.createdAt)}
                     {share.lastOpenedAt ? ` · opened ${timeAgo(share.lastOpenedAt)}` : ' · not opened yet'}
-                    {share.active ? '' : ' · turned off'}
+                    {share.revokedAt ? ' · turned off' : share.expired ? ' · expired' : ` · ${lifetime(share.expiresAt)}`}
                   </Text>
                   {share.active && <Button label="Turn off" size="sm" variant="ghost" onClick={() => void revoke(share)} />}
                 </HStack>
@@ -133,10 +149,17 @@ export function ShareDialog({
         )}
 
         <Text type="supporting" color="secondary" display="block">
-          This build has no accounts yet: a link works for anyone who can reach this Clerkbox server. Run it only on a network you
-          trust.
+          Anyone who has the link can use it until it expires or you turn it off, so send it only to your client. Your client never
+          needs a password; you sign in to Clerkbox, they don't.
         </Text>
       </VStack>
     </Dialog>
   );
+}
+
+/** "works until Jan 3, 2027" or "works until turned off". */
+function lifetime(expiresAt: string | null): string {
+  if (!expiresAt) return 'works until turned off';
+  const date = new Date(expiresAt);
+  return `works until ${date.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}`;
 }
