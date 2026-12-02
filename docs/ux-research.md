@@ -10,7 +10,7 @@ Researched 2026-12-02. Sources are vendor help centers and docs where we could r
 - Unverified: we found no primary source on how Linear or Ramp design their empty states.
 
 **Clerkbox adopts:**
-- An empty client shows the 8 target folders as labelled drop zones, and offers "Try with a sample pile" (about 20 demo docs) so the first sort happens in under a minute.
+- An empty client shows the 8 target folders as labelled drop zones, and offers a sample pile (the 13-file Ortiz Design Studio demo) so the first sort happens in under a minute.
 - The first-run checklist reads: upload, review 5 docs, write 1 rule, export. Each step ticks itself off.
 - The end state "Pile sorted, 0 to review" gets its own celebratory empty state, like Inbox Zero.
 

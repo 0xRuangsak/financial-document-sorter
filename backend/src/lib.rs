@@ -1,4 +1,4 @@
-//! Classification core for Vault. HTTP and Postgres live in the binary;
+//! Classification core for Clerkbox. HTTP and Postgres live in the binary;
 //! everything the tests cover is in this crate and does not touch the network.
 
 pub mod decide;

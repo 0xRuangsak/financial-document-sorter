@@ -1,9 +1,16 @@
 // Site settings. This is the only file the owner needs to edit.
 
-// Formspree-compatible endpoint for the email waitlist, e.g.
-// 'https://formspree.io/f/abcdwxyz'. Leave empty until the form exists:
-// signups are then counted but no email is stored, and the page says so.
-export const WAITLIST_ENDPOINT = '';
+// Waitlist emails go to the owner's Google Form; responses land in that form's
+// Responses tab (and its linked Sheet). The browser posts with mode 'no-cors',
+// so the reply is opaque: a request that resolves counts as sent.
+export const WAITLIST_ENDPOINT =
+  'https://docs.google.com/forms/d/e/1FAIpQLSdZqIcOrbV-HHSfIRs7CnHSOSbcvIRlAsrhWpfNnyDGdvGXkQ/formResponse';
+
+// The Google Form's field ids: the email, and the plan clicked (or 'waitlist').
+export const WAITLIST_FIELDS = {
+  email: 'entry.475114912',
+  plan: 'entry.1042310679',
+};
 
 // Anonymous counters on the free Abacus API (https://abacus.jasoncameron.dev).
 // Counts only; no personal data is sent.

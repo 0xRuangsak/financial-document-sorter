@@ -45,10 +45,13 @@ A key that was never hit answers `{"error":"Key not found"}` (that's 0). Counter
 
 What is counted: each "Get started" click per plan, the first "Sort the pile" press per demo page load, each rule added in the demo, and each valid waitlist submit.
 
-## Switching on email capture
+## Where waitlist emails land
 
-1. Create a free form at https://formspree.io and copy its endpoint (`https://formspree.io/f/xxxxxxx`).
-2. Paste it into `WAITLIST_ENDPOINT` in `src/config.js`.
-3. Push to `main`.
+Both forms (the early-access section and the checkout modal) post to the owner's **Google Form** (`WAITLIST_ENDPOINT` and `WAITLIST_FIELDS` in `src/config.js`). Open that form in Google Forms → **Responses** (or its linked Sheet) to see each signup:
 
-Forms then POST `{ email, tier, source }` as JSON and show a real success or error message. While the endpoint is empty, a signup is only counted and the page says plainly that the address was not stored.
+| Form field | Holds |
+|---|---|
+| `entry.475114912` | The email address |
+| `entry.1042310679` | The plan whose "Get started" was clicked (`season-pass`, `solo`, `practice`, `firm`), or `waitlist` for the early-access section |
+
+The browser posts `application/x-www-form-urlencoded` with `mode: 'no-cors'`, so the reply is opaque; the page shows "You're on the list" once the request resolves and an error only if the network call fails. The Abacus `waitlist-signup` counter still counts every valid submit. Bots that fill the hidden honeypot field are ignored.
