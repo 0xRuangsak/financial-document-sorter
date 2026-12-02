@@ -17,18 +17,47 @@
       "name": "Lumen Clinic",
       "preparer": "Ploy",
       "taxYear": 2025
+    },
+    {
+      "code": "baansuan",
+      "name": "ร้านกาแฟบ้านสวน",
+      "preparer": "Nok",
+      "taxYear": 2025
     }
   ],
-  "pile": { "client": "studio", "dir": "inbox" },
   "library": [
-    { "client": "harbor", "file": "library/harbor/harbor-sales-summary.pdf" },
-    { "client": "harbor", "file": "library/harbor/harbor-sysco-invoice.pdf" },
-    { "client": "harbor", "file": "library/harbor/harbor-pay-stub.pdf" },
-    { "client": "harbor", "file": "library/harbor/harbor-bank-nov.pdf" },
-    { "client": "lumen", "file": "library/lumen/lumen-1099-nec.pdf" },
-    { "client": "lumen", "file": "library/lumen/lumen-supplies-receipt.pdf" },
-    { "client": "lumen", "file": "library/lumen/lumen-expense-report.pdf" },
-    { "client": "lumen", "file": "library/lumen/lumen-card-statement.pdf" }
+    {
+      "client": "harbor",
+      "file": "library/harbor/harbor-sales-summary.pdf"
+    },
+    {
+      "client": "harbor",
+      "file": "library/harbor/harbor-sysco-invoice.pdf"
+    },
+    {
+      "client": "harbor",
+      "file": "library/harbor/harbor-pay-stub.pdf"
+    },
+    {
+      "client": "harbor",
+      "file": "library/harbor/harbor-bank-nov.pdf"
+    },
+    {
+      "client": "lumen",
+      "file": "library/lumen/lumen-1099-nec.pdf"
+    },
+    {
+      "client": "lumen",
+      "file": "library/lumen/lumen-supplies-receipt.pdf"
+    },
+    {
+      "client": "lumen",
+      "file": "library/lumen/lumen-expense-report.pdf"
+    },
+    {
+      "client": "lumen",
+      "file": "library/lumen/lumen-card-statement.pdf"
+    }
   ],
   "rules": [
     {
@@ -57,6 +86,16 @@
       "folder": "payroll",
       "priority": 220,
       "savedSearch": true
+    }
+  ],
+  "piles": [
+    {
+      "client": "studio",
+      "dir": "inbox"
+    },
+    {
+      "client": "baansuan",
+      "dir": "piles/baansuan"
     }
   ]
 }

@@ -114,9 +114,10 @@ cat <<EOF
   ${BOLD}Faem is running.${RESET}
 
   App             ${BLUE}${BASE}/${RESET}
+  Sales demo      ${BLUE}${BASE}/#/baansuan/inbox${RESET}   ${DIM}the Thai café's monthly pile (steps on the deck's last slides)${RESET}
   Demo start      ${BLUE}${BASE}/#/studio/inbox${RESET}   ${DIM}Paypers Studio's unsorted pile${RESET}
   Rules           ${BLUE}${BASE}/#/rules${RESET}
-  Pitch deck      ${BLUE}${BASE}/pitch/${RESET}   ${DIM}arrow keys move, N shows speaker notes${RESET}
+  Pitch deck      ${BLUE}${BASE}/pitch/${RESET}   ${DIM}the Faem sales pitch; arrow keys move, N shows speaker notes${RESET}
   Landing page    ${BLUE}${BASE}/landing/${RESET}   ${DIM}the pilot sign-up page for accounting offices (Thai)${RESET}
   API health      ${BLUE}${BASE}/api/health${RESET}
 

@@ -1,584 +1,382 @@
-<!DOCTYPE html>
-<html lang="en">
+<!doctype html>
+<html lang="th">
 <head>
-  <meta charset="utf-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Vault pitch</title>
-  <meta name="description" content="Vault: a client's pile of documents to filed folders in one click. An internal Paypers proposal to test it with Thai accounting offices." />
-  <link rel="icon" href="favicon.png" />
-  <style>
-    @font-face { font-family: "IBM Plex Sans Thai"; font-style: normal; font-weight: 400; font-display: swap; src: url("fonts/plex-400.woff2") format("woff2"); }
-    @font-face { font-family: "IBM Plex Sans Thai"; font-style: normal; font-weight: 700; font-display: swap; src: url("fonts/plex-700.woff2") format("woff2"); }
-    @font-face { font-family: "IBM Plex Sans Thai"; font-style: normal; font-weight: 400; font-display: swap; src: url("fonts/plex-thai-400.woff2") format("woff2"); unicode-range: U+0E01-0E5B, U+200C-200D, U+25CC; }
-    @font-face { font-family: "IBM Plex Sans Thai"; font-style: normal; font-weight: 700; font-display: swap; src: url("fonts/plex-thai-700.woff2") format("woff2"); unicode-range: U+0E01-0E5B, U+200C-200D, U+25CC; }
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Faem</title>
+<link rel="icon" href="img/mark.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Mitr:wght@500;600&family=Anuphan:wght@400;500;600&display=swap">
+<style>
+  /* The Faem sales deck. One idea per slide; the demo is the middle of it. */
+  :root {
+    --ink: #1C2340;
+    --ink-soft: #4A5168;
+    --paper: #FFFFFF;
+    --coral: #FF6B57;
+    --coral-ink: #B83A29;
+    --coral-tint: #FFF0EC;
+    --manila: #F7C948;
+    --manila-tint: #FFF7DD;
+    --ok-ink: #177366;
+    --line: #EDE6E2;
+    --font-display: "Mitr", "Anuphan", system-ui, sans-serif;
+    --font-body: "Anuphan", "Noto Sans Thai", system-ui, sans-serif;
+    color-scheme: light;
+  }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; }
+  body { margin: 0; background: var(--paper); color: var(--ink); font-family: var(--font-body); font-size: clamp(16px, 0.9vw + 8px, 22px); line-height: 1.6; overflow: hidden; }
+  h1, h2, h3 { font-family: var(--font-display); font-weight: 600; margin: 0; text-wrap: balance; }
+  h1 { font-size: clamp(36px, 4.6vw, 76px); line-height: 1.2; }
+  h2 { font-size: clamp(28px, 3.3vw, 54px); line-height: 1.25; }
+  h3 { font-size: 1.15em; font-weight: 500; line-height: 1.4; }
+  p { margin: 0; }
+  .nb { white-space: nowrap; }
+  .hl { color: var(--coral-ink); }
+  .soft { color: var(--ink-soft); }
+  .eyebrow { font-family: var(--font-display); font-weight: 500; color: var(--coral-ink); font-size: 0.9em; }
+  .small { font-size: 0.75em; color: var(--ink-soft); }
+  a { color: var(--coral-ink); }
+  :focus-visible { outline: 3px solid var(--coral); outline-offset: 3px; border-radius: 6px; }
 
-    /* Paypers landing palette: indigo for action, green only for money in and for a pass. */
-    :root {
-      --indigo: #444fbf;
-      --indigo-deep: #303994;
-      --indigo-wash: #eef0fb;
-      --ink: #141414;
-      --body: #434343;
-      --muted: #595959;
-      --faint: #8c8c8c;
-      --line: #e6e8f2;
-      --paper: #ffffff;
-      --green: #2f7d17;
-      --amber-wash: #fdf1c9;
-      --amber-ink: #6b5200;
-      --shadow: 0 0 32px rgba(101, 136, 220, 0.14);
-      --shadow-lift: 0 10px 40px rgba(101, 136, 220, 0.22);
-    }
+  #deck { height: 100%; }
+  .slide { display: none; height: 100%; padding: clamp(24px, 5vh, 64px) clamp(20px, 6vw, 112px) 88px; overflow-y: auto; }
+  .slide.on { display: flex; flex-direction: column; justify-content: center; }
+  .slide.tint { background: var(--coral-tint); }
+  .slide.dark { background: var(--ink); color: var(--paper); }
+  .slide.dark .eyebrow { color: var(--manila); }
+  .slide.dark .soft { color: #C9CDDB; }
+  .wrap { display: grid; gap: clamp(16px, 3vh, 36px); width: min(1240px, 100%); margin: 0 auto; }
+  .slide.on .wrap { animation: rise .35s ease-out; }
+  @keyframes rise { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+  @media (prefers-reduced-motion: reduce) { .slide.on .wrap { animation: none; } }
 
-    * { box-sizing: border-box; }
-    html, body { margin: 0; height: 100%; }
-    body {
-      background: var(--paper);
-      color: var(--body);
-      font-family: "IBM Plex Sans Thai", system-ui, sans-serif;
-      font-size: clamp(1.05rem, 0.9rem + 0.6vw, 1.4rem);
-      line-height: 1.5;
-      -webkit-font-smoothing: antialiased;
-    }
+  .split { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: clamp(20px, 4vw, 64px); align-items: center; }
+  .logo { display: inline-flex; align-items: center; gap: 12px; font-family: var(--font-display); font-weight: 600; font-size: 1.5em; }
+  .logo img { width: 1.8em; height: 1.8em; }
+  .muek { width: min(420px, 100%); justify-self: center; }
 
-    .slide { display: none; min-height: 100dvh; padding: clamp(28px, 6vh, 72px) clamp(20px, 7vw, 120px) 96px; }
-    .slide.on { display: flex; flex-direction: column; justify-content: center; }
-    .wrap { width: min(1180px, 100%); margin: 0 auto; display: flex; flex-direction: column; gap: clamp(18px, 3.2vh, 36px); }
+  /* the pile in a chat */
+  .chat { display: grid; gap: 10px; padding: 20px; border-radius: 24px; background: #E9F3EC; max-width: 520px; }
+  .chat .who { font-size: 0.75em; color: var(--ink-soft); }
+  .bubble { justify-self: start; background: var(--paper); border-radius: 4px 18px 18px 18px; padding: 8px 14px; box-shadow: 0 1px 0 rgba(0,0,0,.06); }
+  .bubble.file { display: flex; align-items: center; gap: 10px; }
+  .kind { font-family: var(--font-display); font-weight: 500; font-size: 0.65em; color: var(--coral-ink); border: 1.5px solid var(--coral-ink); border-radius: 6px; padding: 0 6px; }
+  .quote { font-size: 1.05em; border-left: 4px solid var(--coral); padding-left: 18px; }
+  .quote cite { display: block; margin-top: 8px; font-style: normal; font-size: 0.7em; color: var(--ink-soft); }
 
-    h1, h2 { margin: 0; color: var(--ink); font-weight: 700; letter-spacing: -0.02em; text-wrap: balance; }
-    h1 { font-size: clamp(2.4rem, min(1.5rem + 4vw, 9.5vh), 5.2rem); line-height: 1.04; max-width: 17ch; }
-    h2 { font-size: clamp(1.9rem, min(1.3rem + 2.6vw, 6.6vh), 3.6rem); line-height: 1.1; max-width: 24ch; }
-    h3 { margin: 0 0 8px; color: var(--ink); font-size: 1.1em; }
-    p { margin: 0; max-width: 50ch; text-wrap: pretty; }
-    .lede { font-size: 1.2em; }
-    .small { font-size: 0.78em; color: var(--muted); max-width: 70ch; }
-    strong { color: var(--ink); }
-    .notes { display: none; }
-    .appendix-mark { color: var(--muted); font-weight: 700; }
+  /* numbers */
+  .stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: clamp(16px, 2.5vw, 36px); }
+  .stat { display: grid; gap: 6px; align-content: start; padding: clamp(16px, 2vw, 28px); border-radius: 22px; background: var(--paper); border: 1px solid var(--line); }
+  .stat b { font-family: var(--font-display); font-weight: 600; font-size: clamp(40px, 4.6vw, 80px); line-height: 1.1; color: var(--coral-ink); letter-spacing: -0.02em; }
 
-    .logo { height: clamp(30px, 5vh, 42px); width: auto; align-self: flex-start; }
+  /* steps */
+  .steps { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: clamp(14px, 2vw, 28px); padding: 0; margin: 0; list-style: none; counter-reset: step; }
+  .steps li { counter-increment: step; display: grid; gap: 10px; align-content: start; padding: clamp(18px, 2vw, 30px); border-radius: 22px; background: var(--paper); border: 1px solid var(--line); }
+  .steps li::before { content: counter(step); display: grid; place-items: center; width: 56px; height: 56px; border-radius: 50%; background: var(--coral); color: var(--ink); font-family: var(--font-display); font-weight: 600; font-size: 26px; }
+  .steps p { color: var(--ink-soft); }
 
-    /* Evidence */
-    .stat { display: flex; align-items: baseline; gap: 20px; flex-wrap: wrap; }
-    .stat b { font-size: clamp(3.4rem, min(2rem + 5vw, 13vh), 7rem); line-height: 1; color: var(--indigo); letter-spacing: -0.03em; }
-    .stat span { max-width: 26ch; font-size: 1.1em; color: var(--ink); }
-    blockquote { margin: 0; padding-left: 20px; border-left: 5px solid var(--indigo); font-size: 1.15em; color: var(--ink); max-width: 46ch; }
-    blockquote cite { display: block; margin-top: 6px; font-size: 0.7em; font-style: normal; color: var(--muted); }
+  /* folders */
+  .folders { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px 12px; }
+  .folder { position: relative; padding: 16px 12px 10px; border-radius: 4px 14px 14px 14px; background: var(--manila); font-family: var(--font-display); font-weight: 500; line-height: 1.3; }
+  .folder::before { content: ""; position: absolute; left: 0; top: -9px; width: 46%; height: 12px; border-radius: 8px 8px 0 0; background: var(--manila); }
+  .folder small { display: block; font-family: var(--font-body); font-weight: 400; font-size: 0.7em; color: var(--ink-soft); }
 
-    /* LINE chat: the Thai pile */
-    .split { display: grid; grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr); gap: clamp(20px, 4vw, 56px); align-items: center; }
-    .chat { background: #8ca7c8; border-radius: 22px; padding: 18px; display: flex; flex-direction: column; gap: 10px; max-width: 420px; box-shadow: var(--shadow-lift); }
-    .chat .who { color: #fff; font-size: 0.7em; font-weight: 700; }
-    .bubble { align-self: flex-start; background: #fff; color: var(--ink); border-radius: 16px; padding: 8px 14px; font-size: 0.8em; max-width: 85%; }
-    .bubble.file { display: flex; gap: 10px; align-items: center; }
-    .bubble.file i { font-style: normal; font-weight: 700; color: var(--indigo); font-size: 0.8em; border: 1.5px solid var(--indigo); border-radius: 6px; padding: 1px 5px; }
-    .bubble.photo { width: 46%; padding: 10px 12px; display: flex; flex-direction: column; gap: 5px; background: #fbfaf5; border: 3px solid #fff; transform: rotate(-1.5deg); }
-    .bubble.photo b { font-size: 0.7em; color: var(--ink); }
-    .bubble.photo i { display: block; height: 4px; border-radius: 9px; background: #dedbd0; }
-    .bubble.photo i + i { width: 70%; }
-    .bubble .tag { margin-left: auto; padding: 1px 8px; border-radius: 99px; font-size: 0.75em; font-weight: 700; white-space: nowrap; }
-    .bubble .tag.today { background: #ececef; color: var(--muted); }
-    .bubble .tag.vault { background: var(--indigo); color: #fff; }
-    .bubble.photo { flex-direction: row; align-items: center; gap: 10px; }
-    .bubble.photo b { font-size: 0.8em; }
-    .bubble.photo, .bubble.file { width: 88%; }
-    .bubble.file { justify-content: flex-start; }
-    .where { display: inline-block; margin-left: 8px; padding: 0 7px; border-radius: 99px; background: #ececef; color: var(--muted); font-size: 0.72em; font-weight: 700; vertical-align: 2px; }
-    .facts { display: flex; flex-direction: column; gap: 14px; margin: 0; padding: 0; list-style: none; }
-    .col-stack { display: flex; flex-direction: column; gap: 18px; min-width: 0; }
-    .facts li { padding-left: 22px; position: relative; max-width: 48ch; }
-    .facts li::before { content: ""; position: absolute; left: 0; top: 0.62em; width: 8px; height: 8px; border-radius: 99px; background: var(--indigo); }
+  /* screenshots */
+  .shot { display: block; width: 100%; height: auto; max-height: 62vh; object-fit: contain; object-position: left top; border-radius: 18px; border: 1px solid var(--line); box-shadow: 0 18px 40px -24px rgba(28,35,64,.45); background: var(--paper); }
+  .tags { display: flex; flex-wrap: wrap; gap: 10px; }
+  .tag { padding: 6px 14px; border-radius: 999px; background: var(--manila-tint); border: 1px solid #F0DFA6; font-weight: 500; }
+  .facts { display: grid; gap: 14px; }
+  .facts p { display: flex; gap: 12px; }
+  .facts p::before { content: ""; flex: none; width: 12px; height: 12px; margin-top: 0.55em; border-radius: 50%; background: var(--coral); }
+  .live { display: inline-flex; align-items: center; gap: 10px; font-family: var(--font-display); font-weight: 500; color: var(--coral-ink); }
+  .live::before { content: ""; width: 12px; height: 12px; border-radius: 50%; background: var(--coral); box-shadow: 0 0 0 6px rgba(255,107,87,.2); }
 
-    /* Rows of what people do */
-    .rows { display: flex; flex-direction: column; border-top: 1px solid var(--line); }
-    .rows > div { display: grid; grid-template-columns: minmax(0, 0.42fr) minmax(0, 1fr); gap: 24px; padding: 14px 0; border-bottom: 1px solid var(--line); }
-    .so { font-weight: 700; color: var(--ink); max-width: 60ch; }
-    .rows b { color: var(--ink); }
+  /* the ask */
+  .offer { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: clamp(14px, 2vw, 28px); }
+  .offer div { padding: clamp(18px, 2vw, 28px); border-radius: 22px; background: rgba(255,255,255,.07); border: 1px solid rgba(255,255,255,.16); display: grid; gap: 6px; align-content: start; }
+  .offer b { font-family: var(--font-display); font-weight: 500; font-size: 1.15em; color: var(--manila); }
+  .url { font-family: var(--font-display); font-weight: 500; font-size: 1.25em; color: var(--paper); background: var(--coral-ink); border-radius: 14px; padding: 10px 20px; justify-self: start; text-decoration: none; }
 
-    /* Two columns: US and Thailand */
-    .cols { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: clamp(20px, 4vw, 48px); }
-    .col { border-radius: 16px; padding: 20px 22px; display: flex; flex-direction: column; gap: 12px; }
-    .col.us { background: #f6f6f7; }
-    .col.th { background: var(--indigo-wash); }
-    .col h3 { font-size: 1.15em; margin: 0; }
-    .col ul { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 8px; font-size: 0.85em; }
-    .col li b { color: var(--ink); }
-    .verdict { font-weight: 700; color: var(--ink); }
+  /* demo steps (appendix) */
+  .run { display: grid; gap: 10px; padding: 0; margin: 0; list-style: none; counter-reset: run; }
+  .run li { counter-increment: run; display: grid; grid-template-columns: 2.2em minmax(0, 1fr); gap: 10px; }
+  .run li::before { content: counter(run); font-family: var(--font-display); font-weight: 600; color: var(--coral-ink); }
+  code { font-size: 0.9em; background: var(--coral-tint); border-radius: 6px; padding: 1px 6px; }
+  .sources { columns: 2; column-gap: 40px; font-size: 0.72em; padding-left: 1.2em; margin: 0; }
+  .sources li { margin-bottom: 6px; break-inside: avoid; }
 
-    /* Screens */
-    figure { margin: 0; display: flex; flex-direction: column; align-items: flex-start; gap: 10px; }
-    figure img { display: block; max-width: 100%; height: auto; border-radius: 14px; border: 1px solid var(--line); box-shadow: var(--shadow); }
-    figcaption { color: var(--muted); font-size: 0.78em; }
-    .screen { max-height: 58vh; width: auto; }
+  .notes { display: none; }
+  #notes { display: none; position: fixed; left: 0; right: 0; bottom: 56px; max-height: 30vh; overflow-y: auto; background: #FFFBEA; border-top: 1px solid #F0DFA6; padding: 12px clamp(20px, 6vw, 112px); font-size: 0.8em; }
+  body.show-notes #notes { display: block; }
 
-    /* How it would work: LINE to Paypers to Vault */
-    .flow { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; align-items: stretch; }
-    .flow > div { border-radius: 14px; padding: 14px 16px; background: #f6f6f7; display: flex; flex-direction: column; gap: 6px; font-size: 0.85em; position: relative; }
-    .flow > div.new { background: var(--indigo-wash); }
-    .flow b { color: var(--ink); }
-    .flow small { color: var(--muted); font-weight: 700; font-size: 0.8em; }
+  .bar { position: fixed; left: 0; right: 0; bottom: 0; height: 56px; display: flex; align-items: center; gap: 14px; padding: 0 clamp(12px, 3vw, 32px); background: rgba(255,255,255,.94); border-top: 1px solid var(--line); font-size: 15px; z-index: 2; }
+  .bar button { font: inherit; font-weight: 500; color: var(--ink); background: var(--coral-tint); border: 0; border-radius: 999px; padding: 6px 16px; cursor: pointer; }
+  .bar button[aria-pressed="true"] { background: var(--manila); }
+  .track { flex: 1; height: 6px; border-radius: 3px; background: var(--line); overflow: hidden; }
+  .fill { height: 100%; width: 0; background: var(--coral); transition: width .2s; }
 
-    /* Fit next to Paypers */
-    .stack { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); border-radius: 16px; overflow: hidden; border: 1px solid var(--line); }
-    .stack > div { padding: 18px 22px; display: flex; flex-direction: column; gap: 10px; }
-    .stack > div:first-child { background: #f6f6f7; }
-    .stack > div:last-child { background: var(--indigo-wash); }
-    .stack ul { margin: 0; padding-left: 1.1em; display: flex; flex-direction: column; gap: 6px; font-size: 0.85em; }
+  @media (max-width: 820px) {
+    body { overflow: auto; }
+    .split, .stats, .steps, .offer { grid-template-columns: minmax(0, 1fr); }
+    .folders { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .sources { columns: 1; }
+    .muek { width: min(260px, 70%); }
+    .shot { max-height: none; }
+  }
 
-    /* Scorecard */
-    .score { width: 100%; border-collapse: collapse; font-size: 0.85em; }
-    .score th, .score td { text-align: left; padding: 9px 12px; border-bottom: 1px solid var(--line); vertical-align: top; }
-    .score thead th { color: var(--muted); font-size: 0.85em; }
-    .score td.n { font-weight: 700; color: var(--ink); font-variant-numeric: tabular-nums; white-space: nowrap; }
-    .score tr.total td, .score tr.total th { background: var(--indigo-wash); color: var(--indigo-deep); font-weight: 700; border-bottom: 0; }
-    .dots { letter-spacing: 2px; color: var(--indigo); }
-    .dots i { font-style: normal; color: #d4d7e6; }
-
-    /* Unknowns and the ask: a real sequence, so numbers are information */
-    .unknowns { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px 32px; margin: 0; padding: 0; list-style: none; counter-reset: q; }
-    .unknowns li { counter-increment: q; display: grid; grid-template-columns: 2em minmax(0, 1fr); gap: 12px; }
-    .unknowns li::before { content: counter(q); width: 1.8em; height: 1.8em; border-radius: 99px; display: grid; place-items: center; background: var(--amber-wash); color: var(--amber-ink); font-weight: 700; font-size: 0.85em; }
-    .unknowns b { display: block; color: var(--ink); }
-    .unknowns span span { font-size: 0.85em; color: var(--muted); }
-    .unknowns em { display: block; margin-top: 4px; font-style: normal; font-weight: 700; color: var(--indigo-deep); }
-    .tests { display: flex; flex-direction: column; border-top: 1px solid var(--line); }
-    .tests > div { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 24px; padding: 12px 0; border-bottom: 1px solid var(--line); font-size: 0.92em; }
-    .tests .pass { color: var(--green); }
-    .tests .pass::before { content: "Pass if "; font-weight: 700; }
-    .decision { display: flex; flex-wrap: wrap; gap: 12px 28px; align-items: baseline; }
-    .cta { background: var(--indigo); color: #fff; border-radius: 14px; padding: 12px 20px; font-weight: 700; }
-
-    /* Appendix */
-    .steps { list-style: none; margin: 0; padding: 0; counter-reset: step; display: flex; flex-direction: column; gap: 12px; }
-    .steps li { counter-increment: step; display: grid; grid-template-columns: 2em minmax(0, 1fr); gap: 14px; align-items: baseline; max-width: 56ch; }
-    .steps li::before { content: counter(step); width: 1.8em; height: 1.8em; border-radius: 99px; display: grid; place-items: center; background: var(--indigo); color: #fff; font-weight: 700; font-size: 0.85em; transform: translateY(0.15em); }
-    code { font-family: inherit; font-weight: 700; color: var(--indigo-deep); }
-    .boxes { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; }
-    .box { border: 2px solid var(--line); border-radius: 12px; padding: 10px 16px; color: var(--ink); font-weight: 700; background: var(--paper); }
-    .box small { display: block; color: var(--muted); font-weight: 400; font-size: 0.75em; }
-    .box.soft { border-style: dashed; }
-    .aside-line { color: var(--muted); font-size: 0.85em; }
-    .boxes svg { width: 28px; color: var(--faint); flex: none; }
-    .sources { columns: 2; column-gap: 40px; font-size: 0.7em; margin: 0; padding-left: 1.1em; }
-    .sources li { break-inside: avoid; margin-bottom: 6px; }
-    a { color: var(--indigo-deep); }
-
-    /* Bottom bar */
-    .bar { position: fixed; left: 0; right: 0; bottom: 0; z-index: 2; display: flex; align-items: center; gap: 16px; padding: 10px clamp(20px, 7vw, 120px) 14px; background: linear-gradient(to top, #fff 70%, rgba(255, 255, 255, 0)); font-size: 0.8rem; color: var(--faint); }
-    .track { flex: 1; height: 4px; border-radius: 99px; background: var(--line); overflow: hidden; }
-    .fill { height: 100%; width: 0; background: var(--indigo); transition: width 200ms ease-out; }
-    .bar button { font: inherit; font-weight: 700; color: var(--indigo-deep); background: transparent; border: 0; border-radius: 99px; padding: 8px 12px; cursor: pointer; min-height: 40px; }
-    .bar button:hover { background: var(--indigo-wash); }
-    .bar button:focus-visible, a:focus-visible { outline: 3px solid var(--indigo); outline-offset: 2px; }
-    #count { font-variant-numeric: tabular-nums; min-width: 4.5ch; text-align: right; }
-
-    #notes { display: none; position: fixed; left: 0; right: 0; bottom: 64px; z-index: 3; margin: 0 auto; width: min(920px, calc(100% - 32px)); background: var(--ink); color: #f2f2f2; border-radius: 16px; padding: 18px 22px; font-size: 0.95rem; line-height: 1.55; box-shadow: 0 20px 60px rgba(20, 20, 20, 0.3); max-height: 42vh; overflow: auto; }
-    body.show-notes #notes { display: block; }
-    #notes p { max-width: none; margin: 0 0 8px; }
-
-    @media (prefers-reduced-motion: no-preference) {
-      .slide.on .wrap { animation: arrive 260ms ease-out; }
-      @keyframes arrive { from { opacity: 0; transform: translateY(8px); } }
-    }
-
-    @media screen and (max-height: 820px) and (min-width: 821px) {
-      body { font-size: clamp(1rem, 0.8rem + 0.5vw, 1.2rem); }
-      .slide { padding-top: 22px; padding-bottom: 70px; }
-      .wrap { gap: 16px; }
-      .rows > div, .tests > div { padding: 9px 0; }
-      .screen { max-height: 60vh; }
-      .chat { gap: 6px; padding: 14px; }
-      .bubble { padding: 5px 12px; }
-      .bubble.photo { padding: 7px 10px; gap: 4px; }
-    }
-
-    @media screen and (max-width: 820px) {
-      .split, .cols, .stack, .unknowns, .flow, .rows > div, .tests > div { grid-template-columns: minmax(0, 1fr); }
-      .rows > div, .tests > div { gap: 4px; }
-      .score { font-size: 0.72em; }
-      .sources { columns: 1; }
-      .screen { max-height: none; width: 100%; }
-    }
-
-    /* Printing gives one slide per page with its notes, for sending as a PDF. */
-    @media print {
-      @page { size: 1280px 800px; margin: 0; }
-      /* Keep the chat, the cards and the decision date when printed without backgrounds turned on. */
-      * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
-      body { font-size: 18px; }
-      .slide { display: flex !important; flex-direction: column; justify-content: center; height: 800px; min-height: 0; overflow: hidden; page-break-after: always; break-after: page; padding: 40px 72px; }
-      .wrap { gap: 16px; }
-      .screen { max-height: 420px; }
-      .notes { display: block; margin-top: 12px; font-size: 13px; line-height: 1.45; color: var(--body); border-top: 1px solid var(--line); padding-top: 8px; }
-      .notes::before { content: "Speaker notes"; display: block; font-weight: 700; color: var(--ink); margin-bottom: 2px; }
-      #deck { counter-reset: page; }
-      .slide { position: relative; counter-increment: page; }
-      .slide::after { content: "Slide " counter(page) " of 14"; position: absolute; right: 72px; bottom: 18px; font-size: 12px; color: var(--faint); }
-      .notes p { max-width: none; margin: 0 0 4px; }
-      .bar, #notes { display: none !important; }
-      .slide.on .wrap { animation: none; }
-    }
-  </style>
+  /* Printing gives one slide per page, for sending as a PDF. */
+  @media print {
+    @page { size: 1280px 800px; margin: 0; }
+    * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+    body { font-size: 20px; overflow: visible; }
+    .slide { display: flex !important; flex-direction: column; justify-content: center; height: 800px; overflow: hidden; break-after: page; padding: 48px 80px; }
+    .slide .wrap { animation: none !important; }
+    .shot { max-height: 470px; }
+    .bar, #notes { display: none !important; }
+  }
+</style>
 </head>
 <body>
-  <main id="deck">
-    <section class="slide on" aria-label="Title">
-      <div class="wrap">
-        <img class="logo" src="paypers-lockup.png" alt="Paypers" />
-        <h1>Vault would file the documents clients dump on their accountants.</h1>
-        <p class="lede">Thai offices sort each client's LINE pile by hand. Vault would file it for them, inside Paypers. We ask for six weeks of tests, then a decision.</p>
-        <p class="small">Internal pitch, 2 December 2026</p>
-      </div>
-      <aside class="notes">
-        <p>Vault takes the mixed pile a client sends (PDFs, phone photos, spreadsheets) and files each document into folders such as Income, Expenses, Payroll, and Bank Statements. Rules the office writes go first; anything unsure is flagged for a person to check.</p>
-        <p>Vault would be part of Paypers' plan for accounting offices. The prototype works today with fictional English sample files; Thai is untested. The question for this meeting is whether the problem is big enough to test properly. The research behind every number is in the research note linked on the last slide.</p>
-      </aside>
-    </section>
+<main id="deck">
 
-    <section class="slide" aria-label="The pile in Thailand">
+  <section class="slide" aria-label="Faem">
+    <div class="wrap split">
       <div class="wrap">
-        <h2>In Thailand, client documents arrive as a monthly dump in LINE.</h2>
-        <div class="split">
-          <div class="chat" role="img" aria-label="Example LINE chat: a client sends this month's documents. Paypers files the receipt photo and the tax invoice today; the bank statement, the payroll sheet and the social security form are left, and Vault would file those.">
-            <span class="who">ลูกค้า: Baan Suan Café (a made-up client)</span>
-            <span class="bubble">พี่ ส่งเอกสารเดือนนี้ให้แล้วนะคะ</span>
-            <span class="bubble photo" aria-hidden="true"><b>ใบเสร็จรับเงิน</b><span class="tag today">Paypers today</span></span>
-            <span class="bubble file" aria-hidden="true"><i>PDF</i> statement กสิกร พย.pdf<span class="tag vault">Vault</span></span>
-            <span class="bubble photo" aria-hidden="true"><b>ใบกำกับภาษี</b><span class="tag today">Paypers today</span></span>
-            <span class="bubble file" aria-hidden="true"><i>XLSX</i> เงินเดือน พย.xlsx<span class="tag vault">Vault</span></span>
-            <span class="bubble file" aria-hidden="true"><i>PDF</i> สปส 1-10 พย.pdf<span class="tag vault">Vault</span></span>
-          </div>
-          <div class="col-stack">
-            <blockquote>“Twelve group chats, one per client, full of photographed receipts, half-readable bank slips.”<cite>A Bangkok software founder, describing an accounting office's LINE (Simplico, April 2026).</cite></blockquote>
-            <ul class="facts">
-              <li>Only <strong>22,259 businesses</strong> issue e-Tax Invoices, in a country of 967,210 operating companies, so most bills still arrive as paper or phone photos.</li>
-              <li>VAT and withholding tax are due <strong>every month</strong>; the year-end close runs January to May.</li>
-            </ul>
-          </div>
-        </div>
-        <p class="small">The chat is a mock-up. Sources: Simplico blog; Revenue Department release 21/2569 and tax calendar. "Most bills are paper or photos" is our reading of the e-Tax Invoice figure.</p>
+        <span class="logo"><img src="img/mark.svg" alt="">Faem</span>
+        <h1>กองเอกสารลูกค้า <span class="hl nb">เข้าแฟ้ม</span><span class="hl nb">ในคลิกเดียว</span></h1>
+        <p class="soft">สำหรับสำนักงานบัญชี ที่ลูกค้าส่งบิล สลิป สเตทเมนต์ และไฟล์เงินเดือนมาปนกันทุกเดือน</p>
       </div>
-      <aside class="notes">
-        <p>"Paypers today" marks what Paypers already files: receipts, slips, tax invoices and withholding tax certificates. The rest (here a bank statement, a payroll sheet and a social security form, สปส. 1-10) is what Vault would file. How much of a real month is "the rest" is the first test. The chat is a mock-up with a made-up client. The quote is one founder's description, so it is weak evidence on its own; Paypers' own plan for accounting offices is built the same way (one LINE group per client company), and the interviews in the ask check it. The Thai pile is a monthly chat dump, not a once-a-year box.</p>
-      </aside>
-    </section>
+      <img class="muek" src="img/muek.svg" alt="หมึก มาสคอตของ Faem ถือแฟ้มสองแฟ้ม">
+    </div>
+    <aside class="notes"><p>Faem มาจากคำว่า แฟ้ม หมึกมีแขน 8 ข้าง Faem มีแฟ้ม 8 แฟ้ม เปิดด้วยคำถาม: เดือนนี้ลูกค้าส่งเอกสารมาให้คุณกี่ไฟล์ และใครเป็นคนแยก</p></aside>
+  </section>
 
-    <section class="slide" aria-label="Who feels it">
+  <section class="slide tint" aria-label="ปัญหา">
+    <div class="wrap split">
       <div class="wrap">
-        <h2>Bookkeepers are few: about 11 companies for each one.</h2>
-        <div class="stat"><b>11 : 1</b><span>967,210 operating companies, 89,130 registered bookkeepers, in-house ones included.</span></div>
-        <blockquote>“รู้สึกเครียดและกังวลตลอดเวลา กับงานที่เร่งด่วนในเวลาจำกัดและมีจำนวนมาก”<cite>“I feel stressed and worried all the time: urgent work, a lot of it, with little time.” A junior at a Thai office with more than 20 clients (Pantip).</cite></blockquote>
-        <p class="so">Not measured anywhere: how many clients an office's staff carry, and how much of their time goes on sorting.</p>
+        <p class="eyebrow">ปัญหา</p>
+        <h2>ทุกเดือน เอกสารลูกค้า<span class="nb">มาเป็นกอง</span></h2>
+        <p class="soft">หนึ่งลูกค้า หนึ่งแชต ทุกอย่างปนกันมา ทีมบัญชีต้องเปิดดูและแยกเองทีละไฟล์ ก่อนเริ่มงานจริง</p>
+        <p class="quote">“Twelve group chats, one per client, full of photographed receipts, half-readable bank slips.”<cite>ผู้ก่อตั้งบริษัทซอฟต์แวร์ในกรุงเทพฯ เล่าถึง LINE ของสำนักงานบัญชี (Simplico, เม.ย. 2026)</cite></p>
       </div>
-      <aside class="notes">
-        <p>The ratio is our division of two Ministry of Commerce figures (Commerce News Agency, August 2026); the article itself quotes about 12 companies per bookkeeper in the busiest provinces. Pantip topic 40032949 is one practitioner post, undated; their job list (chasing documents, filing tax, keying documents, closing the books) does not name sorting.</p>
-        <p>Abroad, 65% of 367 small-firm owners call client documents their top workflow problem (Financial Cents 2024, p. 10), but that is mostly about chasing documents, which Vault does not do. A US preparer on the sorting part: "Downloading, organizing and getting rid of crap takes longer than preparing the tax return itself."</p>
-      </aside>
-    </section>
-
-    <section class="slide" aria-label="What offices do today">
-      <div class="wrap">
-        <h2>Today offices sort by hand, or make clients do it.</h2>
-        <div class="rows">
-          <div><b>Sort by hand<span class="where">US, Thailand</span></b><span>Staff open each file and drag it into a folder. Some bill clients for “organizing documents”.</span></div>
-          <div><b>Rules for clients<span class="where">US</span></b><span>“No phone photos.” Scan, email, or use the drop box.</span></div>
-          <div><b>Upload portals<span class="where">US</span></b><span>Labeled slots per document, so the pile never forms.</span></div>
-          <div><b>Receipt capture<span class="where">Thailand</span></b><span>Paypers, FlowAccount and others read receipts and slips. The rest is still sorted by hand.</span></div>
-        </div>
-        <p class="so">One risk to Vault is the portal: if clients upload into labeled slots, no pile forms. Thai clients send through LINE instead.</p>
+      <div class="chat" aria-label="ตัวอย่างแชตลูกค้า">
+        <p class="who">ร้านกาแฟบ้านสวน (ลูกค้าสมมติ)</p>
+        <p class="bubble">พี่คะ ส่งเอกสารเดือนนี้นะคะ</p>
+        <p class="bubble file"><span class="kind">PDF</span>ใบเสร็จ นมสด พย.pdf</p>
+        <p class="bubble file"><span class="kind">PDF</span>statement พย.pdf</p>
+        <p class="bubble file"><span class="kind">XLSX</span>เงินเดือน พย.xlsx</p>
+        <p class="bubble file"><span class="kind">PDF</span>สปส 1-10 พย.pdf</p>
+        <p class="bubble file"><span class="kind">PDF</span>50ทวิ ค่าเช่า พย.pdf</p>
+        <p class="bubble">+ อีก 4 ไฟล์</p>
       </div>
-      <aside class="notes">
-        <p>Evidence: a US preparer bills a line for "Printing, converting and organizing documents"; another firm's rule is "No cell phone pics". 39.9% of firms in the Financial Cents survey automate document collection. In the AICPA's 2023 survey about a quarter of firms outsource to offshore staff, whose job includes organizing client documents.</p>
-        <p>"Today the pile still forms" rests on Paypers' one-group-per-client setup and the LINE quote on slide 2; the interviews check it.</p>
-      </aside>
-    </section>
+    </div>
+    <aside class="notes"><p>แชตนี้เป็นภาพจำลอง ไฟล์ทั้ง 9 ไฟล์คือกองเดียวกับที่จะเดโมให้ดู</p></aside>
+  </section>
 
-    <section class="slide" aria-label="What already exists">
+  <section class="slide" aria-label="ทำไมหนัก">
+    <div class="wrap">
+      <p class="eyebrow">ทำไมหนัก</p>
+      <h2>คนน้อย งานซ้ำ<span class="nb">ทุกเดือน</span></h2>
+      <div class="stats">
+        <div class="stat"><b>11</b><p>บริษัท ต่อผู้ทำบัญชี 1 คน</p><p class="small">967,210 บริษัทที่ยังดำเนินกิจการ ต่อผู้ทำบัญชีที่ขึ้นทะเบียน 89,130 คน</p></div>
+        <div class="stat"><b>22K+</b><p>ธุรกิจที่ออก e-Tax Invoice</p><p class="small">จาก 967K บริษัท บิลส่วนใหญ่จึงยังมาเป็นกระดาษและรูปถ่าย</p></div>
+        <div class="stat"><b>ทุกเดือน</b><p>ภาษีซื้อขาย หัก ณ ที่จ่าย ประกันสังคม</p><p class="small">และปิดงบปีละครั้ง ช่วง ม.ค. ถึง พ.ค.</p></div>
+      </div>
+    </div>
+    <aside class="notes"><p>11:1 คือเราหารตัวเลขสองตัวของกระทรวงพาณิชย์ (สำนักข่าวพาณิชย์ ส.ค. 2026) ตัวเลข e-Tax Invoice จากกรมสรรพากร ข่าวที่ 21/2569 ยังไม่มีใครวัดว่าสำนักงานใช้เวลาแยกเอกสารเดือนละกี่ชั่วโมง เราจึงอยากคุยกับคุณ</p></aside>
+  </section>
+
+  <section class="slide tint" aria-label="Faem ทำอะไร">
+    <div class="wrap">
+      <p class="eyebrow">Faem ทำอะไร</p>
+      <h2>วางทั้งกอง กดครั้งเดียว <span class="nb">ตรวจแค่ที่ไม่แน่ใจ</span></h2>
+      <ol class="steps">
+        <li><h3>วางไฟล์ทั้งกอง</h3><p>PDF สเปรดชีต รูป ลากมาวางได้ครั้งละ 25 ไฟล์</p></li>
+        <li><h3>กดแยกครั้งเดียว</h3><p>Faem อ่านเอกสารภาษาไทย แล้วส่งทุกไฟล์เข้าแฟ้ม กฎของสำนักงานคุณมาก่อนเสมอ</p></li>
+        <li><h3>ตรวจเฉพาะที่ไม่แน่ใจ</h3><p>ย้ายครั้งเดียว Faem ถามว่าจะทำแบบนี้<span class="nb">กับครั้งต่อไปไหม</span></p></li>
+      </ol>
+      <div class="folders" role="list" aria-label="แฟ้มทั้ง 8">
+        <p class="folder" role="listitem">รายรับ<small>Income</small></p>
+        <p class="folder" role="listitem">รายจ่าย<small>Expenses</small></p>
+        <p class="folder" role="listitem">เงินเดือน<small>Payroll</small></p>
+        <p class="folder" role="listitem">สเตทเมนต์<small>Bank Statements</small></p>
+        <p class="folder" role="listitem">แบบภาษี<small>Tax Forms</small></p>
+        <p class="folder" role="listitem">ใบแจ้งหนี้<small>Invoices</small></p>
+        <p class="folder" role="listitem">ใบเสร็จ<small>Receipts</small></p>
+        <p class="folder" role="listitem">อื่นๆ<small>Other</small></p>
+      </div>
+    </div>
+    <aside class="notes"><p>ชื่อแฟ้มในแอปตอนนี้เป็นภาษาอังกฤษ ชื่อใต้แต่ละแฟ้มคือชื่อที่จะเห็นในเดโม</p></aside>
+  </section>
+
+  <section class="slide" aria-label="เดโม">
+    <div class="wrap split">
       <div class="wrap">
-        <h2>Sorting uploads is sold in the US. In Thailand, nobody files the whole pile the office's way.</h2>
-        <div class="cols">
-          <div class="col us">
-            <h3>United States</h3>
-            <ul>
-              <li><b>Financial Cents, Canopy, TaxDome</b> and others file each upload into the client's folders, often at no extra cost.</li>
-              <li><b>SurePrep, StanfordTax</b> turn a pile into a tax binder.</li>
-            </ul>
-            <p class="verdict">No room for Vault. (The prototype was built for the US before this research.)</p>
-          </div>
-          <div class="col th">
-            <h3>Thailand</h3>
-            <ul>
-              <li><b>Paypers</b> files receipts, slips, tax invoices and withholding tax certificates per client company.</li>
-              <li><b>FlowAccount</b> (free to partner accountants) and <b>ACCOS</b> read documents into accounting software.</li>
-              <li>None we found files the whole pile into the office's own folders.</li>
-            </ul>
-            <p class="verdict">A narrow gap, next to our own product.</p>
-          </div>
+        <p class="live">เดโมสด</p>
+        <h2>9 ไฟล์ของร้านกาแฟ <span class="nb">กดครั้งเดียว</span></h2>
+        <div class="facts">
+          <p><span><b>7 ไฟล์</b> เข้าแฟ้มเอง พร้อมยอดเงินบาทและวันที่</span></p>
+          <p><span><b>2 ไฟล์</b> รอให้คุณตรวจ: ใบเสร็จ (จะลงรายจ่ายหรือใบเสร็จ แล้วแต่สำนักงาน) และโน้ตจากลูกค้า</span></p>
+          <p><span>ไม่มีอะไรเข้าแฟ้มจนกว่าคุณจะกด</span></p>
         </div>
       </div>
-      <aside class="notes">
-        <p>Quotes checked at source on 1 December 2026. Financial Cents: AI File Routing "only ever files within that same client's existing folders" and is "available on every Financial Cents plan". Canopy Smart Intake: "Automatically rename and categorize incoming documents using global firm rules". TaxDome, Liscio, SmartVault, CCH Axcess, and IRIS also tag or file uploads.</p>
-        <p>FlowAccount's receipt reader is AutoKey, "Free for Accountant Partner". ACCOS is "an AI accounting assistant that reads, categorizes and prepares accounting documents" for export to PEAK, FlowAccount and Express: it feeds the books, while Vault files documents into the office's folders by the office's rules. taxcount studio sorts a business owner's own papers by type, bank statements included, for the owner rather than the office. Paypers' firm page: "ลูกค้า 1 บริษัท = 1 กลุ่ม LINE", "แยกประเภทเอกสาร หมวดค่าใช้จ่าย VAT และหัก ณ ที่จ่าย", "แต่ละบริษัทมีโฟลเดอร์ Drive และชีทสรุปของตัวเอง". So Paypers already does the receipt half.</p>
-      </aside>
-    </section>
+      <img class="shot" src="screenshots/cafe-sorted.png" alt="หลังกดแยก: Sorted 9 files แฟ้มทั้ง 8 พร้อมไฟล์ภาษาไทยและยอดเงินบาท 2 ไฟล์รอตรวจ">
+    </div>
+    <aside class="notes"><p>สลับไปที่แอป เปิดร้านกาแฟบ้านสวน กด Sort 9 files ไฟล์ตัวอย่างเขียนขึ้นเพื่อเดโม จึงไม่ได้บอกความแม่นกับเอกสารจริง ถ้าไม่มีเน็ต ใช้ภาพนี้แทน</p></aside>
+  </section>
 
-    <section class="slide" aria-label="What Vault does">
+  <section class="slide tint" aria-label="อ่านภาษาไทย">
+    <div class="wrap split">
       <div class="wrap">
-        <h2>The prototype: press Sort, and the pile lands in folders.</h2>
-        <figure>
-          <img class="screen" src="screenshots/sorted.png" alt="Vault after one press: Sorted 9 files, 3 to check, with a Check 3 files button. Eight folder tiles each say what they hold and list each file with its vendor and amount; Receipts and Other mark the files to check." width="1920" height="1152" />
-          <figcaption>This shows the workflow, not accuracy. Vault goes by the office's rules first, then the AI when it is on, then the words in each file. Here: 9 made-up US files, AI off; rules placed 3, the words placed 3, and 3 wait for a person.</figcaption>
-        </figure>
+        <p class="eyebrow">อ่านเอกสารไทย</p>
+        <h2>รู้จักเอกสาร<span class="nb">ที่สำนักงานไทยเจอ</span></h2>
+        <div class="tags">
+          <span class="tag">ใบกำกับภาษี</span><span class="tag">ใบแจ้งหนี้</span><span class="tag">ใบเสร็จรับเงิน</span>
+          <span class="tag">50 ทวิ</span><span class="tag">ภ.พ.30</span><span class="tag">ภ.ง.ด.</span>
+          <span class="tag">สปส. 1-10</span><span class="tag">รายการเดินบัญชี</span><span class="tag">สรุปยอดขาย</span>
+        </div>
+        <p class="soft">ยอดเงินเป็นบาท วันที่แบบ พ.ศ. (12 พ.ย. 2568) และบอกทุกครั้งว่าทำไมไฟล์นี้อยู่แฟ้มนี้</p>
       </div>
-      <aside class="notes">
-        <p>One button sorts the inbox. The office's rules go first, then the AI, then keyword matching. Files Vault is unsure about are flagged, and "Check 3 files" walks through them one at a time: keep it, or move it. A shop receipt is always asked about until the office makes a rule, because whether it is a receipt or an expense is the office's habit, not something the words decide.</p>
-        <p>Every file landed in a sensible folder, but the sample files were written for the demo, so that says nothing about real accuracy. Three flagged in nine would fail the third test's bar (20% or fewer to check); only real Thai documents can say what the rate is. The prototype is English with US documents (W-2, Staples) because it was built before the research pointed at Thailand; Thai document types do not exist yet. "Paypers Studio" is the made-up client.</p>
-      </aside>
-    </section>
+      <img class="shot" src="screenshots/cafe-invoice.png" alt="ใบกำกับภาษี เมล็ดกาแฟ.pdf อยู่ในแฟ้ม Invoices เพราะไฟล์มีคำว่า ใบกำกับภาษี ยอด ฿7,704.00 วันที่ 3 พ.ย. 2025">
+    </div>
+    <aside class="notes"><p>อ่านได้จาก PDF สเปรดชีต และไฟล์ข้อความ รูปถ่ายบิลต้องเปิดใช้ AI ที่อ่านรูป ซึ่งยังเป็นขั้นทดลอง</p></aside>
+  </section>
 
-    <section class="slide" aria-label="Rules from corrections">
+  <section class="slide" aria-label="จำวิธีของสำนักงาน">
+    <div class="wrap split">
       <div class="wrap">
-        <h2>Correct a file once, and Vault remembers.</h2>
-        <div class="split">
-          <figure>
-            <img src="screenshots/rule-offer.png" alt="File panel after moving a coffee receipt to Expenses: Vault had filed it in Receipts, with Put it back. Always file Bluebottle Coffee in Expenses? with Yes, for Paypers Studio; Yes, for every client; and No." width="1040" height="1072" />
-          </figure>
-          <ul class="facts">
-            <li>Offices file differently. This one books café receipts as expenses, so a preparer moves one there.</li>
-            <li>Vault offers to make that a rule, for every client or just this one.</li>
-            <li>Rules run before the AI, so the office's habits always win.</li>
-          </ul>
+        <p class="eyebrow">จำวิธีของสำนักงานคุณ</p>
+        <h2>แก้ครั้งเดียว <span class="nb">Faem จำ</span></h2>
+        <div class="facts">
+          <p><span>ร้านนี้ลงใบเสร็จนมสดเป็นรายจ่าย ย้ายให้ดูครั้งเดียว</span></p>
+          <p><span>Faem ถามว่าจะทำแบบนี้ทุกครั้งไหม เฉพาะลูกค้ารายนี้ หรือทุกราย</span></p>
+          <p><span>กฎของสำนักงานมาก่อนเสมอ เดือนหน้าเข้าแฟ้มเอง</span></p>
         </div>
       </div>
-      <aside class="notes">
-        <p>Canopy also lets firm rules drive sorting, so this is not unique in the US. It matters in Thailand because each office keeps its own folder habits; a Thomson Reuters white paper notes that inconsistent hand-sorting slows review.</p>
-      </aside>
-    </section>
+      <img class="shot" src="screenshots/cafe-rule.png" alt="ย้าย ใบเสร็จ นมสด พย.pdf ไป Expenses แล้ว Faem ถาม: Always file ฟาร์มนมบ้านไร่ in Expenses? ตอบได้ว่า ใช่ สำหรับร้านกาแฟบ้านสวน หรือทุกลูกค้า">
+    </div>
+    <aside class="notes"><p>ในเดโม: กด Check 2 files กด Move to Expenses ที่ใบเสร็จนมสด แล้วกด Yes, for ร้านกาแฟบ้านสวน</p></aside>
+  </section>
 
-    <section class="slide" aria-label="How it would work">
-      <div class="wrap">
-        <h2>How it would work, inside Paypers.</h2>
-        <div class="flow">
-          <div><small>Today</small><b>The client posts files</b><span>in the company's LINE group.</span></div>
-          <div><small>Today</small><b>Paypers files receipts and slips</b><span>in the company's Drive folder.</span></div>
-          <div class="new"><small>New</small><b>Vault files the rest</b><span>bank statements, payroll, social security, letters.</span></div>
-          <div class="new"><small>New</small><b>The office checks what is flagged</b><span>and finds any document by searching.</span></div>
-        </div>
-        <ul class="facts">
-          <li><strong>An extension, not a new app:</strong> Paypers' reader files receipts; Vault adds the rest, the office's rules, and a list to check.</li>
-          <li><strong>Who pays:</strong> offices, through Paypers' paid plan for them (per client company). A higher price, or offices that stay: the interviews ask.</li>
-          <li><strong>How big:</strong> offices on the plan × their other documents. Paypers serves 33,011+ businesses; the first test counts the rest.</li>
-        </ul>
+  <section class="slide dark" aria-label="ชวนร่วมทดลอง">
+    <div class="wrap">
+      <span class="logo"><img src="img/mark.svg" alt="">Faem</span>
+      <h2>หาสำนักงานบัญชี<span class="nb">มาร่วมทดลอง</span></h2>
+      <div class="offer">
+        <div><b>คุย 30 นาที</b><p class="soft">เอกสารแบบไหนมาถึงคุณ และใช้เวลาแยกเท่าไร</p></div>
+        <div><b>ลองกับกองจริง</b><p class="soft">ส่งเอกสารลูกค้าหนึ่งเดือน (ได้รับอนุญาตแล้ว) ดูว่าเข้าแฟ้มถูกแค่ไหน</p></div>
+        <div><b>ได้ใช้ก่อนใคร</b><p class="soft">สำนักงานที่ร่วมทดลอง ได้ใช้ Faem ก่อนเปิดให้บริการ</p></div>
       </div>
-      <aside class="notes">
-        <p>Proposed as a feature inside Paypers' plan for accounting offices, not a separate app, so Vault needs no channel of its own. The work to join Vault to Paypers' LINE intake is not yet sized. Withholding tax certificates are left out of "the rest" because Paypers already sorts withholding tax. Paypers' homepage lists 33,011+ businesses (1 December 2026). The plan is priced per client company with a three-month minimum; the price is not public. Office fees come from vendor sites (FlowAccount's directory: from 3,000 baht; an office's 2026 guide: 1,500 to 15,000+), so they are weak evidence. If it works, Vault is a reason for offices to put every client on the plan, not only the ones with many receipts; that is a hypothesis, not a finding.</p>
-      </aside>
-    </section>
+      <a class="url" href="/landing/#signup">ทิ้งอีเมลไว้ที่หน้า Faem</a>
+    </div>
+    <aside class="notes"><p>ถามปิด: เดือนหน้า มีลูกค้ารายไหนที่คุณอยากลองให้ Faem แยกให้ดู</p></aside>
+  </section>
 
-    <section class="slide" aria-label="Problem-solution fit">
-      <div class="wrap">
-        <h2>Problem–solution fit: plausible in Thailand, not proven.</h2>
-        <p class="small">Scored 1 to 5 for Thai accounting offices; 5 is good for Vault.</p>
-        <table class="score">
-          <thead><tr><th scope="col">Question</th><th scope="col">Score</th><th scope="col">Why</th></tr></thead>
-          <tbody>
-            <tr><th scope="row">How much it hurts</th><td class="n"><span class="dots" aria-hidden="true">●●●<i>●●</i></span> 3</td><td>Heavy load; the time is unmeasured</td></tr>
-            <tr><th scope="row">How often</th><td class="n"><span class="dots" aria-hidden="true">●●●●<i>●</i></span> 4</td><td>Monthly, plus the January–May close</td></tr>
-            <tr><th scope="row">Today's tools fall short</th><td class="n"><span class="dots" aria-hidden="true">●●●<i>●●</i></span> 3</td><td>Receipts are handled; the rest is not</td></tr>
-            <tr><th scope="row">Willing to pay</th><td class="n"><span class="dots" aria-hidden="true">●●<i>●●●</i></span> 2</td><td>A guess, and the biggest risk: a rival tool is free</td></tr>
-            <tr><th scope="row">We can reach them</th><td class="n"><span class="dots" aria-hidden="true">●●●●<i>●</i></span> 4</td><td>Paypers already talks to offices in LINE</td></tr>
-            <tr class="total"><th scope="row">Verdict</th><td class="n">Test it</td><td>Plausible, not proven; payment is the weakest. The US: no fit.</td></tr>
-          </tbody>
-        </table>
-      </div>
-      <aside class="notes">
-        <p>These are the research note's own scores (linked on the last slide, section 6), made by the team, not by customers. Averaged they give 3.2 of 5 for Thailand and 1.6 for the US; the slide shows the verdict instead so the weakest row is not hidden. Willingness to pay has no Thai data, so its 2 is a judgment; the rival is FlowAccount, which gives partner accountants its receipt reader free. Reach is scored on Paypers' channel; how many offices use the plan is unknown until test 1. The US scores 1.6 because sorting is already bundled into tools firms pay for, often free.</p>
-      </aside>
-    </section>
+  <section class="slide" aria-label="ภาคผนวก: วิธีเดโม">
+    <div class="wrap">
+      <p class="eyebrow">ภาคผนวก</p>
+      <h2>เดโม 2 นาที</h2>
+      <ol class="run">
+        <li><span>รัน <code>make up</code> บนเครื่องที่มี Docker จะพิมพ์ลิงก์แอป หน้า landing และสไลด์นี้</span></li>
+        <li><span>เปิด <b>ร้านกาแฟบ้านสวน</b> ในแถบซ้าย มี 9 ไฟล์รอในกล่องเข้า</span></li>
+        <li><span>กด <b>Sort 9 files</b> 7 ไฟล์เข้าแฟ้มเอง 2 ไฟล์รอตรวจ</span></li>
+        <li><span>กด <b>Check 2 files</b> ใบเสร็จ นมสด เปิดขึ้นมา กด <b>Move to Expenses</b> แล้วกด <b>Yes, for ร้านกาแฟบ้านสวน</b></span></li>
+        <li><span>เปิดไฟล์ถัดไป: โน้ตจากลูกค้า กด <b>Yes, keep it in Other</b></span></li>
+        <li><span>เปิดแฟ้ม Invoices ให้ดูใบกำกับภาษี ยอด ฿7,704.00 และเหตุผลที่อยู่แฟ้มนี้</span></li>
+      </ol>
+      <p class="small">กด Ctrl+C ที่เทอร์มินัล หยุดทุกอย่างและลบข้อมูลเดโม ครั้งหน้าเริ่มใหม่ ปุ่ม “Reset the demo pile” เดโมซ้ำได้โดยไม่ต้องรีสตาร์ท</p>
+    </div>
+  </section>
 
-    <section class="slide" aria-label="What we do not know">
-      <div class="wrap">
-        <h2>Four things we don't know yet.</h2>
-        <ol class="unknowns">
-          <li><span><b>Is anything left to sort?</b><span>Paypers already files the receipts. <em>Answered by: Paypers' own numbers</em></span></span></li>
-          <li><span><b>Do offices spend real time sorting?</b><span>Surveys measure chasing documents, not sorting. <em>Answered by: interviews</em></span></span></li>
-          <li><span><b>Will offices pay?</b><span>On top of Paypers, against free tools. <em>Answered by: interviews</em></span></span></li>
-          <li><span><b>Does it read Thai documents and photos?</b><span>English only today. <em>Answered by: 200 Thai documents</em></span></span></li>
-        </ol>
-      </div>
-      <aside class="notes">
-        <p>Each of these could end the idea on its own, which is why the ask is a test, not a build. If receipts are nearly all of what an office gets, no pile forms. On photos: the AI Vault uses (Jev, from TypeSafe) still calls its photo reading a prototype.</p>
-      </aside>
-    </section>
+  <section class="slide" aria-label="ภาคผนวก: แหล่งข้อมูล">
+    <div class="wrap">
+      <p class="eyebrow">ภาคผนวก</p>
+      <h2>แหล่งข้อมูล</h2>
+      <ol class="sources">
+        <li><a href="https://www.simplico.net/2026/04/28/the-accounting-software-your-firm-uses-is-built-for-your-clients-not-for-you/">Simplico: LINE ของสำนักงานบัญชีไทย (เม.ย. 2026)</a></li>
+        <li><a href="https://www.commercenewsagency.com/news/9674">สำนักข่าวพาณิชย์: จำนวนบริษัทและผู้ทำบัญชี (ส.ค. 2026)</a></li>
+        <li><a href="https://www.rd.go.th/fileadmin/user_upload/news/2569thai/news21_2569.pdf">กรมสรรพากร ข่าวที่ 21/2569: ผู้ใช้ e-Tax Invoice (ก.ย. 2026)</a></li>
+        <li><a href="https://www.rd.go.th/62348.html">กรมสรรพากร: ปฏิทินภาษี</a></li>
+        <li><a href="https://pantip.com/topic/40032949">Pantip: พนักงานสำนักงานบัญชีที่ดูแลลูกค้ากว่า 20 ราย</a></li>
+        <li><a href="https://github.com/0xRuangsak/financial-document-sorter/blob/main/docs/problem-solution-fit.md">บันทึกการค้นคว้าฉบับเต็ม พร้อมแหล่งที่มาทุกตัวเลข</a></li>
+      </ol>
+      <p class="small">ตรวจแหล่งข้อมูลเมื่อ 1 ธันวาคม 2026 ไฟล์ในเดโมทั้งหมดเป็นตัวอย่างที่เขียนขึ้น ลูกค้าและร้านค้าเป็นชื่อสมมติ</p>
+    </div>
+  </section>
 
-    <section class="slide" aria-label="The ask">
-      <div class="wrap">
-        <h2>The ask: six weeks, three tests, then go or stop.</h2>
-        <div class="tests">
-          <div><span><b>1. Read Paypers' own numbers</b> (week 1, free)</span><span class="pass">30% or more of office documents are things Paypers does not file today</span></div>
-          <div><span><b>2. Interview 8 offices</b>, 9 to 19 December</span><span class="pass">5 of 8 spend 2+ hours a month per client sorting, and 3 of 8 name a price</span></div>
-          <div><span><b>3. Test 200 Thai documents</b>, with consent</span><span class="pass">90% land right; 20% or fewer need checking</span></div>
-        </div>
-        <div class="decision">
-          <span class="cta">Decide on 15 January 2027</span>
-          <span>All pass: a pilot with three offices. Test 1 or the hours fail: stop. Only the price or test 3 fails: rework that and test again.</span>
-        </div>
-        <p class="small">About 30 person-days: an engineer and an interviewer, half time.</p>
-      </div>
-      <aside class="notes">
-        <p>Test 1 goes first because it is free and can stop everything: if Paypers already files nearly all of an office's documents, there is no pile. It also gives the first size of the prize: offices on the plan times the documents they handle beyond receipts. If Paypers does not log the documents it skips, the fallback is to count one month of LINE groups for three offices by hand.</p>
-        <p>The interviews (30 minutes each) run 9 to 19 December, missing the 15th and 23rd filing days, New Year and the January close. A price shown on the Paypers office page runs alongside as a signal, not a gate, since there is no traffic baseline yet. If customer consent for test 3 takes longer than six weeks, the decision waits for it. The script (ten questions, in Thai and English) is in the research note, section 7. The interviews also ask for each office's folder habits and whether staff follow them (pass: 4 of 8 have habits staff break), which tests the claim that an office's own rules are worth having.</p>
-        <p>"Things Paypers does not file today" means anything other than receipts, slips, tax invoices and withholding tax certificates, the same list as slide 2. The owner of the six weeks and the person who decides on 15 January are to be named in this meeting. Test 1 reads how many offices are on the plan and what they handle beyond receipts; it needs read access to those numbers. Test 3 first adds Thai document types to Vault. The pilot is costed at the decision, with the work to join Vault to Paypers' LINE intake. If the tests fail, the cost was about 30 person-days. If they pass, the pilot runs inside Paypers' plan for accounting offices.</p>
-      </aside>
-    </section>
+</main>
 
-    <section class="slide" aria-label="Appendix: the demo">
-      <div class="wrap">
-        <p class="appendix-mark">Appendix</p>
-        <h2>Running the demo takes two minutes.</h2>
-        <ol class="steps">
-          <li><span>Run <code>make up</code> on a laptop with Docker. It prints the links to open.</span></li>
-          <li><span>Open Paypers Studio. Nine sample files wait in the inbox.</span></li>
-          <li><span>Press Sort. Files land in folders; three are flagged.</span></li>
-          <li><span>Press <b>Check 3 files</b>. Keep the note and the spreadsheet; the next one opens by itself.</span></li>
-          <li><span>Move the coffee receipt to Expenses and accept the rule Vault offers for Paypers Studio.</span></li>
-        </ol>
-      </div>
-      <aside class="notes">
-        <p>Ctrl+C in the terminal stops everything and deletes the demo data, so the next start is fresh. "Reset the demo pile" repeats the demo without a restart.</p>
-      </aside>
-    </section>
+<div id="notes" role="region" aria-label="โน้ตผู้พูด" aria-live="polite"></div>
 
-    <section class="slide" aria-label="Appendix: how it is built">
-      <div class="wrap">
-        <p class="appendix-mark">Appendix</p>
-        <h2>How the prototype is built.</h2>
-        <div class="boxes" role="img" aria-label="Browser to nginx on port 8080, to the Rust API, to Postgres 16. The Rust API can also ask an optional AI service which folder a file belongs in.">
-          <span class="box">Browser<small>localhost:8080</small></span>
-          <svg viewBox="0 0 28 16" fill="none" aria-hidden="true"><path d="M2 8h22m-6-6 6 6-6 6" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
-          <span class="box">nginx<small>app and this deck</small></span>
-          <svg viewBox="0 0 28 16" fill="none" aria-hidden="true"><path d="M2 8h22m-6-6 6 6-6 6" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
-          <span class="box">Rust API<small>rules, keywords, files</small></span>
-          <svg viewBox="0 0 28 16" fill="none" aria-hidden="true"><path d="M2 8h22m-6-6 6 6-6 6" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
-          <span class="box">Postgres 16<small>files, search</small></span>
-        </div>
-        <div class="boxes" aria-hidden="true">
-          <span class="aside-line">When it is turned on, the Rust API also asks</span>
-          <svg viewBox="0 0 28 16" fill="none"><path d="M2 8h22m-6-6 6 6-6 6" stroke="currentColor" stroke-width="2" stroke-dasharray="3 3" stroke-linecap="round" stroke-linejoin="round"/></svg>
-          <span class="box soft">AI service<small>optional</small></span>
-          <span class="aside-line">which folder a file belongs in.</span>
-        </div>
-        <ul class="facts">
-          <li>The AI picks a folder and says how sure it is; it never invents an amount.</li>
-          <li>Without the AI, rules and keywords still sort every file.</li>
-          <li>32 automated tests and about 160 browser checks.</li>
-        </ul>
-      </div>
-      <aside class="notes">
-        <p>The AI is Jev, a model from TypeSafe, asked typed questions: which folder, does one folder fit, and which already-found text is the vendor, total, and date. Its maker still marks image input as a prototype.</p>
-      </aside>
-    </section>
+<nav class="bar" aria-label="สไลด์">
+  <button type="button" id="prev">ย้อน</button>
+  <div class="track" aria-hidden="true"><div class="fill" id="fill"></div></div>
+  <span id="count" aria-live="polite"></span>
+  <button type="button" id="toggle-notes" aria-pressed="false">โน้ต</button>
+  <button type="button" id="next">ถัดไป</button>
+</nav>
 
-    <section class="slide" aria-label="Appendix: sources">
-      <div class="wrap">
-        <p class="appendix-mark">Appendix</p>
-        <h2>Sources, checked 1 December 2026.</h2>
-        <ol class="sources">
-          <li><a href="https://landingpage.financial-cents.com/hubfs/2024%20Report%20-%20State%20of%20Accounting%20Workflow%20Automation.pdf">Financial Cents, State of Accounting Workflow Automation 2024</a>, p. 10</li>
-          <li><a href="https://www.firmofthefuture.com/news/accountant-tech-survey-2026/">Intuit, 2026 Accountant Tech Survey</a></li>
-          <li><a href="https://accountants.intuit.com/community/proseries-product-discussions-9/billing-opinion-62993">Intuit ProSeries community, preparer quote</a></li>
-          <li><a href="https://www.commercenewsagency.com/news/9674">Commerce News Agency, bookkeepers and companies, Aug 2026</a></li>
-          <li><a href="https://www.rd.go.th/fileadmin/user_upload/news/2569thai/news21_2569.pdf">Revenue Department, e-Tax Invoice users, Sep 2026</a></li>
-          <li><a href="https://www.rd.go.th/62348.html">Revenue Department tax calendar</a></li>
-          <li><a href="https://financial-cents.com/artificial-intelligence/">Financial Cents, AI File Routing</a></li>
-          <li><a href="https://www.getcanopy.com/blog/product-update-smart-intake-is-here/">Canopy, Smart Intake</a></li>
-          <li><a href="https://paypers.ai/solutions/accounting-firm/">Paypers for accounting offices</a></li>
-          <li><a href="https://www.simplico.net/2026/04/28/the-accounting-software-your-firm-uses-is-built-for-your-clients-not-for-you/">Simplico, LINE groups in Thai offices</a></li>
-          <li><a href="https://pantip.com/topic/40032949">Pantip, a junior at a Thai accounting office</a></li>
-          <li><a href="https://paypers.ai/">Paypers homepage, business count</a></li>
-          <li><a href="https://flowaccount.com/en/functions/accounting">FlowAccount AutoKey, free to partner accountants</a></li>
-          <li><a href="https://flowaccount.com/en/accountingfirm/businessowner">FlowAccount, accounting-office fees</a></li>
-          <li><a href="https://aplusme.org/blog/accounting-service-fees-comparison-2026.html">aplusme, accounting-office fees 2026</a></li>
-          <li><a href="https://www.journalofaccountancy.com/issues/2024/nov/offshoring-for-cpa-firms-the-hows-and-whys.html">Journal of Accountancy, AICPA offshoring survey</a></li>
-          <li><a href="https://tax.thomsonreuters.com/content/dam/ewp-m/documents/tax/en/pdf/white-papers/find-your-flow-1040-tax-workflow-best-practices.pdf">Thomson Reuters, “Find your flow”</a></li>
-          <li><a href="https://github.com/0xRuangsak/financial-document-sorter/blob/main/docs/problem-solution-fit.md">The full research note, with every source</a> (needs access to the project repository)</li>
-        </ol>
-      </div>
-      <aside class="notes">
-        <p>Every number on the slides and in these notes comes from one of these. The research note has the rest, with the date each was checked.</p>
-      </aside>
-    </section>
-  </main>
+<script>
+  const slides = [...document.querySelectorAll('.slide')];
+  const count = document.getElementById('count');
+  const fill = document.getElementById('fill');
+  const notes = document.getElementById('notes');
+  const notesButton = document.getElementById('toggle-notes');
+  let index = 0;
 
-  <div id="notes" role="region" aria-label="Speaker notes" aria-live="polite"></div>
+  function show(next, push = true) {
+    index = Math.max(0, Math.min(slides.length - 1, next));
+    slides.forEach((slide, i) => slide.classList.toggle('on', i === index));
+    count.textContent = (index + 1) + ' / ' + slides.length;
+    fill.style.width = ((index + 1) / slides.length) * 100 + '%';
+    const aside = slides[index].querySelector('.notes');
+    notes.innerHTML = aside ? aside.innerHTML : '<p>ไม่มีโน้ตสำหรับสไลด์นี้</p>';
+    document.title = 'Faem (' + (index + 1) + ' / ' + slides.length + ')';
+    if (push) history.replaceState(null, '', '#' + (index + 1));
+  }
 
-  <nav class="bar" aria-label="Slides">
-    <button type="button" id="prev">Back</button>
-    <div class="track" aria-hidden="true"><div class="fill" id="fill"></div></div>
-    <span id="count" aria-live="polite">1 / 14</span>
-    <button type="button" id="toggle-notes" aria-pressed="false">Notes</button>
-    <button type="button" id="next">Next</button>
-  </nav>
+  function toggleNotes() {
+    const on = document.body.classList.toggle('show-notes');
+    notesButton.setAttribute('aria-pressed', String(on));
+  }
 
-  <script>
-    const slides = [...document.querySelectorAll('.slide')];
-    const count = document.getElementById('count');
-    const fill = document.getElementById('fill');
-    const notes = document.getElementById('notes');
-    const notesButton = document.getElementById('toggle-notes');
-    let index = 0;
+  document.getElementById('next').onclick = () => show(index + 1);
+  document.getElementById('prev').onclick = () => show(index - 1);
+  notesButton.onclick = toggleNotes;
 
-    function show(next, push = true) {
-      index = Math.max(0, Math.min(slides.length - 1, next));
-      slides.forEach((slide, i) => slide.classList.toggle('on', i === index));
-      count.textContent = (index + 1) + ' / ' + slides.length;
-      fill.style.width = ((index + 1) / slides.length) * 100 + '%';
-      const aside = slides[index].querySelector('.notes');
-      notes.innerHTML = aside ? aside.innerHTML : '<p>No notes for this slide.</p>';
-      document.title = 'Vault pitch (' + (index + 1) + ' of ' + slides.length + ')';
-      if (push) history.replaceState(null, '', '#' + (index + 1));
+  document.addEventListener('keydown', (event) => {
+    if (event.metaKey || event.ctrlKey || event.altKey) return;
+    if (event.target.closest && event.target.closest('button, a') && (event.key === ' ' || event.key === 'Enter')) return;
+    const key = event.key;
+    if (key === 'ArrowRight' || key === 'PageDown' || key === ' ') { event.preventDefault(); show(index + 1); }
+    else if (key === 'ArrowLeft' || key === 'PageUp') { event.preventDefault(); show(index - 1); }
+    else if (key === 'Home') show(0);
+    else if (key === 'End') show(slides.length - 1);
+    else if (key === 'n' || key === 'N') toggleNotes();
+    else if (key === 'f' || key === 'F') {
+      if (document.fullscreenElement) document.exitFullscreen();
+      else document.documentElement.requestFullscreen?.();
     }
+  });
 
-    function toggleNotes() {
-      const on = document.body.classList.toggle('show-notes');
-      notesButton.setAttribute('aria-pressed', String(on));
-    }
+  let touchX = null;
+  document.addEventListener('touchstart', (e) => { touchX = e.touches[0].clientX; }, { passive: true });
+  document.addEventListener('touchend', (e) => {
+    if (touchX == null) return;
+    const dx = e.changedTouches[0].clientX - touchX;
+    if (Math.abs(dx) > 60) show(index + (dx < 0 ? 1 : -1));
+    touchX = null;
+  });
 
-    document.getElementById('next').onclick = () => show(index + 1);
-    document.getElementById('prev').onclick = () => show(index - 1);
-    notesButton.onclick = toggleNotes;
+  window.addEventListener('hashchange', () => {
+    const n = Number(location.hash.replace('#', ''));
+    if (n >= 1 && n - 1 !== index) show(n - 1, false);
+  });
 
-    document.addEventListener('keydown', (event) => {
-      if (event.metaKey || event.ctrlKey || event.altKey) return;
-      if (event.target.closest && event.target.closest('button, a') && (event.key === ' ' || event.key === 'Enter')) return;
-      const key = event.key;
-      if (key === 'ArrowRight' || key === 'PageDown' || key === ' ') { event.preventDefault(); show(index + 1); }
-      else if (key === 'ArrowLeft' || key === 'PageUp') { event.preventDefault(); show(index - 1); }
-      else if (key === 'Home') show(0);
-      else if (key === 'End') show(slides.length - 1);
-      else if (key === 'n' || key === 'N') toggleNotes();
-      else if (key === 'f' || key === 'F') {
-        if (document.fullscreenElement) document.exitFullscreen();
-        else document.documentElement.requestFullscreen?.();
-      }
-    });
-
-    let touchX = null;
-    document.addEventListener('touchstart', (e) => { touchX = e.touches[0].clientX; }, { passive: true });
-    document.addEventListener('touchend', (e) => {
-      if (touchX == null) return;
-      const dx = e.changedTouches[0].clientX - touchX;
-      if (Math.abs(dx) > 60) show(index + (dx < 0 ? 1 : -1));
-      touchX = null;
-    });
-
-    window.addEventListener('hashchange', () => {
-      const n = Number(location.hash.replace('#', ''));
-      if (n >= 1 && n - 1 !== index) show(n - 1, false);
-    });
-
-    const start = Number(location.hash.replace('#', ''));
-    show(start >= 1 ? start - 1 : 0, false);
-  </script>
+  const start = Number(location.hash.replace('#', ''));
+  show(start >= 1 ? start - 1 : 0, false);
+</script>
 </body>
 </html>

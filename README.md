@@ -4,7 +4,7 @@ Faem sorts a client's pile of documents into the folders a preparer actually wor
 
 The code still says `vault` in a few places nobody sees: the Rust crate, the Compose project, the database, and `VAULT_PORT`.
 
-The demo firm is **Northline Ledger**. The three clients are fictional: **Paypers Studio** (Ploy), **Harbor Bakehouse**, and **Lumen Clinic**. Nothing in the sample files is a real person or a real business.
+The demo firm is **Northline Ledger**. The four clients are fictional: **ร้านกาแฟบ้านสวน** (a Thai café, Nok), **Paypers Studio** (Ploy), **Harbor Bakehouse**, and **Lumen Clinic**. Nothing in the sample files is a real person or a real business.
 
 ## Run it
 
@@ -20,9 +20,10 @@ The first run copies `.env.example` to `.env`, builds the images (a few minutes,
   Faem is running.
 
   App             http://localhost:8080/
+  Sales demo      http://localhost:8080/#/baansuan/inbox   the Thai café's monthly pile, 9 Thai files
   Demo start      http://localhost:8080/#/studio/inbox   Paypers Studio's unsorted pile
   Rules           http://localhost:8080/#/rules
-  Pitch deck      http://localhost:8080/pitch/   arrow keys move, N shows speaker notes
+  Pitch deck      http://localhost:8080/pitch/   the Faem sales pitch (Thai); arrow keys move, N shows speaker notes
   Landing page    http://localhost:8080/landing/   the pilot sign-up page for accounting offices (Thai)
   API health      http://localhost:8080/api/health
 
@@ -43,8 +44,12 @@ Put the Jev key in `.env` for live classification. The demo still files every sa
 
 ### The demo, in order
 
-1. Open the **Demo start** link. Paypers Studio's nine files sit in the inbox as a loose pile. They are already searchable; nothing is filed yet.
-2. Press **Sort 9 files**. Each paper leaves the pile as it is filed and the folder counts tick up. Staples goes to Expenses because a rule says so, even though the page is a store receipt. The W-2 and the payroll register go by rule too. The coffee photo goes to Jev when the key works.
+The sales demo, in two minutes, is on the deck's appendix slide: open **ร้านกาแฟบ้านสวน**, press **Sort 9 files** (7 file themselves, 2 wait to be checked), move the milk receipt to Expenses and accept the rule.
+
+The longer walk-through uses Paypers Studio:
+
+1. Open the **Demo start** link. Paypers Studio's eleven files sit in the inbox as a loose pile. They are already searchable; nothing is filed yet.
+2. Press **Sort 11 files**. Each paper leaves the pile as it is filed and the folder counts tick up. Staples goes to Expenses because a rule says so, even though the page is a store receipt. The W-2 and the payroll register go by rule too. The coffee photo goes to Jev when the key works.
 3. The run ends with **Check 3 files**. It opens the first unsure file and asks one question: does it belong here? Press **Yes, keep it** or pick another folder, and Faem moves on to the next one by itself. After the last one it says so, and the inbox reads **All caught up**.
 4. One of the three is the coffee photo. A shop receipt can belong in Receipts or Expenses depending on the firm's habit, so Faem asks (**Keep in Receipts** or **Move to Expenses**, side by side) until a rule decides. Move it to Expenses and Faem offers **Always file Bluebottle Coffee in Expenses?** One click makes it a rule for this client (or for every client), and the rule can be undone right there; you never had to open the Rules page.
 5. Open **Rules** to see it written as a sentence beside the firm's other rules. **Re-run rules** moves files already filed.
@@ -116,7 +121,7 @@ Text comes from the PDF text layer, from plain text and CSV, and from a `vault-t
 - **Plain words on screen.** The API's classifier names (`rule`, `jev`, `keyword`, `manual`, `pending`) become "Rule", "AI", "Keywords", "You", and "Not sorted yet". Labels live in `frontend/src/labels.ts`.
 - **Astryx for the controls, Faem for the look.** Components are Astryx (`@astryxdesign/core` 0.7.17). The Faem look is an Astryx theme made with the theme editor (`frontend/themes/faem`): coral ink `#B83A29` accent, Anuphan, rounded corners, light only. The app uses theme tokens, not hex values. Change the theme with `npx astryx experimental theme editor set faem …`. The brand itself (name, Muek, colours, type) is in [brand/](brand/README.md).
 - **One piece of motion.** A paper leaving the pile as it is filed. It respects reduced motion.
-- **Demo names** are fictional: Paypers Studio (Ploy), Harbor Bakehouse, Lumen Clinic, and Mira Chen. No Acme, no John Doe.
+- **Demo names** are fictional: ร้านกาแฟบ้านสวน and its suppliers, Paypers Studio (Ploy), Harbor Bakehouse, Lumen Clinic, and Mira Chen. No Acme, no John Doe.
 - **Jev key** lives in gitignored `.env`. `.env.example` has a placeholder. Compose reads `.env`. A placeholder or a blank key turns Jev off.
 - **Postgres** is the only database. Schema is `backend/migrations`, applied by the API on boot.
 
@@ -128,17 +133,17 @@ Text comes from the PDF text layer, from plain text and CSV, and from a `vault-t
 | `frontend/` | Vite, React 19, Tailwind v4, Astryx |
 | `frontend/themes/faem/` | The Faem Astryx theme, owned by the theme editor |
 | `brand/` | Faem's name, Muek the octopus (`muek.svg`, `mark.svg`), colours and type |
-| `samples/` | Generated PDFs and one receipt image. `manifest.json` names the clients, the sorted library, the rules, and which client's inbox gets the pile. Regenerate with `python3 scripts/generate_samples.py` |
+| `samples/` | Generated PDFs, spreadsheets and one receipt image. `manifest.json` names the clients, the sorted library, the rules, and the piles: Paypers Studio's (`inbox/`) and the Thai café's (`piles/baansuan/`). Regenerate with `python3 scripts/generate_samples.py`; the Thai PDFs with `node scripts/generate_thai_samples.cjs` (Playwright and a Thai font) |
 | `scripts/up.sh` | What `make up` runs |
 | `docs/problem-solution-fit.md` | Is the pain real, what firms do today, what already exists, and the fit verdict, with sources and an interview script |
 | `docs/market-research.md` | Earlier competitor and price notes (see the correction at its top) |
 | `docs/ux-review.md` | The usability audit and what changed |
 | `landing/` | The Faem landing page for Thai accounting offices, served at `/landing/`: one page, Muek, and an email box on the first screen and at the end. Emails go to `POST /api/signups` and into the `signups` table. Read them with `docker compose exec db psql -U vault -c "select email, source, created_at from signups"` while `make up` runs; Ctrl+C deletes the database, so copy them out first. |
-| `pitch/index.html` | The internal pitch deck, written when the product was going to be part of Paypers (it still says Vault and argues for reaching offices through Paypers), also served at `/pitch/`: the evidence, the fit verdict, and a four-week test as the ask. Arrow keys move, N shows notes, F is full screen, print for a PDF. |
+| `pitch/index.html` | The Faem sales pitch for Thai accounting offices, also served at `/pitch/`: the monthly pile, why it is heavy, what Faem does, the live demo, Thai documents, rules, and the pilot ask. Arrow keys move, N shows notes, F is full screen, print for a PDF. The earlier internal research deck is in git history; its findings are in `docs/problem-solution-fit.md`. |
 
 ## Tests
 
-`make test` runs 33 tests: rule priority, a rule outranking a confident Jev answer, keyword folders, money and date parsing, filename patterns, client-scoped rules, a broken regular expression, reading a PDF text layer, the inbox state, which file types may open in the browser, which files are programs, archives or damaged, which emails the landing page accepts, reading a spreadsheet's cells, why a shop receipt asks, what a file without words says, and that the shipped sample manifest parses and names a real pile. It does not call Jev and does not need Postgres.
+`make test` runs 39 tests: rule priority, a rule outranking a confident Jev answer, keyword folders, money and date parsing, filename patterns, client-scoped rules, a broken regular expression, reading a PDF text layer, the inbox state, which file types may open in the browser, which files are programs, archives or damaged, which emails the landing page accepts, reading a spreadsheet's cells, Thai documents (folders, baht, Buddhist-era dates, Thai PDF glyphs), why a shop receipt asks, what a file without words says, and that the shipped sample manifest parses and names a real pile. It does not call Jev and does not need Postgres.
 
 ## Open issues
 

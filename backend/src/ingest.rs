@@ -37,13 +37,22 @@ pub fn plain_thai(text: &str) -> String {
     if !text.chars().any(|c| matches!(c, '\u{0E01}'..='\u{0E5B}' | '\u{F700}'..='\u{F71A}')) {
         return text.to_string();
     }
-    let mapped: Vec<char> = text
+    let mut mapped: Vec<char> = text
         .chars()
         .map(|c| match c {
             '\u{F700}'..='\u{F71A}' => VARIANTS[(c as u32 - 0xF700) as usize],
             _ => c,
         })
         .collect();
+    // A tone mark comes after the vowel above or below its letter (ผู้, not
+    // ผ ้ ู), and some PDFs store them the other way round.
+    for i in 1..mapped.len() {
+        let tone = matches!(mapped[i - 1], '\u{0E48}'..='\u{0E4B}');
+        let vowel = matches!(mapped[i], '\u{0E31}' | '\u{0E34}'..='\u{0E3A}' | '\u{0E47}');
+        if tone && vowel {
+            mapped.swap(i - 1, i);
+        }
+    }
     // ํ then า (a tone mark may sit between) is ำ.
     let mut out = String::with_capacity(text.len());
     let mut i = 0;
@@ -428,6 +437,7 @@ mod tests {
         assert_eq!(plain_thai("ใบแจ\u{F70B}งหนี้"), "ใบแจ้งหนี้");
         assert_eq!(plain_thai("จ\u{0E4D}\u{0E32}นวน"), "จำนวน");
         assert_eq!(plain_thai("น\u{0E4D}\u{0E49}\u{0E32}"), "น\u{0E49}\u{0E33}");
+        assert_eq!(plain_thai("ผ\u{0E49}\u{0E39}ขาย"), "ผู้ขาย");
         assert_eq!(plain_thai("Total: $86.40"), "Total: $86.40");
     }
 
