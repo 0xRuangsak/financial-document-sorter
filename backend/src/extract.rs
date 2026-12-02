@@ -57,7 +57,7 @@ pub fn analyze_in(filename: &str, text: &str, country: Option<&str>) -> DocText 
             doc_date,
             vendor_candidates,
             amount_candidates,
-            date_candidates: found.into_iter().take(8).map(|d| d.raw).collect(),
+            date_candidates: unique(found.into_iter().map(|d| d.raw)),
         },
         day_first,
     }
@@ -198,6 +198,12 @@ fn vendor_box_re() -> &'static Regex {
     })
 }
 
+/// Words that belong to a form label, not to a name written in the box.
+fn label_words() -> &'static Regex {
+    static RE: OnceLock<Regex> = OnceLock::new();
+    RE.get_or_init(|| Regex::new(r"(?i)\b(address|zip|postal code|telephone|city or town)\b").unwrap())
+}
+
 fn money_re() -> &'static Regex {
     static RE: OnceLock<Regex> = OnceLock::new();
     RE.get_or_init(|| {
@@ -266,7 +272,9 @@ fn vendor_candidates(text: &str) -> Vec<String> {
         if !vendor_box_re().is_match(line) || line.contains(':') {
             continue;
         }
-        if let Some(next) = lines.peek() {
+        // A long label can wrap ("…, country,\nZIP or foreign postal code").
+        let next = lines.clone().take(3).find(|l| !l.trim().is_empty() && !label_words().is_match(l));
+        if let Some(next) = next {
             if let Some(name) = clean_vendor(next) {
                 if name.chars().any(|c| c.is_alphabetic()) {
                     found.push((start, name));
@@ -343,12 +351,26 @@ fn found_dates(text: &str, day_first: bool) -> Vec<FoundDate> {
     all.sort_by_key(|d| d.at);
     let mut out: Vec<FoundDate> = Vec::new();
     for d in all {
-        // "2 November 2025" also holds "November 2025"-like overlaps; keep
-        // the first span that starts at each place and drop repeats.
-        if out.iter().any(|e| e.raw == d.raw || (d.at >= e.at && d.at < e.at + e.raw.len())) {
+        // Two patterns can find overlapping spans; keep the first. The same
+        // date written twice stays twice, so each line keeps its own date.
+        if out.iter().any(|e| d.at >= e.at && d.at < e.at + e.raw.len()) {
             continue;
         }
         out.push(d);
+    }
+    out
+}
+
+/// The first eight distinct spans, in order.
+fn unique(spans: impl Iterator<Item = String>) -> Vec<String> {
+    let mut out: Vec<String> = Vec::new();
+    for span in spans {
+        if !out.contains(&span) {
+            out.push(span);
+        }
+        if out.len() == 8 {
+            break;
+        }
     }
     out
 }
@@ -432,15 +454,28 @@ fn pick_date(text: &str, found: &[FoundDate]) -> Option<NaiveDate> {
     if found.is_empty() {
         return None;
     }
-    let mut offset = 0;
-    for line in text.split_inclusive('\n') {
-        let start = offset;
-        offset += line.len();
+    let lines: Vec<(usize, &str)> = text
+        .split_inclusive('\n')
+        .scan(0, |offset, line| {
+            let start = *offset;
+            *offset += line.len();
+            Some((start, line))
+        })
+        .collect();
+    let in_line = |start: usize, line: &str| found.iter().find(|d| d.at >= start && d.at < start + line.len());
+    for (i, &(start, line)) in lines.iter().enumerate() {
         if !date_word.is_match(line) || not_doc_date.is_match(line) {
             continue;
         }
-        if let Some(hit) = found.iter().find(|d| d.at >= start && d.at < offset) {
+        if let Some(hit) = in_line(start, line) {
             return Some(hit.date);
+        }
+        // On a form the date sits alone in the box under its label.
+        if let Some(&(next_start, next)) = lines[i + 1..].iter().find(|(_, l)| !l.trim().is_empty()) {
+            let lead = next.len() - next.trim_start().len();
+            if let Some(hit) = in_line(next_start, next).filter(|d| d.at == next_start + lead) {
+                return Some(hit.date);
+            }
         }
     }
     Some(found[0].date)
@@ -573,6 +608,12 @@ Paid by Visa ending 4242
         assert_eq!(parse_known_date("31/03/2025"), d(2025, 3, 31));
         assert_eq!(parse_date_in("05/03/2025", true), d(2025, 3, 5));
         assert_eq!(parse_known_date("5 April 2025"), d(2025, 4, 5));
+    }
+
+    #[test]
+    fn a_form_date_sits_under_its_label() {
+        let text = "Period of payment\n01/07/2024 to 30/06/2025\nSignature of authorised person\nDate\n14/07/2025\n";
+        assert_eq!(analyze_in("payg.pdf", text, Some("AU")).fields.doc_date, d(2025, 7, 14));
     }
 
     #[test]

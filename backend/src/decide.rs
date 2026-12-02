@@ -382,4 +382,145 @@ mod tests {
         assert!(decision.needs_review);
         assert!(decision.detail.contains("reads like a note"), "{}", decision.detail);
     }
+
+    /// What the demo promises for each shipped sample, read the way the
+    /// server reads an upload: bytes → text → fields (in the client's
+    /// country) → the seeded rules → keywords. No AI.
+    struct Expect {
+        file: &'static str,
+        folder: &'static str,
+        /// The folder with no rules at all.
+        bare: &'static str,
+        review: bool,
+        amount: Option<i64>,
+        date: Option<(i32, u32, u32)>,
+        vendor: Option<&'static str>,
+    }
+
+    const fn e(
+        file: &'static str,
+        folder: &'static str,
+        bare: &'static str,
+        review: bool,
+        amount: Option<i64>,
+        date: Option<(i32, u32, u32)>,
+        vendor: Option<&'static str>,
+    ) -> Expect {
+        Expect { file, folder, bare, review, amount, date, vendor }
+    }
+
+    const SAMPLES: &[Expect] = &[
+        // Ortiz Design Studio LLC (US): the unsorted demo pile.
+        e("inbox/W2_2025_Maya_Ortiz.pdf", "tax_forms", "tax_forms", false, Some(1_840_000), None, Some("Lakeview Creative Agency")),
+        e("inbox/1099-NEC Brightline Media.pdf", "tax_forms", "tax_forms", false, Some(1_275_000), None, Some("Brightline Media Inc")),
+        e("inbox/1099-MISC_rent_2025.pdf", "tax_forms", "tax_forms", false, Some(360_000), None, Some("Hill Country Coworking LLC")),
+        e("inbox/bank_stmt_dec2025.pdf", "bank_statements", "bank_statements", false, Some(821_437), Some((2025, 12, 31)), None),
+        e("inbox/Staples receipt.pdf", "expenses", "receipts", false, Some(8_640), Some((2025, 11, 2)), Some("Staples")),
+        e("inbox/IMG_4471.jpg", "receipts", "receipts", true, Some(1_425), Some((2025, 12, 18)), None),
+        e("inbox/Invoice_1044_Harbor_Dental.pdf", "invoices", "invoices", false, Some(480_000), Some((2025, 11, 18)), None),
+        e("inbox/adobe-invoice-nov.pdf", "invoices", "invoices", true, Some(5_999), Some((2025, 11, 6)), Some("Adobe Inc")),
+        e("inbox/payroll_register_Q4.pdf", "payroll", "payroll", false, Some(936_000), Some((2025, 12, 31)), None),
+        e("inbox/paynorth-payout-summary-2025.pdf", "income", "income", false, Some(4_192_000), Some((2025, 12, 31)), None),
+        e("inbox/retainer_deposit_harbor.pdf", "income", "income", false, Some(240_000), Some((2025, 10, 2)), None),
+        e("inbox/mileage_log_2025.xlsx", "expenses", "expenses", true, Some(128_940), Some((2025, 1, 14)), None),
+        e("inbox/note_from_maya.txt", "other", "other", true, None, None, None),
+        // Bramble & Rye Bakery Ltd (UK).
+        e("library/bramble/P60_2024-25_Eleanor_Hughes.pdf", "tax_forms", "tax_forms", false, Some(1_257_000), Some((2025, 4, 5)), Some("Bramble & Rye Bakery Ltd")),
+        e("library/bramble/avon_mutual_statement_mar2025.pdf", "bank_statements", "bank_statements", false, None, Some((2025, 3, 31)), None),
+        e("library/bramble/mill_lane_flour_invoice_MLF-20871.pdf", "invoices", "invoices", false, Some(128_460), Some((2025, 3, 5)), Some("Mill Lane Flour Co")),
+        e("library/bramble/payroll_summary_mar2025.pdf", "payroll", "payroll", false, None, Some((2025, 3, 28)), None),
+        e("library/bramble/harbourside_packaging_receipt.pdf", "receipts", "receipts", true, Some(4_680), Some((2025, 3, 7)), None),
+        // North Pine Plumbing Inc. (Canada).
+        e("library/northpine/T4_2025_Jordan_Reid.pdf", "tax_forms", "tax_forms", false, Some(5_824_000), None, Some("North Pine Plumbing Inc")),
+        e("library/northpine/prairie_cu_statement_dec2025.pdf", "bank_statements", "bank_statements", false, None, Some((2025, 12, 31)), None),
+        e("library/northpine/invoice_NP-2291_Glenmore.pdf", "invoices", "invoices", false, Some(341_250), Some((2025, 11, 20)), Some("North Pine Plumbing Inc")),
+        e("library/northpine/bow_river_supply_receipt.pdf", "receipts", "receipts", true, Some(21_240), Some((2025, 10, 9)), None),
+        // Saltwater Physio Pty Ltd (Australia).
+        e("library/saltwater/PAYG_summary_2024-25_Lena_Marsh.pdf", "tax_forms", "tax_forms", false, Some(8_640_000), Some((2025, 7, 14)), Some("Saltwater Physio Pty Ltd")),
+        e("library/saltwater/coral_coast_statement_jun2025.pdf", "bank_statements", "bank_statements", false, None, Some((2025, 6, 30)), None),
+        e("library/saltwater/invoice_SP-0412_Bayside_Health.pdf", "invoices", "invoices", false, Some(38_500), Some((2025, 6, 3)), Some("Saltwater Physio Pty Ltd")),
+        e("library/saltwater/reef_medical_receipt.pdf", "receipts", "receipts", true, Some(18_900), Some((2025, 5, 12)), Some("Reef Medical Supplies Pty Ltd")),
+    ];
+
+    fn seeded_rules(manifest: &serde_json::Value) -> Vec<Rule> {
+        manifest["rules"]
+            .as_array()
+            .expect("rules")
+            .iter()
+            .enumerate()
+            .map(|(i, r)| Rule {
+                id: Uuid::from_u128(i as u128 + 1),
+                client_id: None,
+                name: r["name"].as_str().unwrap().into(),
+                field: RuleField::parse(r["field"].as_str().unwrap()).unwrap(),
+                op: RuleOp::parse(r["operator"].as_str().unwrap()).unwrap(),
+                pattern: r["pattern"].as_str().unwrap().into(),
+                folder_slug: r["folder"].as_str().unwrap().into(),
+                priority: r["priority"].as_i64().unwrap() as i32,
+                saved_search: r["savedSearch"].as_bool().unwrap(),
+            })
+            .collect()
+    }
+
+    #[test]
+    fn every_shipped_sample_lands_where_the_demo_says() {
+        let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../samples");
+        let manifest: serde_json::Value =
+            serde_json::from_str(&std::fs::read_to_string(root.join("manifest.json")).unwrap()).unwrap();
+        let rules = seeded_rules(&manifest);
+        assert_eq!(rules.len(), 3);
+        let country = |code: &str| -> Option<String> {
+            manifest["clients"].as_array()?.iter().find(|c| c["code"] == code)?["country"].as_str().map(str::to_string)
+        };
+        // Every file on disk is promised something, and the manifest names
+        // every library file.
+        let mut on_disk = Vec::new();
+        for dir in ["inbox", "library/bramble", "library/northpine", "library/saltwater"] {
+            for entry in std::fs::read_dir(root.join(dir)).unwrap() {
+                on_disk.push(format!("{dir}/{}", entry.unwrap().file_name().to_string_lossy()));
+            }
+        }
+        on_disk.sort();
+        let mut promised: Vec<String> = SAMPLES.iter().map(|s| s.file.to_string()).collect();
+        promised.sort();
+        assert_eq!(on_disk, promised);
+        let library: Vec<&str> = manifest["library"].as_array().unwrap().iter().map(|f| f["file"].as_str().unwrap()).collect();
+        assert_eq!(library.len(), SAMPLES.iter().filter(|s| s.file.starts_with("library/")).count());
+
+        let mut wrong = Vec::new();
+        for want in SAMPLES {
+            let name = want.file.rsplit('/').next().unwrap();
+            let client = if want.file.starts_with("inbox/") { "ortiz" } else { want.file.split('/').nth(1).unwrap() };
+            if want.file.starts_with("library/") {
+                assert!(library.contains(&want.file), "{} is not in the manifest", want.file);
+            }
+            let bytes = std::fs::read(root.join(want.file)).unwrap();
+            let text = crate::ingest::text_from_bytes(name, &bytes);
+            let doc = crate::extract::analyze_in(name, &text, country(client).as_deref());
+            let ruled = decide(&doc, Uuid::nil(), &rules, None, None);
+            let bare = decide(&doc, Uuid::nil(), &[], None, None);
+            let got = (
+                ruled.folder.as_str(),
+                bare.folder.as_str(),
+                ruled.needs_review,
+                ruled.amount_cents,
+                ruled.doc_date,
+                ruled.vendor.as_deref(),
+            );
+            let expected = (
+                want.folder,
+                want.bare,
+                want.review,
+                want.amount.or(ruled.amount_cents),
+                want.date.and_then(|(y, m, d)| NaiveDate::from_ymd_opt(y, m, d)),
+                want.vendor,
+            );
+            if got != expected {
+                wrong.push(format!("{}\n  got  {got:?}\n  want {expected:?}\n  why  {}\n  text {text:?}", want.file, ruled.detail));
+            }
+            // Every reason is one plain sentence a preparer can read.
+            assert!(!ruled.detail.is_empty(), "{}", ruled.detail);
+        }
+        assert!(wrong.is_empty(), "{} samples off:\n{}", wrong.len(), wrong.join("\n"));
+    }
 }
