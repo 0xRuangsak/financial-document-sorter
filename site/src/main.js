@@ -1,6 +1,7 @@
 // Shared page behaviour: mobile menu, checkout modal, waitlist forms.
 import { COUNTER_KEYS, WAITLIST_ENDPOINT, WAITLIST_FIELDS } from './config.js';
 import { hit } from './counter.js';
+import { track } from './analytics.js';
 
 export const TIERS = {
   'season-pass': { name: 'Season Pass', price: '$79 one-time' },
@@ -46,8 +47,12 @@ export function wireWaitlistForm(form) {
     e.preventDefault();
     const email = input.value.trim();
     const tier = form.elements.tier?.value || '';
+    // Which plan, or where they signed up; the address itself is never sent to analytics.
+    const plan = tier || 'waitlist';
+    const where = form.dataset.source || 'site';
 
     if (!EMAIL_RE.test(email)) {
+      track('waitlist_error', { plan, location: where, reason: 'invalid_email' });
       input.setAttribute('aria-invalid', 'true');
       setStatus(status, 'error', 'Please enter a full email address, like name@yourpractice.com.');
       input.focus();
@@ -78,7 +83,9 @@ export function wireWaitlistForm(form) {
       });
       setStatus(status, 'ok', "You're on the list. We'll email you when checkout opens.");
       button.textContent = 'Saved';
+      track('waitlist_submit', { plan, location: where });
     } catch {
+      track('waitlist_error', { plan, location: where, reason: 'network' });
       setStatus(status, 'error', "That didn't go through. Please check your connection and try again.");
       button.disabled = false;
       button.textContent = label;
@@ -141,6 +148,7 @@ export function openCheckout(tierId, trigger) {
   const tier = TIERS[tierId];
   if (!tier) return;
   hit(COUNTER_KEYS.checkout[tierId]);
+  track('checkout_click', { plan: tierId, price: tier.price, location: trigger?.closest?.('section[id]')?.id || 'page' });
   modal ||= buildModal();
   opener = trigger || document.activeElement;
   const form = modal.querySelector('form');
@@ -151,6 +159,7 @@ export function openCheckout(tierId, trigger) {
   form.querySelector('button[type=submit]').textContent = 'Get early access';
   modal.querySelector('[data-tier-label]').textContent = `${tier.name} · ${tier.price}`;
   modal.showModal();
+  track('checkout_not_ready_shown', { plan: tierId });
   modal.querySelector('input[type=email]').focus();
   modal.addEventListener('close', () => opener?.focus?.(), { once: true });
 }

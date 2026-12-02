@@ -1,6 +1,7 @@
 // Owner dashboard: reads every counter with the /get endpoint (never increments).
 import { ALL_COUNTER_KEYS, COUNTER_NAMESPACE } from './config.js';
 import { read } from './counter.js';
+import './analytics.js';
 
 const LABELS = {
   'checkout-season-pass': 'Get started: Season Pass',

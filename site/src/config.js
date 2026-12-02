@@ -12,7 +12,13 @@ export const WAITLIST_FIELDS = {
   plan: 'entry.1042310679',
 };
 
-// Anonymous counters on the free Abacus API (https://abacus.jasoncameron.dev).
+// Product analytics: PostHog US cloud. A project key is public by design (it
+// can only send events). See src/analytics.js and docs/analytics.md.
+export const POSTHOG_KEY = 'phc_zzCThAL94ZC9qB8uFCoAQAF5HCrDd9W53SaQ2tT9xZ55';
+export const POSTHOG_HOST = 'https://us.i.posthog.com';
+export const POSTHOG_UI_HOST = 'https://us.posthog.com';
+
+// Backup counts. // Anonymous counters on the free Abacus API (https://abacus.jasoncameron.dev).
 // Counts only; no personal data is sent.
 export const COUNTER_BASE = 'https://abacus.jasoncameron.dev';
 export const COUNTER_NAMESPACE = 'clerkbox-site';
