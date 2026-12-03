@@ -36,7 +36,7 @@
       <nav aria-label="Main" class="hidden items-center gap-1 text-sm font-medium text-slate md:flex">
         <a href="#how" class="rounded-lg px-3 py-2 hover:text-ink">How it works</a>
         <a href="demo.html" class="rounded-lg px-3 py-2 hover:text-ink">Demo</a>
-        <a href="#pricing" class="rounded-lg px-3 py-2 hover:text-ink">Pricing</a>
+        <a href="#open-source" class="rounded-lg px-3 py-2 hover:text-ink">Open source</a>
         <a href="#faq" class="rounded-lg px-3 py-2 hover:text-ink">FAQ</a>
         <a href="demo.html" class="btn-primary ml-2">Try the demo</a>
       </nav>
@@ -48,25 +48,25 @@
     <nav id="mobile-menu" aria-label="Main" class="border-t border-line bg-paper px-4 pb-4 md:hidden" hidden>
       <a href="#how" class="block border-b border-line py-3 font-medium">How it works</a>
       <a href="demo.html" class="block border-b border-line py-3 font-medium">Demo</a>
-      <a href="#pricing" class="block border-b border-line py-3 font-medium">Pricing</a>
+      <a href="#open-source" class="block border-b border-line py-3 font-medium">Open source</a>
       <a href="#faq" class="block border-b border-line py-3 font-medium">FAQ</a>
       <div class="flex flex-col gap-2 pt-4">
-        <a href="demo.html" class="btn-primary w-full" data-cta="Try the demo">Try the demo</a>
-        <a href="#early-access" class="btn-secondary w-full" data-cta="Get early access">Get early access</a>
+        <a href="demo.html" class="btn-primary w-full">Try the demo</a>
+        <a href="https://github.com/0xRuangsak/financial-document-sorter" class="btn-secondary w-full">View on GitHub</a>
       </div>
     </nav>
   </header>
 
   <main id="main">
     <!-- Hero -->
-    <section id="hero" data-track-section="hero" class="mx-auto grid max-w-6xl items-center gap-12 px-4 pb-16 pt-12 sm:px-6 md:pt-20 lg:grid-cols-[1.05fr_1fr]">
+    <section id="hero" class="mx-auto grid max-w-6xl items-center gap-12 px-4 pb-16 pt-12 sm:px-6 md:pt-20 lg:grid-cols-[1.05fr_1fr]">
       <div>
         <p class="eyebrow">For tax preparers and practices of 1–10 people</p>
         <h1 class="mt-3 text-4xl font-bold leading-[1.08] sm:text-5xl lg:text-[3.4rem]">Drop the pile. Share the vault.</h1>
         <p class="mt-5 max-w-xl text-lg leading-relaxed text-slate">Upload a client's dump of PDFs and phone photos. Clerkbox files them into structured records and folders you can share like Google Drive, so clients can upload, see what's still missing, and download what's ready.</p>
         <div class="mt-8 flex flex-wrap gap-3">
           <a href="demo.html" class="btn-primary px-5 py-3 text-base">Try the demo</a>
-          <a href="#pricing" class="btn-secondary px-5 py-3 text-base">See pricing</a>
+          <a href="https://github.com/0xRuangsak/financial-document-sorter" class="btn-secondary px-5 py-3 text-base">View on GitHub</a>
         </div>
         <p class="mt-4 text-sm text-slate">The demo runs in your browser with 13 sample files and a preview of the client's view. No sign-up.</p>
       </div>
@@ -144,7 +144,7 @@
     </section>
 
     <!-- How it works -->
-    <section id="how" data-track-section="how-it-works" aria-labelledby="how-title" class="mx-auto max-w-6xl scroll-mt-20 px-4 py-20 sm:px-6">
+    <section id="how" aria-labelledby="how-title" class="mx-auto max-w-6xl scroll-mt-20 px-4 py-20 sm:px-6">
       <p class="eyebrow">How it works</p>
       <h2 id="how-title" class="mt-2 text-3xl font-bold sm:text-4xl">From one messy pile to a vault your client can open</h2>
       <ol class="mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
@@ -182,60 +182,18 @@
       </div>
     </section>
 
-    <!-- Pricing -->
-    <section id="pricing" data-track-section="pricing" aria-labelledby="pricing-title" class="mx-auto max-w-6xl scroll-mt-20 px-4 py-20 sm:px-6">
-      <p class="eyebrow">Pricing</p>
-      <h2 id="pricing-title" class="mt-2 text-3xl font-bold sm:text-4xl">Priced for a small practice</h2>
-      <p class="mt-3 max-w-2xl text-slate">Pay once for a 60-day pass, or month to month. Every plan includes organize (rules, AI filing, records, To check), the checklist and client share links.</p>
-      <div class="mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <article class="card relative flex flex-col border-2 border-manila p-6">
-          <p class="absolute -top-3 left-5 rounded-full bg-manila px-2.5 py-0.5 text-xs font-semibold text-ink">60-day pass</p>
-          <h3 class="text-lg font-bold">Season Pass</h3>
-          <p class="mt-3"><span class="tnum text-4xl font-bold">$79</span> <span class="text-sm text-slate">one-time</span></p>
-          <p class="mt-1 text-sm text-slate">One preparer for 60 days, no subscription</p>
-          <ul class="mt-5 flex-1 space-y-2 text-sm">
-            <li class="flex gap-2"><span class="text-teal" aria-hidden="true">✓</span>1 preparer for 60 days</li>
-            <li class="flex gap-2"><span class="text-teal" aria-hidden="true">✓</span>Organize, checklist and client shares</li>
-            <li class="flex gap-2"><span class="text-teal" aria-hidden="true">✓</span>Your own rules</li>
-          </ul>
-          <button type="button" class="btn-primary mt-6 w-full" data-checkout="season-pass">Get started</button>
-        </article>
-        <article class="card flex flex-col p-6">
-          <h3 class="text-lg font-bold">Solo</h3>
-          <p class="mt-3"><span class="tnum text-4xl font-bold">$19</span> <span class="text-sm text-slate">/month</span></p>
-          <p class="mt-1 text-sm text-slate">For one preparer, all year</p>
-          <ul class="mt-5 flex-1 space-y-2 text-sm">
-            <li class="flex gap-2"><span class="text-teal" aria-hidden="true">✓</span>1 preparer</li>
-            <li class="flex gap-2"><span class="text-teal" aria-hidden="true">✓</span>Organize, checklist and client shares</li>
-            <li class="flex gap-2"><span class="text-teal" aria-hidden="true">✓</span>Rules as saved searches</li>
-          </ul>
-          <button type="button" class="btn-secondary mt-6 w-full" data-checkout="solo">Get started</button>
-        </article>
-        <article class="card flex flex-col p-6">
-          <h3 class="text-lg font-bold">Practice</h3>
-          <p class="mt-3"><span class="tnum text-4xl font-bold">$49</span> <span class="text-sm text-slate">/month</span></p>
-          <p class="mt-1 text-sm text-slate">For a small team, up to 5</p>
-          <ul class="mt-5 flex-1 space-y-2 text-sm">
-            <li class="flex gap-2"><span class="text-teal" aria-hidden="true">✓</span>Up to 5 users</li>
-            <li class="flex gap-2"><span class="text-teal" aria-hidden="true">✓</span>Organize, checklist and client shares</li>
-            <li class="flex gap-2"><span class="text-teal" aria-hidden="true">✓</span>Shared rules across the practice</li>
-          </ul>
-          <button type="button" class="btn-secondary mt-6 w-full" data-checkout="practice">Get started</button>
-        </article>
-        <article class="card flex flex-col p-6">
-          <h3 class="text-lg font-bold">Firm</h3>
-          <p class="mt-3"><span class="tnum text-4xl font-bold">$129</span> <span class="text-sm text-slate">/month</span></p>
-          <p class="mt-1 text-sm text-slate">For a firm of up to 10</p>
-          <ul class="mt-5 flex-1 space-y-2 text-sm">
-            <li class="flex gap-2"><span class="text-teal" aria-hidden="true">✓</span>Up to 10 users</li>
-            <li class="flex gap-2"><span class="text-teal" aria-hidden="true">✓</span>Organize, checklist and client shares</li>
-            <li class="flex gap-2"><span class="text-teal" aria-hidden="true">✓</span>Firm-wide rules</li>
-            <li class="flex gap-2"><span class="text-teal" aria-hidden="true">✓</span>Priority support</li>
-          </ul>
-          <button type="button" class="btn-secondary mt-6 w-full" data-checkout="firm">Get started</button>
-        </article>
+    <!-- Open source -->
+    <section id="open-source" aria-labelledby="open-source-title" class="mx-auto max-w-6xl scroll-mt-20 px-4 py-20 sm:px-6">
+      <div class="card border-2 border-teal p-6 sm:p-10">
+        <p class="eyebrow">Open source</p>
+        <h2 id="open-source-title" class="mt-2 text-2xl font-bold sm:text-3xl">Free to use, study and change</h2>
+        <p class="mt-3 max-w-2xl text-lg leading-relaxed text-ink">Clerkbox is now an open-source project under the MIT license. It is not a hosted service.</p>
+        <p class="mt-2 max-w-2xl leading-relaxed text-slate">The code, the sample documents and the setup to run it on your own computer are on GitHub. It is archived and not maintained as a product.</p>
+        <div class="mt-6 flex flex-wrap gap-3">
+          <a href="https://github.com/0xRuangsak/financial-document-sorter" class="btn-primary px-5 py-3 text-base">View the code on GitHub</a>
+          <a href="demo.html" class="btn-secondary px-5 py-3 text-base">Try the demo</a>
+        </div>
       </div>
-      <p class="mt-6 text-sm text-slate">Prices in US dollars. Checkout isn't live yet: “Get started” opens an early-access form. No card is asked for and nothing is charged.</p>
     </section>
 
     <!-- Comparison -->
@@ -253,14 +211,14 @@
         </div>
         <div class="card border-2 border-teal p-5">
           <h3 class="font-bold">Clerkbox</h3>
-          <p class="mt-1.5 text-sm leading-relaxed text-slate">The smart vault next to the tax software you already use: organize, checklist and client shares in every plan, from one preparer.</p>
+          <p class="mt-1.5 text-sm leading-relaxed text-slate">The smart vault next to the tax software you already use: organize, checklist and client shares, for a practice of one to ten.</p>
         </div>
       </div>
       <p class="mt-4 text-xs text-slate">Based on each company's public pages as of December 2026. Plans change, so check their sites for current details.</p>
     </section>
 
     <!-- FAQ -->
-    <section id="faq" data-track-section="faq" aria-labelledby="faq-title" class="scroll-mt-16 border-t border-line bg-white">
+    <section id="faq" aria-labelledby="faq-title" class="scroll-mt-16 border-t border-line bg-white">
       <div class="mx-auto max-w-3xl px-4 py-20 sm:px-6">
         <p class="eyebrow">FAQ</p>
         <h2 id="faq-title" class="mt-2 text-3xl font-bold sm:text-4xl">Questions preparers ask</h2>
@@ -290,44 +248,20 @@
             <p class="mt-3 leading-relaxed text-slate">No. Clerkbox organizes the client's documents, tracks what's missing and shares them with the client. It sits next to the tax software you already use; the return stays your work.</p>
           </details>
           <details class="group py-4">
-            <summary class="flex cursor-pointer list-none items-center justify-between gap-4 font-semibold [&::-webkit-details-marker]:hidden">Is checkout live?<span class="text-teal transition-transform group-open:rotate-45" aria-hidden="true">+</span></summary>
-            <p class="mt-3 leading-relaxed text-slate">Not yet. We're opening soon. The “Get started” buttons open an early-access form instead of a checkout; no card is asked for and nothing is charged.</p>
+            <summary class="flex cursor-pointer list-none items-center justify-between gap-4 font-semibold [&::-webkit-details-marker]:hidden">Can I use it?<span class="text-teal transition-transform group-open:rotate-45" aria-hidden="true">+</span></summary>
+            <p class="mt-3 leading-relaxed text-slate">Yes, on your own computer. Clerkbox is open source under the MIT license and is not a hosted service: there is no account to buy and nothing to sign up for. The <a href="https://github.com/0xRuangsak/financial-document-sorter" class="text-teal underline">GitHub repository</a> explains how to run it. The project is archived, so expect no updates or support.</p>
           </details>
           <details class="group py-4">
             <summary id="faq-data" class="flex scroll-mt-20 cursor-pointer list-none items-center justify-between gap-4 font-semibold [&::-webkit-details-marker]:hidden">What about my clients' data?<span class="text-teal transition-transform group-open:rotate-45" aria-hidden="true">+</span></summary>
             <div class="mt-3 space-y-3 leading-relaxed text-slate">
-              <p>Clerkbox is an early product, and we'd rather say that plainly. We'll publish exactly where documents are stored, how they are processed and who can see them before checkout opens. Until then, please don't send us real client documents.</p>
-              <p>Your rules run first. Documents no rule covers go to an AI classifier, which is a cloud API: the document is sent to it to be read.</p>
-              <p>The demo on this site uses fictional sample files and runs in your browser; nothing you do in it is uploaded, including files you drop into the client preview.</p>
-              <p>To improve Clerkbox, this site uses privacy-friendly analytics (PostHog) and a public click counter. The analytics may set a cookie and record your session so we can see where the page is confusing; every form field is masked in those recordings. If your browser sends Do Not Track or Global Privacy Control, we don't load the analytics at all. We only email you if you leave your address.</p>
+              <p>This website does no tracking at all: no analytics, no cookies, no counters and no sign-up forms. The demo uses fictional sample files and runs entirely in your browser; nothing you do in it is uploaded, including files you drop into the client preview. The only outside request is for the Inter font, from Google Fonts.</p>
+              <p>If you run Clerkbox yourself, documents stay where you run it, with one exception: documents no rule covers can go to an AI classifier, a cloud API that reads the document. That only happens if you add an API key for it; without one, Clerkbox files by your rules and by keywords.</p>
             </div>
           </details>
         </div>
       </div>
     </section>
 
-    <!-- Waitlist -->
-    <section id="early-access" aria-labelledby="waitlist-title" class="mx-auto max-w-6xl scroll-mt-16 px-4 py-20 sm:px-6">
-      <div class="card grid gap-8 p-6 sm:p-10 md:grid-cols-[1fr_1.1fr] md:items-center">
-        <div>
-          <h2 id="waitlist-title" class="text-2xl font-bold sm:text-3xl">Get early access</h2>
-          <p class="mt-2 leading-relaxed text-slate">Leave your email and we'll tell you when checkout opens. One email when it's ready; no newsletter.</p>
-        </div>
-        <form data-waitlist data-source="landing-waitlist" novalidate>
-          <input type="hidden" name="tier" value="">
-          <div class="absolute -left-[9999px]" aria-hidden="true">
-            <label>Leave this empty <input type="text" name="_gotcha" tabindex="-1" autocomplete="off"></label>
-          </div>
-          <label for="waitlist-email" class="block text-sm font-medium">Work email</label>
-          <div class="mt-1.5 flex flex-col gap-2 sm:flex-row">
-            <input id="waitlist-email" name="email" type="email" autocomplete="email" required class="field" placeholder="you@yourpractice.com">
-            <button type="submit" class="btn-primary shrink-0">Get early access</button>
-          </div>
-          <p class="mt-2 text-xs text-slate">We'll only use this to tell you when Clerkbox opens.</p>
-          <p data-status role="status" aria-live="polite" hidden></p>
-        </form>
-      </div>
-    </section>
   </main>
 
   <footer class="border-t border-line">
@@ -335,15 +269,14 @@
       <div class="flex items-center gap-3">
         <img src="img/mark.svg" alt="" width="24" height="24" class="h-6 w-6">
         <div>
-          <span>© 2026 Clerkbox. An early product: checkout isn't live yet.</span>
-          <p class="mt-1 text-xs">We use privacy-friendly analytics to improve Clerkbox. <a href="#faq-data" class="underline hover:text-ink">How we handle data</a>.</p>
+          <span>Clerkbox · open source under the MIT license · archived</span>
+          <p class="mt-1 text-xs">No analytics, no cookies. <a href="#faq-data" class="underline hover:text-ink">Details</a> · <a href="https://github.com/0xRuangsak/financial-document-sorter" class="underline hover:text-ink">GitHub</a></p>
         </div>
       </div>
       <nav aria-label="Footer" class="flex gap-4">
         <a href="demo.html" class="hover:text-ink">Demo</a>
-        <a href="#pricing" class="hover:text-ink">Pricing</a>
+        <a href="#open-source" class="hover:text-ink">Open source</a>
         <a href="#faq" class="hover:text-ink">FAQ</a>
-        <a href="#early-access" class="hover:text-ink">Early access</a>
       </nav>
     </div>
   </footer>

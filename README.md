@@ -1,5 +1,16 @@
 # Clerkbox
 
+> **Archived and open source.** Clerkbox is no longer a business or a hosted service, and it is not maintained as a product: no updates, support or security fixes are planned. The code is published under the [MIT license](LICENSE) so anyone can run it, study it or build on it.
+>
+> **Run it** (needs Docker with Compose v2, `make`, `curl` and Git):
+>
+> 1. `git clone https://github.com/0xRuangsak/financial-document-sorter.git && cd financial-document-sorter`
+> 2. `make up`: copies `.env.example` to `.env`, builds and starts Postgres, the API and the web app, and seeds a fictional demo practice.
+> 3. Open <http://localhost:8080/> and sign in with the demo account printed in the terminal (`dana@fernhill-tax.example` / `clerkbox-demo`, from `.env`).
+> 4. Press Ctrl+C to stop; that also deletes the demo database.
+>
+> No real secrets are needed. AI filing is optional: without a `JEV_API_KEY` in `.env`, your rules and keyword reading file every document.
+
 **Drop the pile. Share the vault.**
 
 Clerkbox is a smart vault for 1–10 person tax and bookkeeping practices in the US, UK, Canada and Australia. Upload a client's dump of PDFs and phone photos. Clerkbox files them into structured records and folders you can share like Google Drive, so clients can upload, see what's still missing, and download what's ready.
@@ -8,15 +19,14 @@ Clerkbox is a smart vault for 1–10 person tax and bookkeeping practices in the
 - **Checklist.** A request list per client, compared with what has arrived: Received, Needs review, Missing.
 - **Share.** One revocable link per client, no client account. The client uploads, sees the same checklist (labels and status only), and downloads files you marked ready.
 
-This repository holds three things:
+This repository holds two things:
 
 | Path | What | Where it runs |
 |---|---|---|
 | `backend/`, `frontend/` | The app: Rust API, Postgres, React web app | `make up` on your machine |
-| `site/` | The public website: landing page, in-browser demo, pricing with a counted "checkout isn't live yet" modal | GitHub Pages, https://0xruangsak.github.io/financial-document-sorter/ |
-| `pitch/`, `landing/` | The pitch deck and the in-app early-access page | Served by the app at `/pitch/` and `/landing/` (never published to Pages) |
+| `site/` | A static website: landing page, an in-browser demo with fictional files, an FAQ. No analytics, cookies or forms. | GitHub Pages, https://0xruangsak.github.io/financial-document-sorter/ |
 
-Brand (logo, colours, type, tone of voice): [brand/README.md](brand/README.md). UX research behind the app: [docs/ux-research.md](docs/ux-research.md). Competitors: [docs/competitors-2026.md](docs/competitors-2026.md).
+Brand (logo, colours, type, tone of voice): [brand/README.md](brand/README.md). UX research behind the app: [docs/ux-research.md](docs/ux-research.md). Competitors: [docs/competitors-2026.md](docs/competitors-2026.md) and [docs/market-research.md](docs/market-research.md) (as researched in December 2026).
 
 ## Run the app
 
@@ -37,8 +47,6 @@ The first run copies `.env.example` to `.env`, builds the images (a few minutes,
   To check        http://localhost:8080/#/ortiz/review   the review queue, after a sort
   Checklist       http://localhost:8080/#/ortiz/checklist   what Ortiz still owes you; Share with client is top right
   Rules           http://localhost:8080/#/rules   write a rule and see what it would match before saving
-  Pitch deck      http://localhost:8080/pitch/   arrow keys move, N shows speaker notes
-  Landing page    http://localhost:8080/landing/   early-access sign-up; emails go to the signups table
   API health      http://localhost:8080/api/health
 ```
 
@@ -109,49 +117,20 @@ The demo practice is **Fernhill Tax & Bookkeeping** (fictional). Its clients:
 - **Global.** Each client has a country (US, UK, CA, AU). Amounts show in the document's currency ($, £, CA$, A$); a bare "$" takes the client's currency. Dates read day-first for UK and Australian clients (`05/04/2025` is 5 April) and display in that country's style. Tax years show as 2025 or 2024–25.
 - **Accessible.** Keyboard reachable throughout, visible focus, live regions for sort progress and rule previews, reduced-motion respected, and the layout works down to phone width.
 
-## The public site (`site/`)
+## The website (`site/`)
 
-A static site published to GitHub Pages by `.github/workflows/pages.yml` on every push to `main` that touches `site/`. The workflow builds `site/` and uploads **only `site/dist`**, so the app, the pitch and the rest of the repository are never published. The repository stays private.
+A static site published to GitHub Pages by `.github/workflows/pages.yml` on every push to `main` that touches `site/`. The workflow builds `site/` and uploads **only `site/dist`**, so the app and the rest of the repository are never published by it.
 
-- **Landing page** with how it works, pricing, FAQ and an early-access email form.
-- **In-browser demo** with no sign-up: Ortiz Design Studio's pile from precomputed JSON (`site/data/demo.json`). **Sort the pile** animates each file into its folder with reason and confidence; add a rule and watch it override the AI and filter search; then see the records, the checklist (1099-INT and Photo ID missing) and **Share with client**, a clearly labelled mock of the client's view with upload, checklist, a ready engagement letter and revoke.
-- **Pricing:** Season Pass $79 one-time (60 days), Solo $19/mo, Practice $49/mo, Firm $129/mo. Every checkout button opens a modal that says checkout isn't live yet and offers early access. No card fields.
+- **Landing page:** how it works, a comparison, an FAQ, and a note that Clerkbox is now open source under the MIT license and not a hosted service.
+- **In-browser demo** with no sign-up: the fictional Ortiz Design Studio pile from precomputed JSON (`site/data/demo.json`). **Sort the pile** animates each file into its folder with reason and confidence; add a rule and watch it override the AI and filter search; then see the records, the checklist and **Share with client**, a clearly labelled mock of the client's view.
+- **No tracking:** no analytics, cookies, counters or forms. The pages load the Inter font from Google Fonts and nothing else from outside.
 
 Run it locally: `cd site && npm ci && npm run serve` (then http://localhost:8080/). More in [site/README.md](site/README.md).
-
-### Product analytics (PostHog)
-
-Every site page loads PostHog (US cloud) with autocapture, `$pageview`/`$pageleave`, session recordings with every input masked, and named funnel events: `landing_view`, `section_view`, `pricing_view`, `scroll_depth`, `cta_click`, `outbound_click`, `checkout_click`, `checkout_not_ready_shown`, `waitlist_submit`, `waitlist_error`, `demo_start`, `demo_step`, `demo_complete`. A `src` super-property comes from `?ref=` or `utm_source` (`reddit`, `x`, `hn`, `indiehackers`), so launch links like `…/financial-document-sorter/?ref=hn` can be compared. It is skipped entirely under Do Not Track or Global Privacy Control, skipped on localhost unless `?count`, and harmless when an ad blocker stops it. Every event, property and funnel: [docs/analytics.md](docs/analytics.md). The Abacus counts below stay as the backup.
-
-### Reading the counts
-
-Clicks and signups are counted with the free [Abacus](https://abacus.jasoncameron.dev) counter API, namespace `clerkbox-site` (set in `site/src/config.js`). No personal data is sent.
-
-| Key | Counts |
-|---|---|
-| `checkout-season-pass`, `checkout-solo`, `checkout-practice`, `checkout-firm` | Each "Get started" click on that plan |
-| `demo-start` | The first "Sort the pile" press per demo page load |
-| `demo-rule-added` | Each rule added in the demo |
-| `demo-share-open` | Each time the demo's "Share with client" panel opens |
-| `waitlist-signup` | Each valid early-access submit (both forms) |
-
-Open https://0xruangsak.github.io/financial-document-sorter/stats.html (unlinked, `noindex`), or read a key directly; reading never increments it:
-
-```bash
-for k in checkout-season-pass checkout-solo checkout-practice checkout-firm demo-start demo-rule-added demo-share-open waitlist-signup; do printf '%-22s ' "$k"; curl -s "https://abacus.jasoncameron.dev/get/clerkbox-site/$k"; echo; done
-```
-
-`{"error":"Key not found"}` means 0. Keys expire after six months without a hit, and anyone can hit them, so treat the numbers as a rough signal. Visits from `localhost` are not counted unless the URL has `?count`.
-
-### Where waitlist emails land
-
-Both early-access forms (the section on the landing page and the checkout modal) post to the owner's **Google Form**, so emails land in that form's **Responses** tab (and its linked Google Sheet, if one is connected). Each response has the email (`entry.475114912`) and the plan whose "Get started" was clicked (`season-pass`, `solo`, `practice`, `firm`), or `waitlist` for the landing-page section (`entry.1042310679`). The endpoint and field ids are in `site/src/config.js`. The in-app `/landing/` page is separate: its emails go to the app's own `signups` table (see Layout below).
 
 ## Architecture
 
 ```
-browser :8080  →  nginx (web)      /pitch/    →  pitch/   (read-only mount)
-                                   /landing/  →  landing/ (read-only mount)
+browser :8080  →  nginx (web)  →  the React app
                     /api  →  Rust / axum :3000  →  Postgres 16
                                       ↘  Jev  POST /v1/systemone
                                       ↘  files on a Docker volume
@@ -179,8 +158,8 @@ The seed path never calls Jev, so a cold start does not depend on the network.
 - **Eight fixed folders**, split so an invoice (asks to be paid) is not a receipt (already paid), and Expenses is where a practice rule can send a receipt it does not want in Receipts (Staples).
 - **Plain words on screen.** Classifier names (`rule`, `jev`, `keyword`, `manual`) show as "Rule", "AI", "Words in the file" and "You". Labels live in `frontend/src/labels.ts`.
 - **Astryx for the controls, Clerkbox for the look.** Components are Astryx (`@astryxdesign/core`). The Clerkbox theme (`frontend/themes/clerkbox`) is made with the Astryx theme editor: teal `#0F766E` accent, Inter, ink text on a paper background, 8 px corners, light only. Change it with `npx astryx experimental theme editor set clerkbox …`.
-- **English only.** The app, samples, site and deck are English. Form names follow each country (W-2, P60, T4, PAYG).
-- **One owner sign-in, no team accounts yet.** Every firm API route needs a session: one owner account seeded from `CLERKBOX_ADMIN_EMAIL` / `CLERKBOX_ADMIN_PASSWORD`, argon2id password hash, and an HttpOnly, SameSite=Lax session cookie (Secure when `CLERKBOX_PUBLIC_ORIGIN` is https) that lasts 7 days, stored server-side as a SHA-256. Public routes are only `/api/health`, sign-in and sign-out, the client share routes, and `/api/signups` (the `/landing/` early-access form; it stays public so the form works). Sign-in, share and sign-up routes are rate-limited per client address in memory (10, 60 and 10 a minute); nginx supplies the address in `X-Real-IP`. CORS answers only `CLERKBOX_PUBLIC_ORIGIN` (default `http://localhost:<CLERKBOX_PORT>`). Request logs name method and path only, never headers. Serve it over HTTPS before anyone outside your network can reach it.
+- **English only.** The app, samples and site are English. Form names follow each country (W-2, P60, T4, PAYG).
+- **One owner sign-in, no team accounts yet.** Every firm API route needs a session: one owner account seeded from `CLERKBOX_ADMIN_EMAIL` / `CLERKBOX_ADMIN_PASSWORD`, argon2id password hash, and an HttpOnly, SameSite=Lax session cookie (Secure when `CLERKBOX_PUBLIC_ORIGIN` is https) that lasts 7 days, stored server-side as a SHA-256. Public routes are only `/api/health`, sign-in and sign-out, and the client share routes. Sign-in and share routes are rate-limited per client address in memory (10 and 60 a minute); nginx supplies the address in `X-Real-IP`. CORS answers only `CLERKBOX_PUBLIC_ORIGIN` (default `http://localhost:<CLERKBOX_PORT>`). Request logs name method and path only, never headers. Serve it over HTTPS before anyone outside your network can reach it.
 - **Demo content is fictional.** Fernhill Tax & Bookkeeping, its preparers and its four clients are invented. Staples and Adobe appear as everyday vendors only.
 - **Jev key** lives in the gitignored `.env`. A placeholder or blank key turns the AI off.
 
@@ -191,16 +170,15 @@ The seed path never calls Jev, so a cold start does not depend on the network.
 | `backend/` | Rust crate `clerkbox-api`: HTTP API, classifier, rules, extraction, tests. Migrations in `backend/migrations`, applied on boot. |
 | `frontend/` | Vite, React 19, Tailwind v4, Astryx. Theme in `frontend/themes/clerkbox/`. |
 | `samples/` | Generated English sample documents and `manifest.json` (clients with country and checklist, the sorted library, the seeded rules, the Ortiz pile, and `firm/`, the engagement letter the firm shares back). Regenerate with `python3 scripts/generate_samples.py`. |
-| `site/` | Public website and in-browser demo (GitHub Pages). |
-| `pitch/` | The Clerkbox pitch deck, served at `/pitch/`. Arrow keys move, N shows notes, F full screen, print for a PDF. |
-| `landing/` | Early-access page served at `/landing/`. Emails go to `POST /api/signups` and the `signups` table; read them with `docker compose exec db psql -U clerkbox -c "select email, source, plan, created_at from signups"` while `make up` runs (Ctrl+C deletes the database, so copy them out first). |
+| `site/` | Static website and in-browser demo (GitHub Pages). |
 | `brand/` | Logo, wordmark, favicon, colours, type, tone of voice. |
-| `docs/` | Smart-vault positioning (`smart-vault.md`), site analytics events and funnels (`analytics.md`), UX research, competitor notes, market research. |
+| `LICENSE` | MIT. |
+| `docs/` | UX research, competitor notes and market research (December 2026). |
 | `scripts/up.sh` | What `make up` runs. |
 
 ## Tests
 
-`make test` runs the backend tests, type-checks and builds the frontend, and builds the public site (`site/`), so a change that would break the Pages deploy fails locally and in CI. The backend tests cover rule priority, a rule outranking a confident AI answer, keyword folders for US/UK/CA/AU documents, money in USD/GBP/CAD/AUD, US and day-first dates, currency fallback to the client's country, filename patterns, client-scoped rules, broken regular expressions, PDF text layers, spreadsheets, the sample photo's embedded text, file-type safety, review flags and their reasons, the landing page's email check, an end-to-end check that every shipped sample lands in its intended folder with the seeded rules, records and checklist status, and the security layer: argon2 hashing, session cookies, share lifetimes and the rate limiter, plus HTTP tests through the real router that every firm route answers 401 without a session, share routes need the `X-Share-Token` header (a token in the path opens nothing), CORS answers only the configured origin, and share requests hit 429 after the limit. Two tests need Postgres: the owner signs in and out, and expired or turned-off links answer 404. They create their own database from `CLERKBOX_TEST_DATABASE_URL` and skip without it:
+`make test` runs the backend tests, type-checks and builds the frontend, and builds the public site (`site/`), so a change that would break the Pages deploy fails locally and in CI. The backend tests cover rule priority, a rule outranking a confident AI answer, keyword folders for US/UK/CA/AU documents, money in USD/GBP/CAD/AUD, US and day-first dates, currency fallback to the client's country, filename patterns, client-scoped rules, broken regular expressions, PDF text layers, spreadsheets, the sample photo's embedded text, file-type safety, review flags and their reasons, an end-to-end check that every shipped sample lands in its intended folder with the seeded rules, records and checklist status, and the security layer: argon2 hashing, session cookies, share lifetimes and the rate limiter, plus HTTP tests through the real router that every firm route answers 401 without a session, share routes need the `X-Share-Token` header (a token in the path opens nothing), CORS answers only the configured origin, and share requests hit 429 after the limit. Two tests need Postgres: the owner signs in and out, and expired or turned-off links answer 404. They create their own database from `CLERKBOX_TEST_DATABASE_URL` and skip without it:
 
 ```bash
 docker run -d --rm --name clerkbox-testdb -e POSTGRES_PASSWORD=test -p 55432:5432 postgres:16-alpine
@@ -212,7 +190,7 @@ CLERKBOX_TEST_DATABASE_URL=postgres://postgres:test@127.0.0.1:55432/postgres mak
 
 No test calls Jev. CI (`.github/workflows/test.yml`) runs everything, with a Postgres service for the database tests, on every pull request.
 
-## Open issues
+## Known limitations
 
 - One owner account only: no team members, roles, password reset or two-factor sign-in yet. No audit log beyond the classifier label, no multi-practice tenancy.
 - Rate limits live in one API process's memory and reset when it restarts.
@@ -220,3 +198,9 @@ No test calls Jev. CI (`.github/workflows/test.yml`) runs everything, with a Pos
 - No true OCR for an arbitrary phone photo beyond what Jev can see; the sample photo carries its text.
 - Re-run rules does not re-ask the AI; it only re-runs rules and leaves hand-moved files alone.
 - Accuracy has not been measured on real client piles. Do not quote a number until it has.
+
+## License
+
+Clerkbox is released under the [MIT License](LICENSE). Copyright (c) 2026 Ruangsak Patomwong.
+
+The sample documents, the demo practice (Fernhill Tax & Bookkeeping) and its clients are fictional. Brand names that appear as everyday vendors in the samples (Staples, Adobe) belong to their owners.

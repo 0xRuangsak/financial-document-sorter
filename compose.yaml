@@ -47,11 +47,6 @@ services:
       dockerfile: Dockerfile
     ports:
       - "${CLERKBOX_PORT:-8080}:80"
-    volumes:
-      # The pitch deck is served beside the app at /pitch/.
-      - ./pitch:/usr/share/nginx/html/pitch:ro
-      # The sales landing page for accounting offices, at /landing/.
-      - ./landing:/usr/share/nginx/html/landing:ro
     depends_on:
       - api
 
