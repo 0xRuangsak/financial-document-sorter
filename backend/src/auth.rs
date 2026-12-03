@@ -4,8 +4,8 @@
 //! `CLERKBOX_ADMIN_PASSWORD` (argon2id). Signing in sets an HttpOnly,
 //! SameSite=Lax session cookie whose token is stored only as a SHA-256.
 //! Every firm route sits behind `require_firm`; the client share routes,
-//! health, sign-in and the landing page's sign-up stay public, and the public
-//! ones that take input are rate-limited per client address.
+//! health and sign-in stay public, and sign-in and the share routes are
+//! rate-limited per client address.
 
 use crate::{AppError, AppState};
 use axum::extract::{Request, State};
@@ -29,7 +29,6 @@ use uuid::Uuid;
 pub struct Limits {
     pub login: RateLimiter,
     pub share: RateLimiter,
-    pub signup: RateLimiter,
 }
 
 impl Default for Limits {
@@ -37,7 +36,6 @@ impl Default for Limits {
         Self {
             login: RateLimiter::new(10, Duration::from_secs(60)),
             share: RateLimiter::new(60, Duration::from_secs(60)),
-            signup: RateLimiter::new(10, Duration::from_secs(60)),
         }
     }
 }
@@ -87,10 +85,6 @@ pub async fn limit_login(State(state): State<AppState>, request: Request, next: 
 
 pub async fn limit_share(State(state): State<AppState>, request: Request, next: Next) -> Response {
     limited(&state.limits.share, "share", request, next).await
-}
-
-pub async fn limit_signup(State(state): State<AppState>, request: Request, next: Next) -> Response {
-    limited(&state.limits.signup, "signup", request, next).await
 }
 
 /// The signed-in owner, put on the request by `require_firm`.

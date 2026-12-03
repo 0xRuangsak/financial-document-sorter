@@ -18,7 +18,7 @@ Write it **Clerkbox** in sentences and **clerkbox** in the wordmark. The AI that
 
 Rules: keep the mark flat (no gradients, outlines or shadows). Minimum size 16 px. Leave clear space of a quarter of the mark's width on every side. On a dark ground, use the mark as is; set the wordmark text in white with "box" in Teal 300.
 
-Copies live in `frontend/public/`, `site/`, `landing/img/` and `pitch/img/`. Change a file here first, then copy it.
+Copies live in `frontend/public/` and `site/img/`. Change a file here first, then copy it.
 
 ## Colour
 

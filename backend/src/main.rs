@@ -452,8 +452,8 @@ fn public_origin() -> String {
 }
 
 /// Every route, with its guard. Firm routes need a session; the client
-/// share routes take their token from a header; sign-in, the landing page's
-/// sign-up and the share routes are rate-limited.
+/// share routes take their token from a header; sign-in and the share routes
+/// are rate-limited.
 fn app(state: AppState, public_origin: &str) -> Router {
     use axum::http::{header as h, HeaderName, HeaderValue, Method};
     use axum::middleware::from_fn_with_state;
@@ -493,10 +493,6 @@ fn app(state: AppState, public_origin: &str) -> Router {
         .route("/api/auth/login", post(auth::login))
         .route_layer(from_fn_with_state(state.clone(), auth::limit_login));
 
-    let signup = Router::new()
-        .route("/api/signups", post(sign_up))
-        .route_layer(from_fn_with_state(state.clone(), auth::limit_signup));
-
     let cors = match HeaderValue::from_str(public_origin) {
         Ok(origin) => CorsLayer::new()
             .allow_origin(tower_http::cors::AllowOrigin::list([origin]))
@@ -515,7 +511,6 @@ fn app(state: AppState, public_origin: &str) -> Router {
         .merge(firm)
         .merge(share)
         .merge(login)
-        .merge(signup)
         .layer(DefaultBodyLimit::max(40 * 1024 * 1024))
         .layer(cors)
         // Request spans name the method and path only: never headers, so a
@@ -540,61 +535,6 @@ async fn connect_with_retry(url: &str) -> PgPool {
         }
     }
     panic!("postgres did not become reachable");
-}
-
-#[derive(Deserialize)]
-struct SignUpBody {
-    email: String,
-    source: Option<String>,
-    /// The plan picked on the landing page: season-pass, solo, practice or firm.
-    plan: Option<String>,
-}
-
-/// An email left on the landing page. Saying the same address twice is not
-/// an error; the answer says it was already there.
-async fn sign_up(State(state): State<AppState>, Json(body): Json<SignUpBody>) -> Result<(StatusCode, Json<Value>), AppError> {
-    let email = body.email.trim().to_lowercase();
-    if !valid_email(&email) {
-        return Err(AppError::BadRequest("Enter an email address such as name@yourpractice.com".into()));
-    }
-    let source = body
-        .source
-        .as_deref()
-        .map(str::trim)
-        .filter(|s| !s.is_empty() && s.len() <= 40)
-        .unwrap_or("landing")
-        .to_string();
-    let plan = body
-        .plan
-        .as_deref()
-        .map(str::trim)
-        .filter(|p| !p.is_empty() && p.len() <= 40 && p.chars().all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_'))
-        .map(str::to_lowercase);
-    let added = sqlx::query("INSERT INTO signups (id, email, source, plan) VALUES ($1, $2, $3, $4) ON CONFLICT (lower(email)) DO NOTHING")
-        .bind(Uuid::new_v4())
-        .bind(&email)
-        .bind(&source)
-        .bind(&plan)
-        .execute(&state.db)
-        .await?
-        .rows_affected()
-        == 1;
-    let status = if added { StatusCode::CREATED } else { StatusCode::OK };
-    Ok((status, Json(json!({ "ok": true, "alreadySignedUp": !added }))))
-}
-
-/// One @, something on each side, a dot in the domain, no spaces, and short
-/// enough for a real mailbox. The mailbox itself is checked by writing to it.
-fn valid_email(email: &str) -> bool {
-    let Some((local, domain)) = email.split_once('@') else { return false };
-    !local.is_empty()
-        && email.len() <= 254
-        && local.len() <= 64
-        && !domain.contains('@')
-        && domain.contains('.')
-        && !domain.starts_with('.')
-        && !domain.ends_with('.')
-        && !email.chars().any(|c| c.is_whitespace() || c.is_control())
 }
 
 async fn health(State(state): State<AppState>) -> Result<Json<Value>, AppError> {
@@ -2203,17 +2143,6 @@ mod tests {
         }
     }
 
-    #[test]
-    fn landing_emails_are_checked_loosely() {
-        assert!(valid_email("dana@fernhill-tax.com"));
-        assert!(valid_email("a.b+pilot@example.com"));
-        assert!(!valid_email("ploy"));
-        assert!(!valid_email("ploy@office"));
-        assert!(!valid_email("ploy @office.com"));
-        assert!(!valid_email("@office.com"));
-        assert!(!valid_email("ploy@@office.com"));
-    }
-
     use axum::body::Body;
     use axum::http::{Request, StatusCode};
     use http_body_util::BodyExt;
@@ -2444,7 +2373,6 @@ mod tests {
         assert_eq!(currency_for("Total: $86.40", "US"), "USD");
         assert_eq!(currency_for("Total: £1,284.60", "US"), "GBP");
         assert_eq!(home_currency("AU"), "AUD");
-        assert!(!valid_email("ploy@office.com."));
     }
 
     #[test]

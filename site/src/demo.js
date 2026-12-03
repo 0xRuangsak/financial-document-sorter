@@ -1,7 +1,4 @@
 // In-browser demo: sorts a fictional client's pile with precomputed data.
-import { COUNTER_KEYS } from './config.js';
-import { hit } from './counter.js';
-import { track, trackOnce } from './analytics.js';
 import { band, classify, ruleMatch } from './engine.js';
 import { thumb } from './thumbs.js';
 
@@ -16,20 +13,6 @@ const FIELD_NAMES = { vendor: 'vendor', filename: 'file name', text: 'text' };
 
 let data;
 let seededRules;
-let demoStarted = false;
-let startedAt = 0;
-const stepsDone = new Set();
-
-/** One funnel step, once per page load; demo_complete once sorted and shared. */
-function step(name, properties = {}) {
-  if (stepsDone.has(name)) return;
-  stepsDone.add(name);
-  const seconds = startedAt ? Math.round((Date.now() - startedAt) / 1000) : 0;
-  track('demo_step', { step: name, seconds_since_start: seconds, ...properties });
-  if (stepsDone.has('sorted') && stepsDone.has('share_open')) {
-    trackOnce('demo_complete', 'demo_complete', { seconds_since_start: seconds, steps: [...stepsDone] });
-  }
-}
 let runToken = 0;
 const state = {};
 // The mocked client share. Survives Reset only as far as the link number goes.
@@ -400,7 +383,6 @@ function addUploads(files) {
   const added = [...files].map((f) => ({ name: f.name, size: kb(f.size) }));
   if (!added.length) return;
   share.uploads.push(...added);
-  step('client_upload', { files: added.length });
   renderClientView();
   shareStatus(`${added.length} file${added.length === 1 ? '' : 's'} added in the preview. Nothing was uploaded; in the real app ${added.length === 1 ? 'it goes' : 'they go'} to your inbox.`);
   $('#client-upload')?.focus();
@@ -429,7 +411,6 @@ function samplePdf(lines) {
 function downloadReady(i) {
   const f = data.readyForClient[i];
   if (!f || share.revoked) return;
-  step('download', { file: f.filename });
   const blob = samplePdf([
     'SAMPLE - Clerkbox demo file',
     '',
@@ -452,9 +433,6 @@ function downloadReady(i) {
 
 function openShare(trigger) {
   if (!state.sorted) return;
-  hit(COUNTER_KEYS.demoShareOpen);
-  step('share_link_create');
-  step('share_open', { link_active: !share.revoked });
   shareOpener = trigger || document.activeElement;
   shareStatus('');
   renderShare();
@@ -482,7 +460,6 @@ function toggleRevoke() {
     share.uploads = [];
     renderShare();
     shareStatus('New link made. The old one stays off.');
-    track('demo_step', { step: 'share_link_create', regenerated: true });
     $('#share-copy').focus();
   } else {
     share.revoked = true;
@@ -616,13 +593,6 @@ function finishSummary() {
 async function sortPile() {
   if (state.sorting || state.sorted) return;
   const token = ++runToken;
-  if (!demoStarted) {
-    demoStarted = true;
-    startedAt = Date.now();
-    hit(COUNTER_KEYS.demoStart);
-    track('demo_start', { files: data.docs.length });
-  }
-  step('drop_pile', { files: data.docs.length });
   state.sorting = true;
   $('#sort-btn').disabled = true;
   $('#sort-btn').textContent = 'Sorting…';
@@ -681,15 +651,6 @@ async function sortPile() {
   $('#sort-btn').textContent = 'Sorted';
   renderAll();
   status(finishSummary());
-  {
-    const items = checklistItems();
-    step('sorted', {
-      by_rule: state.filed.filter((id) => resultOf(id).method?.startsWith?.('Rule')).length,
-      needs_review: state.filed.filter((id) => resultOf(id).needsReview).length,
-      missing: items.filter((i) => i.status === 'missing').length,
-    });
-  }
-  checklistSeen();
   $('#jump-queue').hidden = !state.filed.some((id) => resultOf(id).needsReview);
   $('#jumps').hidden = false;
   {
@@ -729,7 +690,6 @@ function saveRule(e) {
   state.userRuleCount++;
   const rule = { ...draft, id: `u${state.userRuleCount}`, priority: 500 + state.userRuleCount, seeded: false };
   const changed = applyChange(() => state.rules.push(rule));
-  hit(COUNTER_KEYS.demoRuleAdded);
   $('#rule-value').value = '';
   renderPreview();
   $('#reset-btn').disabled = false;
@@ -745,12 +705,10 @@ function wire() {
     const v = e.target.closest('[data-view]');
     if (!v) return;
     state.view = v.dataset.view;
-    if (state.view === 'records') step('record_open', { via: 'records_view' });
     renderList();
   });
   $('#records-cue-btn').addEventListener('click', () => {
     state.view = 'records';
-    step('record_open', { via: 'records_cue' });
     renderList();
     document.querySelector('[data-view="records"]')?.focus();
   });
@@ -826,28 +784,6 @@ async function init() {
   renderAll();
   wire();
   wireShare();
-  watchChecklist();
-}
-
-/** The checklist step: the sorted checklist is actually on screen. */
-let checklistVisible = false;
-function checklistSeen() {
-  if (!state.sorted || !checklistVisible) return;
-  const items = checklistItems();
-  step('checklist', {
-    received: items.filter((i) => i.status === 'received').length,
-    needs_review: items.filter((i) => i.status === 'review').length,
-    missing: items.filter((i) => i.status === 'missing').length,
-  });
-}
-
-function watchChecklist() {
-  const card = $('#checklist-card');
-  if (!card || !('IntersectionObserver' in window)) return;
-  new IntersectionObserver((entries) => {
-    checklistVisible = entries.some((e) => e.isIntersecting);
-    checklistSeen();
-  }, { threshold: 0.4 }).observe(card);
 }
 
 init();
